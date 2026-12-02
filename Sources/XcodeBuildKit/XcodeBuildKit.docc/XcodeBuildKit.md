@@ -20,8 +20,10 @@ let output = try await XcodeBuild(context: shell)
 ```
 
 ``DestinationDiscovery`` runs `xcodebuild -showdestinations` and parses the result into
-``XcodebuildDestination`` values. It throws when `xcodebuild` fails without listing any destination;
-use ``DestinationDiscovery/parseDestinations(from:)`` to apply a different failure policy.
+``XcodebuildDestination`` values. Discovery excludes generic build destinations by default.
+Pass `includeGeneric: true` to include them and use ``XcodebuildDestination/isGeneric`` to identify
+them. Discovery throws when `xcodebuild` fails without listing a matching destination.
+Use ``DestinationDiscovery/parseDestinations(from:)`` to parse output directly.
 
 ## Topics
 

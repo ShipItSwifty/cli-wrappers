@@ -43,24 +43,24 @@ struct SecurityCLITests {
     @Test(
         "Every operation emits its full argv",
         arguments: [
-            (SecurityCLI().help("import"), ["help", "import"]),
-            (SecurityCLI().createKeychain(name: "ci.keychain"), ["create-keychain", "ci.keychain"]),
+            ({ @Sendable in $0.help("import") }, ["help", "import"]),
+            ({ @Sendable in $0.createKeychain(name: "ci.keychain") }, ["create-keychain", "ci.keychain"]),
             (
-                SecurityCLI().setKeychainSettings(name: "ci.keychain", timeout: 3600),
+                { @Sendable in $0.setKeychainSettings(name: "ci.keychain", timeout: 3600) },
                 ["set-keychain-settings", "-lut", "3600", "ci.keychain"]
             ),
-            (SecurityCLI().setUserKeychainSearchList(["a", "b"]), ["list-keychains", "-d", "user", "-s", "a", "b"]),
+            ({ @Sendable in $0.setUserKeychainSearchList(["a", "b"]) }, ["list-keychains", "-d", "user", "-s", "a", "b"]),
             (
-                SecurityCLI().setKeyPartitionList(services: "apple:", password: "pw", keychainName: "ci.keychain"),
+                { @Sendable in $0.setKeyPartitionList(services: "apple:", password: "pw", keychainName: "ci.keychain") },
                 ["set-key-partition-list", "-S", "apple:", "-s", "-k", "pw", "ci.keychain"]
             ),
-            (SecurityCLI().unlockKeychain(name: "ci.keychain", password: "pw"), ["unlock-keychain", "-p", "pw", "ci.keychain"]),
-            (SecurityCLI().unlockKeychain(name: "ci.keychain"), ["unlock-keychain", "ci.keychain"]),
-            (SecurityCLI().deleteKeychain(name: "ci.keychain"), ["delete-keychain", "ci.keychain"]),
-        ] as [(SecurityCLI, [String])]
+            ({ @Sendable in $0.unlockKeychain(name: "ci.keychain", password: "pw") }, ["unlock-keychain", "-p", "pw", "ci.keychain"]),
+            ({ @Sendable in $0.unlockKeychain(name: "ci.keychain") }, ["unlock-keychain", "ci.keychain"]),
+            ({ @Sendable in $0.deleteKeychain(name: "ci.keychain") }, ["delete-keychain", "ci.keychain"]),
+        ] as [(@Sendable (SecurityCLI) -> SecurityCLI, [String])]
     )
-    func operations(security: SecurityCLI, expected: [String]) {
-        #expect(security.command().arguments == expected)
+    func operations(build: @Sendable (SecurityCLI) -> SecurityCLI, expected: [String]) {
+        #expect(build(SecurityCLI(context: .init(environment: [:]), executablePath: "security")).command().arguments == expected)
     }
 
     @Test func promptingFormsNeverCarryAPassword() {

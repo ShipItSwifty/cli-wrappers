@@ -288,3 +288,16 @@ struct DeviceCtlCatalogTests {
         return (process.terminationStatus, String(decoding: stdoutData, as: UTF8.self), String(decoding: stderrData, as: UTF8.self))
     }
 }
+
+#if os(macOS)
+@Suite(.enabled(if: ProcessInfo.processInfo.environment["XCODE_CLI_SMOKE_TESTS"] == "1"))
+struct XcodeCLISmokeTests {
+    @Test func devicectlListsDevicesAsJSON() async throws {
+        let output = try await DeviceCtl().executable("/usr/bin/xcrun")
+            .listDevices().jsonOutput().deviceTimeout(seconds: 20).timeout(.seconds(30)).run()
+        let json = try JSONSerialization.jsonObject(with: output.stdoutData)
+        let result = try #require((json as? [String: Any])?["result"] as? [String: Any])
+        #expect(result["devices"] is [[String: Any]])
+    }
+}
+#endif

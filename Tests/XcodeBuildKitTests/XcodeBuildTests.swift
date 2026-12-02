@@ -169,23 +169,23 @@ struct XcodeBuildTests {
     @Test(
         "New operations emit their full argv",
         arguments: [
-            (XcodeBuild(executablePath: "xcodebuild").version(), ["-version"]),
-            (XcodeBuild(executablePath: "xcodebuild").project("A.xcodeproj").list(), ["-project", "A.xcodeproj", "-list"]),
+            ({ @Sendable in $0.version() }, ["-version"]),
+            ({ @Sendable in $0.project("A.xcodeproj").list() }, ["-project", "A.xcodeproj", "-list"]),
             (
-                XcodeBuild(executablePath: "xcodebuild").workspace("A.xcworkspace").list(json: true),
+                { @Sendable in $0.workspace("A.xcworkspace").list(json: true) },
                 ["-workspace", "A.xcworkspace", "-list", "-json"]
             ),
-            (XcodeBuild(executablePath: "xcodebuild").option(.scheme("A")).clean(), ["-scheme", "A", "clean"]),
-            (XcodeBuild(executablePath: "xcodebuild").option(.scheme("A")).analyze(), ["-scheme", "A", "analyze"]),
-            (XcodeBuild(executablePath: "xcodebuild").option(.scheme("A")).docbuild(), ["-scheme", "A", "docbuild"]),
+            ({ @Sendable in $0.option(.scheme("A")).clean() }, ["-scheme", "A", "clean"]),
+            ({ @Sendable in $0.option(.scheme("A")).analyze() }, ["-scheme", "A", "analyze"]),
+            ({ @Sendable in $0.option(.scheme("A")).docbuild() }, ["-scheme", "A", "docbuild"]),
             (
-                XcodeBuild(executablePath: "xcodebuild").project("A.xcodeproj").resolvePackageDependencies(),
+                { @Sendable in $0.project("A.xcodeproj").resolvePackageDependencies() },
                 ["-project", "A.xcodeproj", "-resolvePackageDependencies"]
             ),
-        ] as [(XcodeBuild, [String])]
+        ] as [(@Sendable (XcodeBuild) -> XcodeBuild, [String])]
     )
-    func newOperations(xcodebuild: XcodeBuild, expected: [String]) {
-        #expect(xcodebuild.command().arguments == expected)
+    func newOperations(build: @Sendable (XcodeBuild) -> XcodeBuild, expected: [String]) {
+        #expect(build(XcodeBuild(context: .init(environment: [:]), executablePath: "xcodebuild")).command().arguments == expected)
     }
 
     @Test func booleanAndIntegerOverloadsRenderXcodebuildValues() {

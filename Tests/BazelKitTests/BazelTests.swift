@@ -64,18 +64,18 @@ struct BazelTests {
     @Test(
         "Remaining operations emit their full argv",
         arguments: [
-            (Bazel().coverage(["//a"]), ["coverage", "//a"]),
-            (Bazel().cquery("deps(//a)"), ["cquery", "deps(//a)"]),
-            (Bazel().aquery("//a"), ["aquery", "//a"]),
-            (Bazel().mod("graph"), ["mod", "graph"]),
-            (Bazel().fetch(["//..."]), ["fetch", "//..."]),
-            (Bazel().shutdown(), ["shutdown"]),
-            (Bazel().version(), ["version"]),
-            (Bazel().info(), ["info"]),
-            (Bazel().clean(), ["clean"]),
-        ] as [(Bazel, [String])]
+            ({ @Sendable in $0.coverage(["//a"]) }, ["coverage", "//a"]),
+            ({ @Sendable in $0.cquery("deps(//a)") }, ["cquery", "deps(//a)"]),
+            ({ @Sendable in $0.aquery("//a") }, ["aquery", "//a"]),
+            ({ @Sendable in $0.mod("graph") }, ["mod", "graph"]),
+            ({ @Sendable in $0.fetch(["//..."]) }, ["fetch", "//..."]),
+            ({ @Sendable in $0.shutdown() }, ["shutdown"]),
+            ({ @Sendable in $0.version() }, ["version"]),
+            ({ @Sendable in $0.info() }, ["info"]),
+            ({ @Sendable in $0.clean() }, ["clean"]),
+        ] as [(@Sendable (Bazel) -> Bazel, [String])]
     )
-    func operations(bazel: Bazel, expected: [String]) {
-        #expect(bazel.command().arguments == expected)
+    func operations(build: @Sendable (Bazel) -> Bazel, expected: [String]) {
+        #expect(build(Bazel(context: .init(environment: [:]), executablePath: "bazel")).command().arguments == expected)
     }
 }

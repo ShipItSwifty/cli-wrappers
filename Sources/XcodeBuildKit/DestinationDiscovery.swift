@@ -11,17 +11,23 @@ public struct XcodebuildDestination: Codable, Sendable, Hashable {
     public let name: String
     /// Operating system version string, e.g. `"18.2"`.
     public let os: String?
-    /// Device UDID (present for physical devices and booted simulators).
+    /// Identifier reported by xcodebuild, which may be a placeholder for a generic destination.
     public let udid: String?
-    /// Whether this is a simulator (`true`) or a physical device (`false`).
+    /// Whether the destination targets a simulator platform.
     public var isSimulator: Bool { platform.contains("Simulator") }
+    /// Whether xcodebuild reported a generic build destination.
+    public var isGeneric: Bool { udid?.hasSuffix(":placeholder") == true }
 
     /// The full xcodebuild `-destination` string for this destination.
     ///
+    /// Uses `generic/platform=<platform>` for generic destinations.
     /// Uses `platform=<platform>,id=<udid>` when a UDID is known, since two simulators can share
     /// a name and OS version and only the identifier selects one. Without a UDID it falls back to
     /// `platform`, `name`, and `OS`.
     public var destinationString: String {
+        if isGeneric {
+            return "generic/platform=\(platform)"
+        }
         if let udid, !udid.isEmpty {
             return "platform=\(platform),id=\(udid)"
         }
@@ -69,14 +75,16 @@ public struct DestinationDiscovery: Sendable {
     ///   - scheme: The Xcode scheme to query destinations for.
     ///   - workspace: Path to the `.xcworkspace` (preferred when present).
     ///   - project: Path to the `.xcodeproj` (used when no workspace is given).
+    ///   - includeGeneric: Include generic build destinations in the results. Defaults to false.
     /// - Returns: Array of available destinations, sorted simulators first then devices.
     /// - Throws: The `ShellError` from `xcodebuild` when it fails and its output holds no
-    ///   destination. Use ``parseDestinations(from:)`` to apply a different policy, such as
+    ///   matching destination. Use ``parseDestinations(from:)`` to apply a different policy, such as
     ///   treating that failure as an empty list.
     public func availableDestinations(
         scheme: String,
         workspace: String? = nil,
-        project: String? = nil
+        project: String? = nil,
+        includeGeneric: Bool = false
     ) async throws -> [XcodebuildDestination] {
         logger.info("Discovering destinations for scheme '\(scheme)'")
 
@@ -92,27 +100,23 @@ public struct DestinationDiscovery: Sendable {
         }
 
         let output: ShellOutput
+        let exitFailure: ShellError?
         do {
             output = try await xcodeBuild.run()
+            exitFailure = nil
         } catch let ShellError.exitFailure(command, shellOutput) {
-            // xcodebuild -showdestinations exits non-zero on some Xcode versions even
-            // when it successfully lists destinations; try to parse whatever we got.
-            let combined = [shellOutput.stdout, shellOutput.stderr]
-                .filter { !$0.isEmpty }
-                .joined(separator: "\n")
-            let parsed = Self.parseDestinations(from: combined)
-            if !parsed.isEmpty {
-                logger.info("Parsed \(parsed.count) destination(s) from non-zero exit output")
-                return parsed
-            }
-            logger.error("xcodebuild -showdestinations failed and listed no destinations", metadata: ["scheme": "\(scheme)"])
-            throw ShellError.exitFailure(command: command, output: shellOutput)
+            output = shellOutput
+            exitFailure = .exitFailure(command: command, output: shellOutput)
         }
 
         let combined = [output.stdout, output.stderr]
             .filter { !$0.isEmpty }
             .joined(separator: "\n")
-        let destinations = Self.parseDestinations(from: combined)
+        let destinations = Self.parseDestinations(from: combined).filter { includeGeneric || !$0.isGeneric }
+        if let exitFailure, destinations.isEmpty {
+            logger.error("xcodebuild -showdestinations failed and listed no matching destinations", metadata: ["scheme": "\(scheme)"])
+            throw exitFailure
+        }
         logger.info("Found \(destinations.count) destination(s) for scheme '\(scheme)'")
         return destinations
     }
@@ -130,7 +134,8 @@ public struct DestinationDiscovery: Sendable {
     ///     { platform:iOS Simulator, id:..., OS:18.2, name:iPhone 16 Pro }
     ///     { platform:iOS, id:..., name:My iPhone }
     /// ```
-    /// Each `{ ... }` block represents one destination. Blocks with an `error:` field are skipped.
+    /// Each `{ ... }` block represents one destination. Generic destinations are included.
+    /// Blocks with an `error:` field are skipped.
     /// Simulators sort before physical devices, each group by name.
     public static func parseDestinations(from output: String) -> [XcodebuildDestination] {
         let destinations = output.matches(of: blockPattern).compactMap { parseBlock(String($0.output.1)) }

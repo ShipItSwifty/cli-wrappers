@@ -19,18 +19,18 @@ struct SDKManagerTests {
     @Test(
         "Every operation emits its full argv",
         arguments: [
-            (SDKManager(executablePath: "sdkmanager").list(), ["--list"]),
-            (SDKManager(executablePath: "sdkmanager").updateAll(), ["--update"]),
-            (SDKManager(executablePath: "sdkmanager").version(), ["--version"]),
-            (SDKManager(executablePath: "sdkmanager").install(["a;b"]).includeObsolete(), ["a;b", "--include_obsolete"]),
+            ({ @Sendable in $0.list() }, ["--list"]),
+            ({ @Sendable in $0.updateAll() }, ["--update"]),
+            ({ @Sendable in $0.version() }, ["--version"]),
+            ({ @Sendable in $0.install(["a;b"]).includeObsolete() }, ["a;b", "--include_obsolete"]),
             (
-                SDKManager(executablePath: "sdkmanager").list().sdkRoot("/sdk").channel(3),
+                { @Sendable in $0.list().sdkRoot("/sdk").channel(3) },
                 ["--list", "--sdk_root=/sdk", "--channel=3"]
             ),
-        ] as [(SDKManager, [String])]
+        ] as [(@Sendable (SDKManager) -> SDKManager, [String])]
     )
-    func operations(manager: SDKManager, expected: [String]) {
-        #expect(manager.command().arguments == expected)
+    func operations(build: @Sendable (SDKManager) -> SDKManager, expected: [String]) {
+        #expect(build(SDKManager(context: .init(environment: [:]), executablePath: "sdkmanager")).command().arguments == expected)
     }
 
     @Test("Options set before the operation still follow it")

@@ -87,6 +87,11 @@ public struct Simctl: RunnableCommandFamily {
         command(.boot(device))
     }
 
+    /// **Mutating**: Reboots the selected simulator with Xcode 27 or later.
+    public func reboot(_ device: String) -> Self {
+        command(.reboot(device))
+    }
+
     /// Uses the `simctl bootstatus` subcommand.
     ///
     /// - Parameter boot: Pass `-b` to boot the device first if needed.
@@ -150,6 +155,7 @@ public struct Simctl: RunnableCommandFamily {
     ///   - arguments: Arguments passed to the app after the bundle identifier.
     ///   - environment: Variables for the launched app. `simctl` only forwards variables carrying
     ///     the `SIMCTL_CHILD_` prefix, so each `name` is rendered as `SIMCTL_CHILD_<name>` on the command.
+    ///     Explicit tool configuration overrides or unsets take precedence for the prefixed name.
     ///   - terminateRunning: Relaunch an already-running app (`--terminate-running-process`).
     ///   - waitForDebugger: Start the app suspended (`--wait-for-debugger`).
     ///   - console: Attach the app's output to the command.
@@ -162,18 +168,16 @@ public struct Simctl: RunnableCommandFamily {
         waitForDebugger: Bool = false,
         console: SimctlLaunchConsole? = nil
     ) -> Self {
-        let launched = command(
+        command(
             .launch(
                 device,
                 bundleIdentifier: bundleIdentifier,
                 arguments: arguments,
+                environment: environment,
                 terminateRunning: terminateRunning,
                 waitForDebugger: waitForDebugger,
                 console: console
             ))
-        guard !environment.isEmpty else { return launched }
-        let prefixed = Dictionary(uniqueKeysWithValues: environment.map { ("SIMCTL_CHILD_\($0.key)", $0.value) })
-        return launched.updatingConfiguration { $0.env(prefixed) }
     }
 
     /// **Mutating**: Uses the `simctl terminate` subcommand.
@@ -309,7 +313,17 @@ public struct Simctl: RunnableCommandFamily {
         if !state.trailingArguments.isEmpty {
             xcrun = xcrun.trailingArguments(state.trailingArguments)
         }
-        return xcrun.command()
+        let command = xcrun.command()
+        guard let environment = state.operation?.childEnvironment, !environment.isEmpty else { return command }
+
+        var launchOverrides: [String: String] = [:]
+        for (name, value) in environment {
+            let key = "SIMCTL_CHILD_\(name)"
+            if command.environmentOverrides[key] == nil && !command.unsetEnvironmentVariables.contains(key) {
+                launchOverrides[key] = value
+            }
+        }
+        return command.env(launchOverrides)
     }
 
     /// Builds the raw `xcrun simctl` command.

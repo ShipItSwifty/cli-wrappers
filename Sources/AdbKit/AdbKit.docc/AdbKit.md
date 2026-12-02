@@ -19,6 +19,9 @@ let launch = Adb(context: shell)
 
 Operations that change a device are marked **Mutating** in their documentation.
 
+Typed shell operations quote their arguments for the device shell. Use ``Adb/shell(_:)`` to send a
+complete shell command verbatim.
+
 ## Topics
 
 ### Command family

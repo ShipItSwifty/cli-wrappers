@@ -13,8 +13,7 @@ internal import WrapperSupport
 /// ## Resolution Order for the gradlew executable
 /// 1. `executablePath` passed to ``init(context:executablePath:fileExists:)``, or a path set later
 ///    with ``settingGradlewPath(_:)``
-/// 2. `./gradlew` relative to `projectDir` (or current directory), checked with the injected
-///    `fileExists` predicate
+/// 2. `./gradlew` in `projectDir` when provided, otherwise in the command's working directory.
 /// 3. `gradle` on `PATH` as a fallback
 ///
 /// ## Usage
@@ -66,8 +65,8 @@ public struct Gradle: RunnableCommandFamily {
     ///
     /// - Parameters:
     ///   - context: Shell execution context.
-    ///   - executablePath: Explicit `gradlew` (or `gradle`) path. When `nil`, `./gradlew` under the
-    ///     project directory is used if it exists, else `gradle` on `PATH`.
+    ///   - executablePath: Explicit `gradlew` (or `gradle`) path. When `nil`, looks for `gradlew`
+    ///     in the project directory or command's working directory before falling back to `PATH`.
     ///   - fileExists: Predicate used to look for `gradlew`. Injected so tests never touch the
     ///     file system.
     public init(
@@ -134,7 +133,7 @@ public struct Gradle: RunnableCommandFamily {
     }
 
     /// Sets the Gradle project directory.
-    /// Defaults to the current working directory when nil.
+    /// Defaults to the working directory from the command configuration or shell context.
     public func projectDir(_ dir: String) -> Self {
         modified(self) { $0.projectDirectory = dir }
     }
@@ -178,7 +177,7 @@ public struct Gradle: RunnableCommandFamily {
     private func resolveGradlew() -> String {
         if let explicitGradlewPath { return explicitGradlewPath }
 
-        let dir = projectDirectory ?? "."
+        let dir = projectDirectory ?? spec.config.workingDirectoryOverride ?? context.workingDirectory ?? "."
         let candidate = "\(dir)/gradlew"
         if fileExists(candidate) {
             // Resolve to an absolute path now, against the process's current cwd: the child

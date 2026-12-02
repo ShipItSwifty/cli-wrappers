@@ -26,17 +26,17 @@ struct PodTests {
     @Test(
         "Every operation emits its full argv",
         arguments: [
-            (Pod().install(cleanInstall: true), ["install", "--clean-install"]),
-            (Pod().update(), ["update"]),
-            (Pod().repoUpdate(), ["repo", "update"]),
-            (Pod().deintegrate(), ["deintegrate"]),
-            (Pod().outdated(), ["outdated"]),
-            (Pod().version(), ["--version"]),
-            (Pod().outdated().verbose().noANSI(), ["outdated", "--verbose", "--no-ansi"]),
-        ] as [(Pod, [String])]
+            ({ @Sendable in $0.install(cleanInstall: true) }, ["install", "--clean-install"]),
+            ({ @Sendable in $0.update() }, ["update"]),
+            ({ @Sendable in $0.repoUpdate() }, ["repo", "update"]),
+            ({ @Sendable in $0.deintegrate() }, ["deintegrate"]),
+            ({ @Sendable in $0.outdated() }, ["outdated"]),
+            ({ @Sendable in $0.version() }, ["--version"]),
+            ({ @Sendable in $0.outdated().verbose().noANSI() }, ["outdated", "--verbose", "--no-ansi"]),
+        ] as [(@Sendable (Pod) -> Pod, [String])]
     )
-    func operations(pod: Pod, expected: [String]) {
-        #expect(pod.command().arguments == expected)
+    func operations(build: @Sendable (Pod) -> Pod, expected: [String]) {
+        #expect(build(Pod(context: .init(environment: [:]), executablePath: "pod")).command().arguments == expected)
     }
 
     @Test("An explicit executable replaces both bundle and pod")

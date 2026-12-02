@@ -127,15 +127,44 @@ struct AdbTests {
     @Test("Adb am start activity with ordered arguments")
     func amStartActivityArguments() {
         let command = Adb(executablePath: "adb")
-            .amStartActivity(component: "com.example/.Main", arguments: ["a", "b"])
+            .amStartActivity(component: "com.example/.Main", arguments: ["a,b", "", "a,b", "two words"])
             .command()
 
         #expect(
             command.arguments == [
                 "shell", "am", "start", "-n", "com.example/.Main",
-                "--es", "arg", "a",
-                "--es", "arg", "b",
+                "--ei", "argCount", "4",
+                "--es", "arg0", "a,b",
+                "--es", "arg1", "''",
+                "--es", "arg2", "a,b",
+                "--es", "arg3", "'two words'",
+                "--es", "arg", "'two words'",
             ])
+    }
+
+    @Test("Adb encodes an empty launch argument list")
+    func emptyActivityArguments() {
+        let command = Adb(executablePath: "adb").amStartActivity(component: "com.example/.Main", arguments: []).command()
+        #expect(command.arguments == ["shell", "am", "start", "-n", "com.example/.Main", "--ei", "argCount", "0"])
+    }
+
+    @Test("Typed shell operations preserve whitespace and shell punctuation")
+    func typedShellQuoting() {
+        let adb = Adb(executablePath: "adb")
+        #expect(
+            adb.amStartViewURL("https://example.test/?sort=title&size=2").command().arguments == [
+                "shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", "'https://example.test/?sort=title&size=2'",
+            ])
+        #expect(
+            adb.screencap(remotePath: "/sdcard/Today's screenshots/example.png").command().arguments == [
+                "shell", "screencap", "-p", "'/sdcard/Today'\\''s screenshots/example.png'",
+            ])
+        #expect(
+            adb.amInstrument(runner: "com.example/.Runner", arguments: ["label": "two words"]).command().arguments == [
+                "shell", "am", "instrument", "-w", "-e", "label", "'two words'", "com.example/.Runner",
+            ])
+        #expect(adb.inputText("two words").command().arguments == ["shell", "input", "text", "'two words'"])
+        #expect(adb.shell("getprop | head").command().arguments == ["shell", "getprop | head"])
     }
 
     @Test("Adb am start VIEW URL")
@@ -277,53 +306,57 @@ struct AdbTests {
     @Test(
         "Additional operations emit the full argv",
         arguments: [
-            (Adb(executablePath: "adb").version(), ["version"]),
-            (Adb(executablePath: "adb").reconnect(), ["reconnect"]),
-            (Adb(executablePath: "adb").emuAVDName(), ["emu", "avd", "name"]),
-            (Adb(executablePath: "adb").pmClear(package: "com.example"), ["shell", "pm", "clear", "com.example"]),
-            (Adb(executablePath: "adb").removeFile(remotePath: "/sdcard/a.png"), ["shell", "rm", "/sdcard/a.png"]),
-            (Adb(executablePath: "adb").removeFile(remotePath: "/sdcard/a.png", force: true), ["shell", "rm", "-f", "/sdcard/a.png"]),
+            ({ @Sendable in $0.version() }, ["version"]),
+            ({ @Sendable in $0.reconnect() }, ["reconnect"]),
+            ({ @Sendable in $0.emuAVDName() }, ["emu", "avd", "name"]),
+            ({ @Sendable in $0.pmClear(package: "com.example") }, ["shell", "pm", "clear", "com.example"]),
+            ({ @Sendable in $0.removeFile(remotePath: "/sdcard/a.png") }, ["shell", "rm", "/sdcard/a.png"]),
+            ({ @Sendable in $0.removeFile(remotePath: "/sdcard/a.png", force: true) }, ["shell", "rm", "-f", "/sdcard/a.png"]),
             (
-                Adb(executablePath: "adb").resolveActivity(package: "com.example"),
+                { @Sendable in $0.resolveActivity(package: "com.example") },
                 ["shell", "cmd", "package", "resolve-activity", "--brief", "com.example"]
             ),
             (
-                Adb(executablePath: "adb").resolveActivity(
-                    package: "com.example", action: "android.intent.action.MAIN", category: "android.intent.category.LAUNCHER"),
+                { @Sendable in
+                    $0.resolveActivity(
+                        package: "com.example", action: "android.intent.action.MAIN", category: "android.intent.category.LAUNCHER")
+                },
                 [
                     "shell", "cmd", "package", "resolve-activity", "--brief", "-a", "android.intent.action.MAIN", "-c",
                     "android.intent.category.LAUNCHER", "com.example",
                 ]
             ),
             (
-                Adb(executablePath: "adb").installMultiple(apks: ["a.apk", "b.apk"], replace: true, grantAllPermissions: true),
+                { @Sendable in $0.installMultiple(apks: ["a.apk", "b.apk"], replace: true, grantAllPermissions: true) },
                 ["install-multiple", "-r", "-g", "a.apk", "b.apk"]
             ),
-            (Adb(executablePath: "adb").reverseTCP(remotePort: 8081, localPort: 8081), ["reverse", "tcp:8081", "tcp:8081"]),
-            (Adb(executablePath: "adb").removeReverse(remotePort: 8081), ["reverse", "--remove", "tcp:8081"]),
-            (Adb(executablePath: "adb").execOutScreencap(), ["exec-out", "screencap", "-p"]),
-            (Adb(executablePath: "adb").inputTap(x: 10, y: 20), ["shell", "input", "tap", "10", "20"]),
-            (Adb(executablePath: "adb").inputText("hello%sworld"), ["shell", "input", "text", "hello%sworld"]),
+            ({ @Sendable in $0.reverseTCP(remotePort: 8081, localPort: 8081) }, ["reverse", "tcp:8081", "tcp:8081"]),
+            ({ @Sendable in $0.removeReverse(remotePort: 8081) }, ["reverse", "--remove", "tcp:8081"]),
+            ({ @Sendable in $0.execOutScreencap() }, ["exec-out", "screencap", "-p"]),
+            ({ @Sendable in $0.inputTap(x: 10, y: 20) }, ["shell", "input", "tap", "10", "20"]),
+            ({ @Sendable in $0.inputText("hello%sworld") }, ["shell", "input", "text", "hello%sworld"]),
             (
-                Adb(executablePath: "adb").inputSwipe(fromX: 1, fromY: 2, toX: 3, toY: 4, durationMilliseconds: 300),
+                { @Sendable in $0.inputSwipe(fromX: 1, fromY: 2, toX: 3, toY: 4, durationMilliseconds: 300) },
                 ["shell", "input", "swipe", "1", "2", "3", "4", "300"]
             ),
-            (Adb(executablePath: "adb").inputSwipe(fromX: 1, fromY: 2, toX: 3, toY: 4), ["shell", "input", "swipe", "1", "2", "3", "4"]),
-            (Adb(executablePath: "adb").logcat(clear: true), ["logcat", "-c"]),
-            (Adb(executablePath: "adb").logcat(dump: true, filters: ["*:E"]), ["logcat", "-d", "*:E"]),
+            ({ @Sendable in $0.inputSwipe(fromX: 1, fromY: 2, toX: 3, toY: 4) }, ["shell", "input", "swipe", "1", "2", "3", "4"]),
+            ({ @Sendable in $0.logcat(clear: true) }, ["logcat", "-c"]),
+            ({ @Sendable in $0.logcat(dump: true, filters: ["*:E"]) }, ["logcat", "-d", "*:E"]),
             (
-                Adb(executablePath: "adb").amInstrument(
-                    runner: "com.example.test/androidx.test.runner.AndroidJUnitRunner", raw: true,
-                    arguments: ["class": "A", "annotation": "B"]),
+                { @Sendable in
+                    $0.amInstrument(
+                        runner: "com.example.test/androidx.test.runner.AndroidJUnitRunner", raw: true,
+                        arguments: ["class": "A", "annotation": "B"])
+                },
                 [
                     "shell", "am", "instrument", "-w", "-r", "-e", "annotation", "B", "-e", "class", "A",
                     "com.example.test/androidx.test.runner.AndroidJUnitRunner",
                 ]
             ),
-        ] as [(Adb, [String])]
+        ] as [(@Sendable (Adb) -> Adb, [String])]
     )
-    func additionalOperations(adb: Adb, expected: [String]) {
-        #expect(adb.command().arguments == expected)
+    func additionalOperations(build: @Sendable (Adb) -> Adb, expected: [String]) {
+        #expect(build(Adb(context: .init(environment: [:]), executablePath: "adb")).command().arguments == expected)
     }
 
     @Test("Typed start options and extras keep their order")

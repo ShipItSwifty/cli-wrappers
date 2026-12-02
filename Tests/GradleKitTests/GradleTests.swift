@@ -82,17 +82,14 @@ struct GradleTests {
 
     @Test("Gradle resolves gradlew from project directory")
     func projectDir() {
-        // projectDir affects gradlew resolution, not argument list
-        let gradle = Gradle()
+        let command = Gradle(context: .init(environment: [:], workingDirectory: "/elsewhere"), fileExists: { $0 == "./android/gradlew" })
             .projectDir("./android")
             .task(.assembleDebug)
-        let command = gradle.command()
+            .command()
 
-        // task should still be in args
-        #expect(command.arguments.contains("assembleDebug"))
-        // executable should look in ./android/gradlew first (may fall back to gradle when not on disk)
-        let exec = command.executableName
-        #expect(exec == "./android/gradlew" || exec == "gradle")
+        #expect(command.arguments == ["assembleDebug"])
+        #expect(command.executableName.hasSuffix("/android/gradlew"))
+        #expect(command.workingDirectoryOverride == "./android")
     }
 
     @Test("Gradle runs and returns output via mock executor")
@@ -134,6 +131,21 @@ struct GradleTests {
             .command()
         #expect(command.executableName.hasSuffix("android/gradlew"))
         #expect(command.workingDirectoryOverride == "./android")
+    }
+
+    @Test("Gradle resolves gradlew from the context or command working directory")
+    func effectiveWorkingDirectory() {
+        let gradle = Gradle(
+            context: .init(environment: [:], workingDirectory: "/example"),
+            fileExists: {
+                $0 == "/example/gradlew" || $0 == "/other/gradlew"
+            }
+        ).task(.clean)
+
+        #expect(gradle.command().executableName == "/example/gradlew")
+        let overridden = gradle.workingDirectory("/other").command()
+        #expect(overridden.executableName == "/other/gradlew")
+        #expect(overridden.workingDirectoryOverride == "/other")
     }
 
     @Test("Falls back to gradle on PATH when there is no wrapper")

@@ -78,6 +78,7 @@ public struct Tool: RunnableCommandFamily {
 
 In `Tests/<Tool>KitTests/`, assert the **entire** argv (`command().arguments == [...]`), and test
 ordering-sensitive cases explicitly. Construct the wrapper with an explicit `executablePath:` so the
-test does not depend on `ANDROID_HOME` or the installed tools, and use Swift Testing `arguments:` to
-cover many operations in one test. Pure helpers take injected inputs (`environment:`,
-`fileExists:`), so tests never touch the machine.
+test does not depend on `ANDROID_HOME` or the installed tools. Use Swift Testing `arguments:` with
+plain values or operation builders. Create wrappers inside the test with an explicit test environment
+so diagnostics do not expose the inherited environment. Pure helpers take injected inputs
+(`environment:`, `fileExists:`).

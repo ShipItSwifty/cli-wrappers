@@ -123,4 +123,34 @@ struct DestinationDiscoveryTests {
         )
         #expect(dest.destinationString == "platform=iOS,id=00008110")
     }
+
+    @Test("Generic placeholders render as generic build destinations")
+    func parsesGenericDestinations() {
+        let output = """
+            { platform:iOS Simulator, id:dvtdevice-DVTiOSDeviceSimulatorPlaceholder-iphonesimulator:placeholder, name:Any iOS Simulator Device }
+            { platform:iOS, id:dvtdevice-DVTiPhonePlaceholder-iphoneos:placeholder, name:Any iOS Device }
+            """
+        let destinations = DestinationDiscovery.parseDestinations(from: output)
+
+        #expect(destinations.map(\.isGeneric) == [true, true])
+        #expect(destinations.map(\.destinationString) == ["generic/platform=iOS Simulator", "generic/platform=iOS"])
+    }
+
+    @Test("Discovery excludes generic destinations by default", arguments: [Int32(0), 1])
+    func discoversRunnableDestinations(exitCode: Int32) async throws {
+        let output = """
+            { platform:iOS Simulator, id:dvtdevice-DVTiOSDeviceSimulatorPlaceholder-iphonesimulator:placeholder, name:Any iOS Simulator Device }
+            { platform:iOS Simulator, id:SIM-ID, OS:27.2, name:iPhone }
+            """
+        let executor = MockExecutor { _, _ in
+            ShellOutput(stdout: output, exitCode: exitCode)
+        }
+        let discovery = DestinationDiscovery(shell: .init(executor: executor, environment: [:]))
+
+        let runnable = try await discovery.availableDestinations(scheme: "Example")
+        #expect(runnable.map(\.udid) == ["SIM-ID"])
+        let all = try await discovery.availableDestinations(scheme: "Example", includeGeneric: true)
+        #expect(all.count == 2)
+        #expect(all.filter(\.isGeneric).count == 1)
+    }
 }

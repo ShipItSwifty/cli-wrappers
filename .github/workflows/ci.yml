@@ -41,6 +41,21 @@ jobs:
       - name: Test
         run: swift test
 
+  xcode-27-smoke:
+    name: Xcode 27 CLI smoke tests
+    runs-on: xcode-27
+    timeout-minutes: 10
+    env:
+      XCODE_CLI_SMOKE_TESTS: "1"
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Xcode version
+        run: xcodebuild -version
+      - name: Run CLI smoke tests
+        run: swift test --filter XcodeCLISmokeTests
+
   linux:
     name: Linux (Swift ${{ matrix.swift }})
     runs-on: ubuntu-24.04

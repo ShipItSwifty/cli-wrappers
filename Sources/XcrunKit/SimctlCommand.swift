@@ -50,16 +50,18 @@ public enum SimctlLaunchConsole: Sendable, Equatable, Hashable, CaseIterable {
 public struct SimctlCommand: Sendable, Equatable, Hashable {
     /// The raw arguments that represent the subcommand.
     public let arguments: [String]
+    let childEnvironment: [String: String]
 
     /// Creates a `simctl` command from a subcommand name and optional arguments.
     public init(_ subcommand: String, _ arguments: String...) {
         precondition(!subcommand.isEmpty, "A simctl command must include a subcommand.")
-        self.arguments = [subcommand] + arguments
+        self.init(arguments: [subcommand] + arguments)
     }
 
-    private init(arguments: [String]) {
+    private init(arguments: [String], childEnvironment: [String: String] = [:]) {
         precondition(!arguments.isEmpty, "A simctl command must include at least one argument.")
         self.arguments = arguments
+        self.childEnvironment = childEnvironment
     }
 
     /// Creates a custom `simctl` command.
@@ -115,6 +117,11 @@ public struct SimctlCommand: Sendable, Equatable, Hashable {
         Self(arguments: ["boot", device])
     }
 
+    /// **Mutating**: Builds a `reboot` command for Xcode 27 or later.
+    public static func reboot(_ device: String) -> Self {
+        Self(arguments: ["reboot", device])
+    }
+
     /// Builds a `bootstatus` command.
     ///
     /// - Parameters:
@@ -166,12 +173,9 @@ public struct SimctlCommand: Sendable, Equatable, Hashable {
 
     /// Builds a `launch` command: `simctl launch [options] <device> <bundle id> [arguments...]`.
     ///
-    /// Environment for the launched app is not argv: pass it through
-    /// ``Simctl/launch(_:bundleIdentifier:arguments:environment:terminateRunning:waitForDebugger:console:)``,
-    /// which renders it as `SIMCTL_CHILD_<name>` variables on the command.
-    ///
     /// - Parameters:
     ///   - arguments: Arguments passed to the app, after the bundle identifier.
+    ///   - environment: Variables passed to the app via `SIMCTL_CHILD_<name>`.
     ///   - terminateRunning: Pass `--terminate-running-process` to relaunch an already-running app.
     ///   - waitForDebugger: Pass `--wait-for-debugger` to start the app suspended.
     ///   - console: Attach the app's stdout and stderr to the command.
@@ -179,6 +183,7 @@ public struct SimctlCommand: Sendable, Equatable, Hashable {
         _ device: String,
         bundleIdentifier: String,
         arguments: [String] = [],
+        environment: [String: String] = [:],
         terminateRunning: Bool = false,
         waitForDebugger: Bool = false,
         console: SimctlLaunchConsole? = nil
@@ -187,7 +192,7 @@ public struct SimctlCommand: Sendable, Equatable, Hashable {
         if terminateRunning { values.append("--terminate-running-process") }
         if waitForDebugger { values.append("--wait-for-debugger") }
         if let console { values.append(console.flag) }
-        return Self(arguments: values + [device, bundleIdentifier] + arguments)
+        return Self(arguments: values + [device, bundleIdentifier] + arguments, childEnvironment: environment)
     }
 
     /// Builds a `terminate` command.

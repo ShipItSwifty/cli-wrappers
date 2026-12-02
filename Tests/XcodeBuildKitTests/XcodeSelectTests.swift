@@ -12,17 +12,17 @@ struct XcodeSelectTests {
     @Test(
         "Selects or installs the developer tools",
         arguments: [
-            (XcodeSelect(executablePath: "xcode-select").install(), ["--install"]),
+            ({ @Sendable in $0.install() }, ["--install"]),
             (
-                XcodeSelect(executablePath: "xcode-select").switchPath("/Applications/Xcode.app/Contents/Developer"),
+                { @Sendable in $0.switchPath("/Applications/Xcode.app/Contents/Developer") },
                 [
                     "--switch", "/Applications/Xcode.app/Contents/Developer",
                 ]
             ),
-        ] as [(XcodeSelect, [String])]
+        ] as [(@Sendable (XcodeSelect) -> XcodeSelect, [String])]
     )
-    func mutatingOperations(xcodeSelect: XcodeSelect, expected: [String]) {
-        #expect(xcodeSelect.command().arguments == expected)
+    func mutatingOperations(build: @Sendable (XcodeSelect) -> XcodeSelect, expected: [String]) {
+        #expect(build(XcodeSelect(context: .init(environment: [:]), executablePath: "xcode-select")).command().arguments == expected)
     }
 
     @Test func honoursExecutablePath() {

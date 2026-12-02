@@ -92,6 +92,30 @@ struct SimctlLaunchTests {
         #expect(command.environmentOverrides.isEmpty)
     }
 
+    @Test func replacingLaunchClearsItsEnvironment() {
+        let launch = Simctl(context: .init(environment: [:]), executablePath: "xcrun")
+            .env("SIMCTL_CHILD_COMMON", "shared")
+            .launch("booted", bundleIdentifier: "com.example.first", environment: ["FIRST": "1"])
+
+        #expect(launch.command().environmentOverrides == ["SIMCTL_CHILD_COMMON": "shared", "SIMCTL_CHILD_FIRST": "1"])
+        #expect(launch.list().command().environmentOverrides == ["SIMCTL_CHILD_COMMON": "shared"])
+        #expect(
+            launch.launch("booted", bundleIdentifier: "com.example.second", environment: ["SECOND": "2"])
+                .command().environmentOverrides == ["SIMCTL_CHILD_COMMON": "shared", "SIMCTL_CHILD_SECOND": "2"]
+        )
+    }
+
+    @Test func explicitEnvironmentConfigurationWins() {
+        let command = Simctl(context: .init(environment: [:]), executablePath: "xcrun")
+            .env("SIMCTL_CHILD_MODE", "override")
+            .command(.launch("booted", bundleIdentifier: "com.example.app", environment: ["MODE": "default", "OTHER": "value"]))
+            .unsetEnv("SIMCTL_CHILD_OTHER")
+            .command()
+
+        #expect(command.environmentOverrides == ["SIMCTL_CHILD_MODE": "override"])
+        #expect(command.unsetEnvironmentVariables == ["SIMCTL_CHILD_OTHER"])
+    }
+
     @Test(
         "bootstatus renders -b after the device",
         arguments: [(false, ["simctl", "bootstatus", "UDID"]), (true, ["simctl", "bootstatus", "UDID", "-b"])]
@@ -107,46 +131,47 @@ struct SimctlCatalogTests {
     @Test(
         "Every typed simctl operation emits its full argv",
         arguments: [
-            (Simctl(executablePath: "xcrun").boot("U"), ["simctl", "boot", "U"]),
-            (Simctl(executablePath: "xcrun").shutdown(["U", "V"]), ["simctl", "shutdown", "U", "V"]),
-            (Simctl(executablePath: "xcrun").erase(["all"]), ["simctl", "erase", "all"]),
-            (Simctl(executablePath: "xcrun").create(name: "N", deviceType: "T", runtime: "R"), ["simctl", "create", "N", "T", "R"]),
-            (Simctl(executablePath: "xcrun").clone("U", to: "N"), ["simctl", "clone", "U", "N"]),
-            (Simctl(executablePath: "xcrun").delete(["unavailable"]), ["simctl", "delete", "unavailable"]),
-            (Simctl(executablePath: "xcrun").rename("U", to: "N"), ["simctl", "rename", "U", "N"]),
-            (Simctl(executablePath: "xcrun").install("U", appAt: "/a.app"), ["simctl", "install", "U", "/a.app"]),
-            (Simctl(executablePath: "xcrun").uninstall("U", bundleIdentifier: "b"), ["simctl", "uninstall", "U", "b"]),
-            (Simctl(executablePath: "xcrun").terminate("U", bundleIdentifier: "b"), ["simctl", "terminate", "U", "b"]),
+            ({ @Sendable in $0.boot("U") }, ["simctl", "boot", "U"]),
+            ({ @Sendable in $0.reboot("U") }, ["simctl", "reboot", "U"]),
+            ({ @Sendable in $0.shutdown(["U", "V"]) }, ["simctl", "shutdown", "U", "V"]),
+            ({ @Sendable in $0.erase(["all"]) }, ["simctl", "erase", "all"]),
+            ({ @Sendable in $0.create(name: "N", deviceType: "T", runtime: "R") }, ["simctl", "create", "N", "T", "R"]),
+            ({ @Sendable in $0.clone("U", to: "N") }, ["simctl", "clone", "U", "N"]),
+            ({ @Sendable in $0.delete(["unavailable"]) }, ["simctl", "delete", "unavailable"]),
+            ({ @Sendable in $0.rename("U", to: "N") }, ["simctl", "rename", "U", "N"]),
+            ({ @Sendable in $0.install("U", appAt: "/a.app") }, ["simctl", "install", "U", "/a.app"]),
+            ({ @Sendable in $0.uninstall("U", bundleIdentifier: "b") }, ["simctl", "uninstall", "U", "b"]),
+            ({ @Sendable in $0.terminate("U", bundleIdentifier: "b") }, ["simctl", "terminate", "U", "b"]),
             (
-                Simctl(executablePath: "xcrun").spawn("U", executable: "/bin/ls", arguments: ["-l"]),
+                { @Sendable in $0.spawn("U", executable: "/bin/ls", arguments: ["-l"]) },
                 ["simctl", "spawn", "U", "/bin/ls", "-l"]
             ),
-            (Simctl(executablePath: "xcrun").openURL("U", "https://example.com"), ["simctl", "openurl", "U", "https://example.com"]),
-            (Simctl(executablePath: "xcrun").getenv("U", variable: "HOME"), ["simctl", "getenv", "U", "HOME"]),
-            (Simctl(executablePath: "xcrun").listApps("U"), ["simctl", "listapps", "U"]),
-            (Simctl(executablePath: "xcrun").appInfo("U", bundleIdentifier: "b"), ["simctl", "appinfo", "U", "b"]),
-            (Simctl(executablePath: "xcrun").addMedia("U", files: ["a.png", "b.mov"]), ["simctl", "addmedia", "U", "a.png", "b.mov"]),
-            (Simctl(executablePath: "xcrun").pbcopy("U"), ["simctl", "pbcopy", "U"]),
-            (Simctl(executablePath: "xcrun").pbpaste("U"), ["simctl", "pbpaste", "U"]),
+            ({ @Sendable in $0.openURL("U", "https://example.com") }, ["simctl", "openurl", "U", "https://example.com"]),
+            ({ @Sendable in $0.getenv("U", variable: "HOME") }, ["simctl", "getenv", "U", "HOME"]),
+            ({ @Sendable in $0.listApps("U") }, ["simctl", "listapps", "U"]),
+            ({ @Sendable in $0.appInfo("U", bundleIdentifier: "b") }, ["simctl", "appinfo", "U", "b"]),
+            ({ @Sendable in $0.addMedia("U", files: ["a.png", "b.mov"]) }, ["simctl", "addmedia", "U", "a.png", "b.mov"]),
+            ({ @Sendable in $0.pbcopy("U") }, ["simctl", "pbcopy", "U"]),
+            ({ @Sendable in $0.pbpaste("U") }, ["simctl", "pbpaste", "U"]),
             (
-                Simctl(executablePath: "xcrun").privacy("U", action: "grant", service: "photos", bundleIdentifier: "b"),
+                { @Sendable in $0.privacy("U", action: "grant", service: "photos", bundleIdentifier: "b") },
                 ["simctl", "privacy", "U", "grant", "photos", "b"]
             ),
-            (Simctl(executablePath: "xcrun").privacy("U", action: "reset", service: "all"), ["simctl", "privacy", "U", "reset", "all"]),
-            (Simctl(executablePath: "xcrun").statusBar("U", arguments: ["clear"]), ["simctl", "status_bar", "U", "clear"]),
+            ({ @Sendable in $0.privacy("U", action: "reset", service: "all") }, ["simctl", "privacy", "U", "reset", "all"]),
+            ({ @Sendable in $0.statusBar("U", arguments: ["clear"]) }, ["simctl", "status_bar", "U", "clear"]),
             (
-                Simctl(executablePath: "xcrun").push("U", bundleIdentifier: "b", payloadAt: "p.json"),
+                { @Sendable in $0.push("U", bundleIdentifier: "b", payloadAt: "p.json") },
                 ["simctl", "push", "U", "b", "p.json"]
             ),
-            (Simctl(executablePath: "xcrun").notifyPost("U", notification: "n"), ["simctl", "notify_post", "U", "n"]),
-            (Simctl(executablePath: "xcrun").icloudSync("U"), ["simctl", "icloud_sync", "U"]),
-            (Simctl(executablePath: "xcrun").upgrade(["U"]), ["simctl", "upgrade", "U"]),
-            (Simctl(executablePath: "xcrun").pair("W", with: "P"), ["simctl", "pair", "W", "P"]),
-            (Simctl(executablePath: "xcrun").unpair("W"), ["simctl", "unpair", "W"]),
-        ] as [(Simctl, [String])]
+            ({ @Sendable in $0.notifyPost("U", notification: "n") }, ["simctl", "notify_post", "U", "n"]),
+            ({ @Sendable in $0.icloudSync("U") }, ["simctl", "icloud_sync", "U"]),
+            ({ @Sendable in $0.upgrade(["U"]) }, ["simctl", "upgrade", "U"]),
+            ({ @Sendable in $0.pair("W", with: "P") }, ["simctl", "pair", "W", "P"]),
+            ({ @Sendable in $0.unpair("W") }, ["simctl", "unpair", "W"]),
+        ] as [(@Sendable (Simctl) -> Simctl, [String])]
     )
-    func operations(simctl: Simctl, expected: [String]) {
-        #expect(simctl.command().arguments == expected)
+    func operations(build: @Sendable (Simctl) -> Simctl, expected: [String]) {
+        #expect(build(Simctl(context: .init(environment: [:]), executablePath: "xcrun")).command().arguments == expected)
     }
 
     @Test func selectingAnOperationKeepsTrailingArgumentsAfterIt() {
@@ -159,3 +184,18 @@ struct SimctlCatalogTests {
         #expect(Agvtool(executablePath: "/opt/xcrun").whatVersionTerse().command().executableName == "/opt/xcrun")
     }
 }
+
+#if os(macOS)
+@Suite(.enabled(if: ProcessInfo.processInfo.environment["XCODE_CLI_SMOKE_TESTS"] == "1"))
+struct XcodeCLISmokeTests {
+    @Test func simctlRecognizesReboot() async throws {
+        let output = try await Simctl(executablePath: "/usr/bin/xcrun").help("reboot").timeout(.seconds(20)).run()
+        #expect((output.stdout + output.stderr).contains("Usage: simctl reboot <device>"))
+    }
+
+    @Test func xcresulttoolReportsVersion() async throws {
+        let output = try await XCResultTool(executablePath: "/usr/bin/xcrun").version().timeout(.seconds(20)).run()
+        #expect(output.stdout.contains("xcresulttool version"))
+    }
+}
+#endif

@@ -187,10 +187,10 @@ public struct Adb: RunnableCommandFamily {
 
     /// **Mutating**: `adb shell am force-stop <package>` — Terminate the given app on the device.
     public func amForceStop(package: String) -> Self {
-        operation(["shell", "am", "force-stop", package])
+        shellOperation(["am", "force-stop", package])
     }
 
-    /// `adb shell am start -n <component> [--es key value]...` — Launch an
+    /// **Mutating**: `adb shell am start -n <component> [--es key value]...` — Launch an
     /// activity component with optional string extras.
     ///
     /// - Parameters:
@@ -198,39 +198,35 @@ public struct Adb: RunnableCommandFamily {
     ///   - extras: Optional string extras passed via repeated `--es key value`.
     ///     Useful for forwarding launch arguments to the app under test.
     public func amStartActivity(component: String, extras: [String: String] = [:]) -> Self {
-        var args = ["shell", "am", "start", "-n", component]
+        var args = ["am", "start", "-n", component]
         for (key, value) in extras.sorted(by: { $0.key < $1.key }) {
             args += ["--es", key, value]
         }
-        return operation(args)
+        return shellOperation(args)
     }
 
-    /// `adb shell am start -n <component> [--es arg value]...` — Launch an
-    /// activity component with repeated launch argument extras.
+    /// **Mutating**: Launches an activity with ordered string arguments.
     ///
-    /// This is useful for test harnesses that forward argv-style values where
-    /// order and duplicates matter.
-    ///
-    /// - Parameters:
-    ///   - component: The `package/.Activity` component name to launch.
-    ///   - arguments: Ordered values passed as repeated `--es arg <value>` extras.
+    /// Read the integer extra `argCount` and the string extras `arg0`, `arg1`, and so on.
+    /// The string extra `arg` still holds the last value when an argument is present.
     public func amStartActivity(component: String, arguments: [String]) -> Self {
-        var args = ["shell", "am", "start", "-n", component]
-        for argument in arguments {
-            args += ["--es", "arg", argument]
+        var args = ["am", "start", "-n", component, "--ei", "argCount", String(arguments.count)]
+        for (index, argument) in arguments.enumerated() {
+            args += ["--es", "arg\(index)", argument]
         }
-        return operation(args)
+        if let lastArgument = arguments.last {
+            args += ["--es", "arg", lastArgument]
+        }
+        return shellOperation(args)
     }
 
-    /// `adb shell am start -a android.intent.action.VIEW -d <url>` — Open a URL
+    /// **Mutating**: `adb shell am start -a android.intent.action.VIEW -d <url>` — Open a URL
     /// or deep link via the activity manager.
     ///
-    /// - Parameter url: The URL to open. Callers should validate the URL scheme
-    ///   against an allow-list before forwarding it; ADB sends the URL through
-    ///   the device shell which will tokenise on whitespace and metacharacters.
+    /// Validate the scheme against the set your application accepts before opening an untrusted URL.
     public func amStartViewURL(_ url: String) -> Self {
-        operation([
-            "shell", "am", "start",
+        shellOperation([
+            "am", "start",
             "-a", "android.intent.action.VIEW",
             "-d", url,
         ])
@@ -241,58 +237,58 @@ public struct Adb: RunnableCommandFamily {
     /// `adb shell getprop <property>` — Read a system property, e.g. `sys.boot_completed`
     /// (`"1"` once an emulator has finished booting) or `ro.build.version.sdk`.
     public func getprop(_ property: String) -> Self {
-        operation(["shell", "getprop", property])
+        shellOperation(["getprop", property])
     }
 
     /// `adb shell pm list packages` — List installed packages on the device.
     public func pmListPackages() -> Self {
-        operation(["shell", "pm", "list", "packages"])
+        shellOperation(["pm", "list", "packages"])
     }
 
     /// **Mutating**: `adb shell pm grant <package> <permission>` — Grant a runtime permission.
     public func pmGrantPermission(package: String, permission: String) -> Self {
-        operation(["shell", "pm", "grant", package, permission])
+        shellOperation(["pm", "grant", package, permission])
     }
 
     /// **Mutating**: `adb shell pm revoke <package> <permission>` — Revoke a runtime permission.
     public func pmRevokePermission(package: String, permission: String) -> Self {
-        operation(["shell", "pm", "revoke", package, permission])
+        shellOperation(["pm", "revoke", package, permission])
     }
 
     /// `adb shell cmd package resolve-activity --brief <package>` — Resolve the
     /// launchable activity component for a package.
     public func resolveLaunchableActivity(package: String) -> Self {
-        operation([
-            "shell", "cmd", "package", "resolve-activity", "--brief", package,
+        shellOperation([
+            "cmd", "package", "resolve-activity", "--brief", package,
         ])
     }
 
     // MARK: - Capture
 
-    /// `adb shell screencap -p <remote-path>` — Capture a PNG screenshot to a
+    /// **Mutating**: `adb shell screencap -p <remote-path>` — Capture a PNG screenshot to a
     /// path on the device.
     public func screencap(remotePath: String) -> Self {
-        operation(["shell", "screencap", "-p", remotePath])
+        shellOperation(["screencap", "-p", remotePath])
     }
 
-    /// `adb shell screenrecord <remote-path>` — Start recording the device
+    /// **Mutating**: `adb shell screenrecord <remote-path>` — Start recording the device
     /// display to an MP4 file. The command runs until interrupted (`SIGINT`) or
     /// the recording reaches the device-imposed maximum duration.
     public func screenrecord(remotePath: String) -> Self {
-        operation(["shell", "screenrecord", remotePath])
+        shellOperation(["screenrecord", remotePath])
     }
 
-    /// `adb shell pkill -INT <process>` — Send `SIGINT` to a process on the
+    /// **Mutating**: `adb shell pkill -INT <process>` — Send `SIGINT` to a process on the
     /// device by name.
     public func shellPkill(signal: String = "INT", process: String) -> Self {
-        operation(["shell", "pkill", "-\(signal)", process])
+        shellOperation(["pkill", "-\(signal)", process])
     }
 
     // MARK: - Input
 
-    /// `adb shell input keyevent <keycode>` — Synthesize a hardware key event.
+    /// **Mutating**: `adb shell input keyevent <keycode>` — Synthesize a hardware key event.
     public func inputKeyevent(_ keycode: String) -> Self {
-        operation(["shell", "input", "keyevent", keycode])
+        shellOperation(["input", "keyevent", keycode])
     }
 
     // MARK: - Display configuration
@@ -300,7 +296,7 @@ public struct Adb: RunnableCommandFamily {
     /// **Mutating**: `adb shell cmd uimode night <yes|no|auto>` — Set the device's dark/light
     /// appearance mode.
     public func cmdUimodeNight(_ value: UimodeNight) -> Self {
-        operation(["shell", "cmd", "uimode", "night", value.rawValue])
+        shellOperation(["cmd", "uimode", "night", value.rawValue])
     }
 
     /// Values accepted by ``cmdUimodeNight(_:)``.
@@ -315,7 +311,7 @@ public struct Adb: RunnableCommandFamily {
 
     /// `adb shell pm path <package>` — Reports the installed APK path.
     public func pmPath(package: String) -> Self {
-        operation(["shell", "pm", "path", package])
+        shellOperation(["pm", "path", package])
     }
 
     // MARK: - Port forwarding
@@ -410,7 +406,7 @@ public struct Adb: RunnableCommandFamily {
 
     /// **Mutating**: `adb shell pm clear <package>` — Delete a package's data and cache.
     public func pmClear(package: String) -> Self {
-        operation(["shell", "pm", "clear", package])
+        shellOperation(["pm", "clear", package])
     }
 
     /// **Mutating**: `adb shell rm [-f] <path>` — Remove a file on the device.
@@ -419,7 +415,7 @@ public struct Adb: RunnableCommandFamily {
     ///   - remotePath: Path on the device.
     ///   - force: Pass `-f` to ignore a missing file.
     public func removeFile(remotePath: String, force: Bool = false) -> Self {
-        operation(["shell", "rm"] + flag("-f", force) + [remotePath])
+        shellOperation(["rm"] + flag("-f", force) + [remotePath])
     }
 
     /// `adb shell cmd package resolve-activity --brief [-a <action>] [-c <category>] <package>` —
@@ -430,8 +426,8 @@ public struct Adb: RunnableCommandFamily {
     ///   - action: Intent action, for example `android.intent.action.MAIN`.
     ///   - category: Intent category, for example `android.intent.category.LAUNCHER`.
     public func resolveActivity(package: String, action: String? = nil, category: String? = nil) -> Self {
-        operation(
-            ["shell", "cmd", "package", "resolve-activity", "--brief"] + optionalOption("-a", action)
+        shellOperation(
+            ["cmd", "package", "resolve-activity", "--brief"] + optionalOption("-a", action)
                 + optionalOption("-c", category) + [package]
         )
     }
@@ -452,7 +448,7 @@ public struct Adb: RunnableCommandFamily {
 
     /// **Mutating**: `adb shell am start [-W] [-S] [--activity-clear-top] [--user <id>] -n <component> [extras]`.
     ///
-    /// Typed extras keep their order, so repeated keys and mixed types are expressible.
+    /// Typed extras keep their order. Android uses the last value supplied for a repeated key.
     ///
     /// - Parameters:
     ///   - component: The `package/.Activity` component name to launch.
@@ -469,8 +465,8 @@ public struct Adb: RunnableCommandFamily {
         user: Int? = nil,
         typedExtras: [AdbIntentExtra]
     ) -> Self {
-        operation(
-            ["shell", "am", "start"] + flag("-W", wait) + flag("-S", forceStop) + flag("--activity-clear-top", clearTop)
+        shellOperation(
+            ["am", "start"] + flag("-W", wait) + flag("-S", forceStop) + flag("--activity-clear-top", clearTop)
                 + optionalOption("--user", user.map(String.init)) + ["-n", component] + typedExtras.flatMap(\.arguments)
         )
     }
@@ -488,8 +484,8 @@ public struct Adb: RunnableCommandFamily {
         raw: Bool = false,
         arguments: [String: String] = [:]
     ) -> Self {
-        operation(
-            ["shell", "am", "instrument"] + flag("-w", wait) + flag("-r", raw)
+        shellOperation(
+            ["am", "instrument"] + flag("-w", wait) + flag("-r", raw)
                 + arguments.sorted(by: { $0.key < $1.key }).flatMap { ["-e", $0.key, $0.value] } + [runner]
         )
     }
@@ -515,15 +511,14 @@ public struct Adb: RunnableCommandFamily {
 
     /// **Mutating**: `adb shell input tap <x> <y>`.
     public func inputTap(x: Int, y: Int) -> Self {
-        operation(["shell", "input", "tap", String(x), String(y)])
+        shellOperation(["input", "tap", String(x), String(y)])
     }
 
     /// **Mutating**: `adb shell input text <text>`.
     ///
-    /// The text is passed verbatim. The device shell splits on whitespace, so encode spaces as
-    /// `%s` before calling.
+    /// The device's input command also interprets `%s` as a space.
     public func inputText(_ text: String) -> Self {
-        operation(["shell", "input", "text", text])
+        shellOperation(["input", "text", text])
     }
 
     /// **Mutating**: `adb shell input swipe <x1> <y1> <x2> <y2> [<duration>]`.
@@ -534,8 +529,8 @@ public struct Adb: RunnableCommandFamily {
         toY: Int,
         durationMilliseconds: Int? = nil
     ) -> Self {
-        operation(
-            ["shell", "input", "swipe", String(fromX), String(fromY), String(toX), String(toY)]
+        shellOperation(
+            ["input", "swipe", String(fromX), String(fromY), String(toX), String(toY)]
                 + (durationMilliseconds.map { [String($0)] } ?? [])
         )
     }
@@ -544,6 +539,22 @@ public struct Adb: RunnableCommandFamily {
 
     private func operation(_ values: [String]) -> Self {
         modified(self) { $0.spec.arguments = values }
+    }
+
+    private func shellOperation(_ arguments: [String]) -> Self {
+        operation(["shell"] + arguments.map(Self.quoteShellArgument))
+    }
+
+    private static let unquotedShellCharacters = CharacterSet(
+        charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_@%+=:,./-"
+    )
+
+    private static func quoteShellArgument(_ argument: String) -> String {
+        if !argument.isEmpty && argument.unicodeScalars.allSatisfy(unquotedShellCharacters.contains) {
+            return argument
+        }
+        let escaped = argument.replacingOccurrences(of: "'", with: "'\\''")
+        return "'\(escaped)'"
     }
 }
 

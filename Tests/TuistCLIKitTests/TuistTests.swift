@@ -22,18 +22,21 @@ struct TuistTests {
     @Test(
         "Every operation emits its full argv",
         arguments: [
-            (Tuist().install(update: true), ["install", "--update"]),
-            (Tuist().generate(open: true, binaryCache: true), ["generate", "--binary-cache"]),
-            (Tuist().generate(), ["generate", "--no-open"]),
-            (Tuist().build(clean: true), ["build", "--clean"]),
-            (Tuist().clean(["plugins", "dependencies"]), ["clean", "plugins", "dependencies"]),
-            (Tuist().graph(), ["graph", "--format", "json", "--no-open"]),
-            (Tuist().graph(format: "dot", outputPath: "out"), ["graph", "--format", "dot", "--no-open", "--output-path", "out"]),
-            (Tuist().version(), ["version"]),
-        ] as [(Tuist, [String])]
+            ({ @Sendable in $0.install(update: true) }, ["install", "--update"]),
+            ({ @Sendable in $0.generate(open: true, binaryCache: true) }, ["generate", "--binary-cache"]),
+            ({ @Sendable in $0.generate() }, ["generate", "--no-open"]),
+            ({ @Sendable in $0.build(clean: true) }, ["build", "--clean"]),
+            ({ @Sendable in $0.clean(["plugins", "dependencies"]) }, ["clean", "plugins", "dependencies"]),
+            ({ @Sendable in $0.graph() }, ["graph", "--format", "json", "--no-open"]),
+            (
+                { @Sendable in $0.graph(format: "dot", outputPath: "out") },
+                ["graph", "--format", "dot", "--no-open", "--output-path", "out"]
+            ),
+            ({ @Sendable in $0.version() }, ["version"]),
+        ] as [(@Sendable (Tuist) -> Tuist, [String])]
     )
-    func operations(tuist: Tuist, expected: [String]) {
-        #expect(tuist.command().arguments == expected)
+    func operations(build: @Sendable (Tuist) -> Tuist, expected: [String]) {
+        #expect(build(Tuist(context: .init(environment: [:]), executablePath: "tuist")).command().arguments == expected)
     }
 
     @Test("Selecting a new operation drops the previous positionals")
