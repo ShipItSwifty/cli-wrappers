@@ -35,10 +35,10 @@ Import only the tools you drive. Each one is its own library product:
 
 ## Install
 
-Pre-1.0, track `main`:
+Use the latest patch release in the `0.1` series:
 
 ```swift
-.package(url: "https://github.com/ShipItSwifty/cli-wrappers.git", branch: "main"),
+.package(url: "https://github.com/ShipItSwifty/cli-wrappers.git", .upToNextMinor(from: "0.1.0")),
 ```
 
 ```swift
