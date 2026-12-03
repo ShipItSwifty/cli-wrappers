@@ -30,7 +30,7 @@ latest); no `#if os(macOS)` around argv construction.
 ## Conventions
 
 - Swift tools 6.2, Swift 6 language mode, `Sendable` public types, Swift Testing.
-- Bare SemVer tags (`0.1.0`), no `v` prefix. Pre-1.0, breaking changes are allowed and expected;
-  consumers track `main` until the API is stable.
+- Bare SemVer tags (`0.1.0`), no `v` prefix. Pre-1.0, minor releases may change APIs.
+  Use a next-minor version requirement in consumer examples.
 - No `CHANGELOG.md`; release notes go in GitHub Releases.
 - Adding or changing a wrapper: follow [`agent-skills/tool-wrapper`](agent-skills/tool-wrapper/SKILL.md).
