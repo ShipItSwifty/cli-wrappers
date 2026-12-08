@@ -20,6 +20,7 @@ Import only the tools you drive. Each one is its own library product:
 | | `DeviceCtlKit` | `xcrun devicectl` (physical devices and, from Xcode 27, simulators): every `device`, `list`, `manage`, and `diagnose` command |
 | | `IProxyKit` | `iproxy` (USB port forwarding to iOS devices) |
 | | `XcodeGenKit` / `TuistCLIKit` | `xcodegen`, `tuist` |
+| | `SwiftLintKit` | `swiftlint` |
 | | `CocoaPodsKit` | `pod` (optionally `bundle exec pod`) |
 | | `CodesignKit` / `SecurityKit` | `codesign`, `security` (keychains) |
 | | `PlutilKit` / `FrameitKit` | `plutil`, `frameit` |
