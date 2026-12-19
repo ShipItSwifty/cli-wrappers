@@ -31,6 +31,9 @@ struct BazelTests {
     @Test("Query, info, clean, and environment options")
     func queries() {
         #expect(Bazel().query("deps(//app)", output: .labelKind).command().arguments == ["query", "--output=label_kind", "deps(//app)"])
+        #expect(
+            Bazel().query("x", output: .label).build(["//a"]).command().arguments == ["build", "//a"],
+            "query output must not leak into a later operation")
         #expect(Bazel().info("bazel-bin").command().arguments == ["info", "bazel-bin"])
         #expect(Bazel().clean(expunge: true).command().arguments == ["clean", "--expunge"])
         #expect(BazelOption.testEnv("CI", nil).arguments == ["--test_env=CI"])

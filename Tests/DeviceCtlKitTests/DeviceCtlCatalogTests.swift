@@ -28,7 +28,7 @@ private let catalog: [CatalogEntry] = {
         entry("device appResize set", DeviceCtl().setAppResize(preferredSize: "800x600", cornerRadius: 4, device: d)),
         entry("device appResize start", DeviceCtl().startAppResize(preferredSize: "800x600", cornerRadius: 4, device: d)),
         entry(
-            "device capture screen-record",
+            "device capture screenrecording",
             DeviceCtl().screenRecord(
                 device: d, destination: "/tmp/x.mp4", displayUniqueID: "U", codec: .hevc, maskPolicy: .black, duration: 1)),
         entry("device capture screenshot", DeviceCtl().screenshot(device: d, destination: "/tmp/x.png", displayUniqueID: "U")),
@@ -204,7 +204,7 @@ private let neverRunLeaves: Set<String> = ["manage ddis clean", "manage ddis upd
 /// The leaf commands in `devicectl help` for Xcode 27.2, kept as a literal so a typo in the
 /// catalogue or a command missing from the wrapper fails a test that needs no Xcode.
 private let knownLeaves: Set<String> = [
-    "device appResize observe", "device appResize set", "device appResize start", "device capture screen-record",
+    "device appResize observe", "device appResize set", "device appResize start", "device capture screenrecording",
     "device capture screenshot", "device copy from", "device copy to", "device info appIcon", "device info appResize",
     "device info appearance", "device info apps", "device info audio", "device info authListing", "device info ddiServices",
     "device info details", "device info displays", "device info files", "device info lockState", "device info mountpoint",
