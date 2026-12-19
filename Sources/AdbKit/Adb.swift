@@ -273,7 +273,9 @@ public struct Adb: RunnableCommandFamily {
 
     /// **Mutating**: `adb shell screenrecord <remote-path>` — Start recording the device
     /// display to an MP4 file. The command runs until interrupted (`SIGINT`) or
-    /// the recording reaches the device-imposed maximum duration.
+    /// the recording reaches the device-imposed maximum duration, so it never exits on its own
+    /// within a useful time: spawn it and stop it with `SIGINT`, or bound it with a timeout,
+    /// instead of awaiting `run()`.
     public func screenrecord(remotePath: String) -> Self {
         shellOperation(["screenrecord", remotePath])
     }
@@ -379,7 +381,9 @@ public struct Adb: RunnableCommandFamily {
     ///
     /// - Parameters:
     ///   - clear: Pass `-c` to clear the buffer and exit. Clearing mutates device state.
-    ///   - dump: Pass `-d` to dump the current buffer and exit instead of streaming.
+    ///   - dump: Pass `-d` to dump the current buffer and exit instead of streaming. Without
+    ///     `-d` (and without `-c`), logcat never exits on its own: spawn it and read the live
+    ///     stream, or bound it with a timeout, instead of awaiting `run()`.
     ///   - filters: Optional filter specifications (e.g. `["*:E"]` for errors only).
     public func logcat(clear: Bool = false, dump: Bool = false, filters: [String] = []) -> Self {
         operation(["logcat"] + flag("-c", clear) + flag("-d", dump) + filters)

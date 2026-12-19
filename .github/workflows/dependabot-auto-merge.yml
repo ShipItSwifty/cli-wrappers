@@ -20,7 +20,7 @@ concurrency:
 jobs:
   auto-merge:
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.event == 'pull_request'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - name: Merge passing Dependabot PRs
@@ -77,5 +77,13 @@ jobs:
                 | gh api --method POST "repos/$GH_REPO/pulls/$number/reviews" --input - > /dev/null
             fi
 
-            gh pr merge "$number" --repo "$GH_REPO" --squash --match-head-commit "$head_sha"
+            if ! merge_output=$(gh pr merge "$number" --repo "$GH_REPO" --squash --match-head-commit "$head_sha" 2>&1); then
+              if grep -qi "head branch is not up to date with the base branch" <<< "$merge_output"; then
+                echo "PR #$number is behind $DEFAULT_BRANCH; updating its branch."
+                gh api -X PUT "repos/$GH_REPO/pulls/$number/update-branch" > /dev/null
+                continue
+              fi
+              echo "$merge_output" >&2
+              exit 1
+            fi
           done

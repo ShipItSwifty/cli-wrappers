@@ -8,14 +8,18 @@ internal import WrapperSupport
 ///
 /// ## Usage
 /// ```swift
-/// // Start emulator headless (CI mode)
+/// // Start emulator headless (CI mode). The emulator never exits on its own, so spawn it
+/// // instead of running it; `run()` would wait forever.
 /// let emulator = Emulator(context: context.shell).start(avd: "test_device", headless: true)
-/// let output = try await emulator.run()
+/// let process = try await emulator.spawn()
 ///
 /// // Wait for boot (separate adb call)
 /// let booted = try await Adb(context: context.shell)
 ///     .shell("getprop sys.boot_completed")
 ///     .run()
+///
+/// // Stop the emulator when finished
+/// await process.teardownAndWait()
 /// ```
 public struct Emulator: RunnableCommandFamily {
     private var spec: CommandSpec

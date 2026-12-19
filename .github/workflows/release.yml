@@ -27,6 +27,33 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: refs/tags/${{ env.RELEASE_VERSION }}
+
+      - name: Verify release preconditions
+        run: |
+          set -euo pipefail
+
+          if ! [[ "${RELEASE_VERSION}" =~ ^([0-9]+)\.([0-9]+)\.[0-9]+$ ]]; then
+            echo "::error::${RELEASE_VERSION} is not a bare SemVer tag."
+            exit 1
+          fi
+          minor_requirement="from: \"${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.0\""
+
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::Tag ${RELEASE_VERSION} is not reachable from origin/main."
+            exit 1
+          fi
+
+          if ! grep -qF "${minor_requirement}" README.md; then
+            echo "::error::README.md does not contain ${minor_requirement}; update the install example before releasing."
+            exit 1
+          fi
+
       - name: Generate release notes
         env:
           GH_TOKEN: ${{ github.token }}
