@@ -9,6 +9,9 @@ copying files, controlling the pasteboard and appearance, simulating location an
 managing profiles. Options that group several flags are value types, for example
 ``DeviceCtlLaunchOptions`` and ``DeviceCtlCopyOptions``.
 
+``DeviceCtl/displays(device:stream:)`` has a typed result, ``DeviceCtlDisplays``, for its JSON output. The
+`--stream` form prints human-readable text instead, which it does not decode.
+
 Operations that change a device are marked **Mutating** in their documentation.
 
 ## Topics
@@ -45,6 +48,10 @@ Operations that change a device are marked **Mutating** in their documentation.
 - ``DeviceCtlColorFilterType``
 - ``DeviceCtlOrientation``
 - ``DeviceCtlRotationDirection``
+- ``DeviceCtlDisplays``
+- ``DeviceCtlDisplay``
+- ``DeviceCtlDisplayType``
+- ``DeviceCtlDisplaySize``
 
 ### Status bar
 
