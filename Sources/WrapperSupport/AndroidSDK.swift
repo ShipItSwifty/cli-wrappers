@@ -33,4 +33,24 @@ package enum AndroidSDK {
         }
         return fallback
     }
+
+    /// Resolves the executable of an SDK tool from a wrapper's `executablePath`.
+    ///
+    /// The bare tool name (the wrapper's default) is looked up under the SDK roots and then left to
+    /// `PATH`; any other value is an explicit choice and is returned unchanged.
+    ///
+    /// - Parameters:
+    ///   - executablePath: The value the caller passed to the wrapper's initializer.
+    ///   - tool: The tool's bare name, e.g. `adb`.
+    ///   - relativePaths: Candidate locations under the SDK root, in preference order.
+    package static func resolve(
+        _ executablePath: String,
+        tool: String,
+        relativePaths: [String],
+        environment: [String: String],
+        fileExists: (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) }
+    ) -> String {
+        guard executablePath == tool else { return executablePath }
+        return executable(relativePaths, fallback: tool, environment: environment, fileExists: fileExists)
+    }
 }

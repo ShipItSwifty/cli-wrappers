@@ -41,7 +41,7 @@ public struct Expo: RunnableCommandFamily {
     /// `expo run:ios`.
     public func runIOS(device: String? = nil, configuration: String = "Debug", startBundler: Bool = true) -> Self {
         operation(
-            ["run:ios", "--configuration", configuration] + optionalOption("--device", device)
+            ["run:ios", "--configuration", configuration] + option("--device", device)
                 + flag("--no-bundler", !startBundler)
         )
     }
@@ -49,18 +49,18 @@ public struct Expo: RunnableCommandFamily {
     /// `expo run:android`.
     public func runAndroid(device: String? = nil, variant: String = "debug", startBundler: Bool = true) -> Self {
         operation(
-            ["run:android", "--variant", variant] + optionalOption("--device", device) + flag("--no-bundler", !startBundler)
+            ["run:android", "--variant", variant] + option("--device", device) + flag("--no-bundler", !startBundler)
         )
     }
 
     /// `expo start`: the dev server. Long-lived, so `spawn` it.
     public func start(port: Int? = nil, clear: Bool = false) -> Self {
-        operation(["start"] + optionalOption("--port", port.map(String.init)) + flag("--clear", clear))
+        operation(["start"] + option("--port", port.map(String.init)) + flag("--clear", clear))
     }
 
     /// `expo export --platform <platform>`.
     public func export(platform: String, outputDirectory: String? = nil) -> Self {
-        operation(["export", "--platform", platform] + optionalOption("--output-dir", outputDirectory))
+        operation(["export", "--platform", platform] + option("--output-dir", outputDirectory))
     }
 
     /// `expo config --json`.

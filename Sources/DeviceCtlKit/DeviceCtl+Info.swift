@@ -17,7 +17,7 @@ extension DeviceCtl {
     ) -> Self {
         deviceOperation(
             ["device", "info", "apps"], device: device,
-            options.arguments + optionalOption("--bundle-id", bundleID) + filter.arguments)
+            options.arguments + option("--bundle-id", bundleID) + filter.arguments)
     }
 
     /// `device info processes`.
@@ -49,7 +49,7 @@ extension DeviceCtl {
     ) -> Self {
         deviceOperation(
             ["device", "info", "files"], device: device,
-            domain.arguments + optionalOption("--username", username) + optionalOption("--subdirectory", subdirectory)
+            domain.arguments + option("--username", username) + option("--subdirectory", subdirectory)
                 + toggle("recurse", recurse) + filter.arguments)
     }
 
@@ -72,15 +72,15 @@ extension DeviceCtl {
         destination: String? = nil
     ) -> Self {
         var arguments: [String] = []
-        arguments += optionalOption("--app-bundle-id", bundleID)
-        arguments += optionalOption("--app-path", appPath)
+        arguments += option("--app-bundle-id", bundleID)
+        arguments += option("--app-path", appPath)
         if let allowPlaceholder {
             arguments += ["--allow-placeholder", allowPlaceholder ? "true" : "false"]
         }
-        arguments += optionalNumber("--width", width)
-        arguments += optionalNumber("--height", height)
-        arguments += optionalNumber("--scale", scale)
-        arguments += optionalOption("--destination", destination)
+        arguments += option("--width", width)
+        arguments += option("--height", height)
+        arguments += option("--scale", scale)
+        arguments += option("--destination", destination)
         return deviceOperation(["device", "info", "appIcon"], device: device, arguments)
     }
 

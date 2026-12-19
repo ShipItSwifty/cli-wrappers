@@ -1,24 +1,30 @@
 import Foundation
 import SwiftyShell
 
-/// The state every simple command family carries: which executable to run, the argv built so far,
+/// The state every command family carries: which executable to run, the argv built so far,
 /// output handling, and shared tool configuration.
 ///
 /// Wrappers hold one privately and forward the `RunnableCommandFamily` requirements to it, so
 /// each wrapper only declares the operations of its tool.
-package struct CommandSpec: Sendable, Equatable {
+package struct CommandSpec: Sendable {
     /// Executable name or path, resolved through `PATH` when it has no slash.
     package var executable: String
-    /// Arguments placed before every operation (for example `exec pod` under `bundle`).
+    /// Arguments placed before everything else (for example `exec pod` under `bundle`, or the
+    /// tool name under `xcrun`).
     package var prefix: [String]
     /// Global options that precede the operation, such as Bazel startup options.
     package var globalArguments: [String]
     /// The selected operation and its arguments.
     package var arguments: [String]
+    /// Raw arguments the caller placed after the operation with `trailingArguments(_:)`.
+    package var trailingArguments: [String]
     /// Arguments appended after a `--` separator, when present.
     package var passthroughArguments: [String]
+    /// Where standard output goes.
     package var stdout: OutputDestination
+    /// Where standard error goes.
     package var stderr: OutputDestination
+    /// Executable, environment, working directory, timeout, and output limit overrides.
     package var config: ToolConfiguration
 
     package init(executable: String, prefix: [String] = [], context: ShellContext) {
@@ -26,6 +32,7 @@ package struct CommandSpec: Sendable, Equatable {
         self.prefix = prefix
         self.globalArguments = []
         self.arguments = []
+        self.trailingArguments = []
         self.passthroughArguments = []
         self.stdout = .capture
         self.stderr = .capture
@@ -34,32 +41,29 @@ package struct CommandSpec: Sendable, Equatable {
 
     /// The full argv after the executable.
     package var argv: [String] {
-        prefix + globalArguments + arguments + (passthroughArguments.isEmpty ? [] : ["--"] + passthroughArguments)
+        var values = prefix
+        values += globalArguments
+        values += arguments
+        values += trailingArguments
+        if !passthroughArguments.isEmpty {
+            values.append("--")
+            values += passthroughArguments
+        }
+        return values
+    }
+
+    /// Selects `operation`, dropping the previous operation's arguments, trailing arguments, and
+    /// passthrough arguments. The prefix and global options are kept.
+    package mutating func select(_ operation: [String]) {
+        arguments = operation
+        trailingArguments = []
+        passthroughArguments = []
     }
 
     /// Builds the command with configuration overrides applied.
     package func command() -> Command {
-        config.apply(to: Command(executable).args(argv).stdout(stdout).stderr(stderr))
+        config.apply(to: Command(executable, arguments: argv).stdout(stdout).stderr(stderr))
     }
-
-    package static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.executable == rhs.executable && lhs.argv == rhs.argv
-    }
-}
-
-/// Appends `--name=value` when `value` is present.
-package func optionalFlag(_ name: String, _ value: String?) -> [String] {
-    value.map { ["\(name)=\($0)"] } ?? []
-}
-
-/// Appends `name value` when `value` is present.
-package func optionalOption(_ name: String, _ value: String?) -> [String] {
-    value.map { [name, $0] } ?? []
-}
-
-/// Appends `name` when `enabled`.
-package func flag(_ name: String, _ enabled: Bool) -> [String] {
-    enabled ? [name] : []
 }
 
 /// Returns a copy of `value` with `update` applied, for fluent `-> Self` builders.

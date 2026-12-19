@@ -33,12 +33,12 @@ public struct LLVMCov: RunnableCommandFamily {
 
     /// Uses `llvm-cov report [-instr-profile=<path>] <binary>` to print a coverage summary.
     public func report(binary: String, instrumentProfile: String? = nil) -> Self {
-        operation(["report"] + optionalFlag("-instr-profile", instrumentProfile) + [binary])
+        operation(["report"] + equalsOption("-instr-profile", instrumentProfile) + [binary])
     }
 
     /// Uses `llvm-cov show [-instr-profile=<path>] <binary>` to display source coverage.
     public func show(binary: String, instrumentProfile: String? = nil) -> Self {
-        operation(["show"] + optionalFlag("-instr-profile", instrumentProfile) + [binary])
+        operation(["show"] + equalsOption("-instr-profile", instrumentProfile) + [binary])
     }
 
     /// Builds the raw `xcrun llvm-cov` command.

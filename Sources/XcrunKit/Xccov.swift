@@ -56,7 +56,7 @@ public struct Xccov: RunnableCommandFamily {
     ///   - json: Pass `--json` for machine-readable output.
     public func viewArchive(xcresultPath: String, file: String? = nil, fileList: Bool = false, json: Bool = false) -> Self {
         operation(
-            ["view", "--archive"] + flag("--file-list", fileList) + optionalOption("--file", file) + flag("--json", json)
+            ["view", "--archive"] + flag("--file-list", fileList) + option("--file", file) + flag("--json", json)
                 + [xcresultPath]
         )
     }
@@ -66,7 +66,7 @@ public struct Xccov: RunnableCommandFamily {
     ///
     /// - Parameter pathEquivalence: Maps source paths in `before` onto `after`, as `from,to`.
     public func diff(before: String, after: String, pathEquivalence: String? = nil) -> Self {
-        operation(["diff", "--json"] + optionalOption("--path-equivalence", pathEquivalence) + [before, after])
+        operation(["diff", "--json"] + option("--path-equivalence", pathEquivalence) + [before, after])
     }
 
     /// **Mutating**: `xccov merge [--outReport <path>] [--outArchive <path>] <inputs>...`.
@@ -76,7 +76,7 @@ public struct Xccov: RunnableCommandFamily {
     ///
     /// - Parameter inputs: Alternating reports and archives, in the order `xccov merge` expects.
     public func merge(inputs: [String], outReport: String? = nil, outArchive: String? = nil) -> Self {
-        operation(["merge"] + optionalOption("--outReport", outReport) + optionalOption("--outArchive", outArchive) + inputs)
+        operation(["merge"] + option("--outReport", outReport) + option("--outArchive", outArchive) + inputs)
     }
 
     /// Builds the raw `xcrun xccov` command.

@@ -431,8 +431,8 @@ public struct Adb: RunnableCommandFamily {
     ///   - category: Intent category, for example `android.intent.category.LAUNCHER`.
     public func resolveActivity(package: String, action: String? = nil, category: String? = nil) -> Self {
         shellOperation(
-            ["cmd", "package", "resolve-activity", "--brief"] + optionalOption("-a", action)
-                + optionalOption("-c", category) + [package]
+            ["cmd", "package", "resolve-activity", "--brief"] + option("-a", action)
+                + option("-c", category) + [package]
         )
     }
 
@@ -471,7 +471,7 @@ public struct Adb: RunnableCommandFamily {
     ) -> Self {
         shellOperation(
             ["am", "start"] + flag("-W", wait) + flag("-S", forceStop) + flag("--activity-clear-top", clearTop)
-                + optionalOption("--user", user.map(String.init)) + ["-n", component] + typedExtras.flatMap(\.arguments)
+                + option("--user", user.map(String.init)) + ["-n", component] + typedExtras.flatMap(\.arguments)
         )
     }
 

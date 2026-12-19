@@ -60,12 +60,12 @@ public struct ReactNative: RunnableCommandFamily {
 
     /// `react-native build-ios --mode <mode>`.
     public func buildIOS(mode: String = "Release", scheme: String? = nil) -> Self {
-        operation(["build-ios", "--mode", mode] + optionalOption("--scheme", scheme))
+        operation(["build-ios", "--mode", mode] + option("--scheme", scheme))
     }
 
     /// `react-native build-android --mode=<mode>`.
     public func buildAndroid(mode: String = "release", task: String? = nil) -> Self {
-        operation(["build-android", "--mode=\(mode)"] + optionalOption("--tasks", task))
+        operation(["build-android", "--mode=\(mode)"] + option("--tasks", task))
     }
 
     /// `react-native bundle`: writes the JS bundle and assets for an offline build.
@@ -81,7 +81,7 @@ public struct ReactNative: RunnableCommandFamily {
             "bundle", "--platform", platform, "--entry-file", entryFile, "--bundle-output", bundleOutput,
             "--dev", String(dev),
         ]
-        values += optionalOption("--assets-dest", assetsDestination)
+        values += option("--assets-dest", assetsDestination)
         if let minify {
             values += ["--minify", String(minify)]
         }
@@ -99,8 +99,8 @@ public struct ReactNative: RunnableCommandFamily {
         startPackager: Bool = true
     ) -> Self {
         operation(
-            ["run-ios", "--mode", mode] + optionalOption("--simulator", simulator) + optionalOption("--udid", udid)
-                + optionalOption("--scheme", scheme) + flag("--no-packager", !startPackager)
+            ["run-ios", "--mode", mode] + option("--simulator", simulator) + option("--udid", udid)
+                + option("--scheme", scheme) + flag("--no-packager", !startPackager)
         )
     }
 
@@ -112,14 +112,14 @@ public struct ReactNative: RunnableCommandFamily {
         startPackager: Bool = true
     ) -> Self {
         operation(
-            ["run-android", "--mode", mode] + optionalOption("--device", deviceID)
-                + optionalOption("--appId", applicationID) + flag("--no-packager", !startPackager)
+            ["run-android", "--mode", mode] + option("--device", deviceID)
+                + option("--appId", applicationID) + flag("--no-packager", !startPackager)
         )
     }
 
     /// `react-native start`: the Metro dev server. Long-lived, so `spawn` it.
     public func start(port: Int? = nil, resetCache: Bool = false) -> Self {
-        operation(["start"] + optionalOption("--port", port.map(String.init)) + flag("--reset-cache", resetCache))
+        operation(["start"] + option("--port", port.map(String.init)) + flag("--reset-cache", resetCache))
     }
 
     // MARK: - Inspection

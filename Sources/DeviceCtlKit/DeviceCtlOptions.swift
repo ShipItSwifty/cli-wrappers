@@ -46,7 +46,7 @@ public struct DeviceCtlFilterOptions: Sendable, Equatable, Hashable {
     }
 
     var arguments: [String] {
-        optionalOption("--search", search) + optionalOption("--filter", filter) + optionalOption("--sort-by", sortBy) + columns.arguments
+        option("--search", search) + option("--filter", filter) + option("--sort-by", sortBy) + columns.arguments
     }
 }
 
@@ -82,7 +82,7 @@ public struct DeviceCtlFileDomain: Sendable, Equatable, Hashable {
     public static var crashLogs: Self { .init(.systemCrashLogs) }
 
     var arguments: [String] {
-        ["--domain-type", kind.rawValue] + optionalOption("--domain-identifier", identifier)
+        ["--domain-type", kind.rawValue] + option("--domain-identifier", identifier)
     }
 }
 
@@ -100,7 +100,7 @@ public struct DeviceCtlCopyOptions: Sendable, Equatable, Hashable {
     }
 
     var arguments: [String] {
-        optionalOption("--user", user) + (removeExistingContent.map { ["--remove-existing-content", $0 ? "true" : "false"] } ?? [])
+        option("--user", user) + (removeExistingContent.map { ["--remove-existing-content", $0 ? "true" : "false"] } ?? [])
     }
 }
 
@@ -175,9 +175,9 @@ public struct DeviceCtlLaunchOptions: Sendable, Equatable, Hashable {
     }
 
     var arguments: [String] {
-        optionalOption("--user", user) + optionalOption("--working-directory", workingDirectory) + optionalOption("--arch", architecture)
-            + toggle("activate", activate) + optionalOption("--display", display)
-            + optionalOption("--launch-persistent-identifier", launchPersistentIdentifier)
+        option("--user", user) + option("--working-directory", workingDirectory) + option("--arch", architecture)
+            + toggle("activate", activate) + option("--display", display)
+            + option("--launch-persistent-identifier", launchPersistentIdentifier)
     }
 }
 
@@ -194,7 +194,7 @@ public struct DeviceCtlOpenURLOptions: Sendable, Equatable, Hashable {
     }
 
     var arguments: [String] {
-        toggle("activate", activate) + flag("--terminate-existing", terminateExisting) + optionalOption("--display", display)
+        toggle("activate", activate) + flag("--terminate-existing", terminateExisting) + option("--display", display)
     }
 }
 
@@ -298,13 +298,13 @@ public struct DeviceCtlAppearanceSettings: Sendable, Equatable, Hashable {
     }
 
     var arguments: [String] {
-        optionalOption("--mode", mode?.rawValue) + optionalOption("--look-and-feel", lookAndFeel?.rawValue)
-            + optionalOption("--text-size", textSize?.rawValue) + onOff("--larger-accessibility-sizes", largerAccessibilitySizes)
+        option("--mode", mode?.rawValue) + option("--look-and-feel", lookAndFeel?.rawValue)
+            + option("--text-size", textSize?.rawValue) + onOff("--larger-accessibility-sizes", largerAccessibilitySizes)
             + onOff("--increase-contrast", increaseContrast) + onOff("--reduce-motion", reduceMotion)
             + onOff("--reduce-transparency", reduceTransparency) + onOff("--show-borders", showBorders)
-            + optionalNumber("--liquid-glass-opacity", liquidGlassOpacity) + onOff("--color-filter", colorFilter)
-            + optionalOption("--color-filter-type", colorFilterType?.rawValue)
-            + optionalNumber("--color-filter-intensity", colorFilterIntensity)
+            + option("--liquid-glass-opacity", liquidGlassOpacity) + onOff("--color-filter", colorFilter)
+            + option("--color-filter-type", colorFilterType?.rawValue)
+            + option("--color-filter-intensity", colorFilterIntensity)
     }
 }
 
@@ -397,7 +397,7 @@ public enum DeviceCtlLocationRoute: Sendable, Equatable, Hashable {
             case .distance(let meters): values = ["--mode", "distance", "--distance", String(meters)]
             case .interval(let seconds): values = ["--mode", "interval", "--interval", String(seconds)]
             }
-            values += optionalNumber("--speed", speed)
+            values += option("--speed", speed)
             values += ["--waypoints"] + waypoints.map(\.argument)
             return values
         }
@@ -478,10 +478,10 @@ public struct DeviceCtlStatusBarOverride: Sendable, Equatable, Hashable {
     }
 
     var arguments: [String] {
-        optionalOption("--time", time) + optionalOption("--data-network", dataNetwork?.rawValue)
-            + optionalOption("--wifi-mode", wifiMode?.rawValue) + optionalNumber("--wifi-strength", wifiStrength)
-            + optionalOption("--cellular-mode", cellularMode?.rawValue) + optionalNumber("--cellular-strength", cellularStrength)
-            + optionalOption("--battery-state", batteryState?.rawValue) + optionalNumber("--battery-level", batteryLevel)
+        option("--time", time) + option("--data-network", dataNetwork?.rawValue)
+            + option("--wifi-mode", wifiMode?.rawValue) + option("--wifi-strength", wifiStrength)
+            + option("--cellular-mode", cellularMode?.rawValue) + option("--cellular-strength", cellularStrength)
+            + option("--battery-state", batteryState?.rawValue) + option("--battery-level", batteryLevel)
             + flag("--battery-failing-to-charge", batteryFailingToCharge)
     }
 }
@@ -537,8 +537,8 @@ public struct DeviceCtlPasteboardTransfer: Sendable, Equatable, Hashable {
     }
 
     var arguments: [String] {
-        optionalOption("--data-policy", dataPolicy?.rawValue) + optionalNumber("--data-threshold-bytes", dataThresholdBytes)
-            + optionalOption("--device-pasteboard", devicePasteboard) + optionalOption("--host-pasteboard", hostPasteboard)
+        option("--data-policy", dataPolicy?.rawValue) + option("--data-threshold-bytes", dataThresholdBytes)
+            + option("--device-pasteboard", devicePasteboard) + option("--host-pasteboard", hostPasteboard)
     }
 }
 
@@ -573,11 +573,11 @@ public struct DeviceCtlPasteboardSync: Sendable, Equatable, Hashable {
     }
 
     var arguments: [String] {
-        optionalNumber("--session-timeout", sessionTimeout) + optionalOption("--device-pasteboard", devicePasteboard)
-            + optionalOption("--host-pasteboard", hostPasteboard) + optionalOption("--data-policy", dataPolicy?.rawValue)
-            + optionalOption("--data-policy-from-device", dataPolicyFromDevice?.rawValue)
-            + optionalOption("--data-policy-to-device", dataPolicyToDevice?.rawValue)
-            + optionalNumber("--data-threshold-bytes", dataThresholdBytes)
+        option("--session-timeout", sessionTimeout) + option("--device-pasteboard", devicePasteboard)
+            + option("--host-pasteboard", hostPasteboard) + option("--data-policy", dataPolicy?.rawValue)
+            + option("--data-policy-from-device", dataPolicyFromDevice?.rawValue)
+            + option("--data-policy-to-device", dataPolicyToDevice?.rawValue)
+            + option("--data-threshold-bytes", dataThresholdBytes)
     }
 }
 

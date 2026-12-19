@@ -94,7 +94,7 @@ public struct Tuist: RunnableCommandFamily {
 
     /// `tuist test [scheme]`.
     public func test(scheme: String? = nil, testPlan: String? = nil) -> Self {
-        operation(["test"] + optionalOption("--test-plan", testPlan), positionals: scheme.map { [$0] } ?? [])
+        operation(["test"] + WrapperSupport.option("--test-plan", testPlan), positionals: scheme.map { [$0] } ?? [])
     }
 
     /// **Mutating**: `tuist clean [categories]`; everything when empty.
@@ -104,7 +104,7 @@ public struct Tuist: RunnableCommandFamily {
 
     /// `tuist graph`, writing the dependency graph in `format`.
     public func graph(format: String = "json", outputPath: String? = nil) -> Self {
-        operation(["graph", "--format", format, "--no-open"] + optionalOption("--output-path", outputPath))
+        operation(["graph", "--format", format, "--no-open"] + WrapperSupport.option("--output-path", outputPath))
     }
 
     /// `tuist version`.

@@ -48,12 +48,12 @@ public struct Codesign: RunnableCommandFamily {
         preserveMetadata: [String] = []
     ) -> Self {
         var values = ["--force", "--sign", identity]
-        values += optionalOption("--entitlements", entitlements)
+        values += option("--entitlements", entitlements)
         values += hardenedRuntime ? ["--options", "runtime"] : []
         if let timestamp {
             values.append(timestamp ? "--timestamp" : "--timestamp=none")
         }
-        values += optionalOption("--keychain", keychain)
+        values += option("--keychain", keychain)
         values += flag("--deep", deep)
         if !preserveMetadata.isEmpty {
             values.append("--preserve-metadata=" + preserveMetadata.joined(separator: ","))

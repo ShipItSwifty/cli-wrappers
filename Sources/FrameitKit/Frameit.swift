@@ -2,7 +2,7 @@ import Foundation
 import SwiftyShell
 internal import WrapperSupport
 
-/// A typed wrapper for the `frameit` command.
+/// A typed wrapper for the `frameit` command, which puts device frames around screenshots.
 public struct Frameit: RunnableCommandFamily {
     private var spec: CommandSpec
 
@@ -12,7 +12,7 @@ public struct Frameit: RunnableCommandFamily {
     /// Creates a `frameit` command family bound to a shell context.
     ///
     /// - Parameter executablePath: The executable to run, resolved through `PATH` when it has no slash.
-    public init(context: ShellContext = .init(), executablePath: String = "frameit") {
+    public init(context: ShellContext = ShellContext(), executablePath: String = "frameit") {
         self.spec = CommandSpec(executable: executablePath, context: context)
     }
 
@@ -31,17 +31,37 @@ public struct Frameit: RunnableCommandFamily {
         modified(self) { $0.spec.stderr = destination }
     }
 
-    /// Uses `frameit --path <screenshotsDirectory> --output <outputDirectory>`.
-    public func render(screenshotsDirectory: String, outputDirectory: String) -> Self {
-        operation(["--path", screenshotsDirectory, "--output", outputDirectory])
+    // MARK: - Operations
+
+    /// **Mutating**: `frameit --path <path> --output <output>`: frames the screenshots found under
+    /// `path` and writes the results to `output`.
+    ///
+    /// - Parameters:
+    ///   - path: The directory holding the screenshots.
+    ///   - output: The directory the framed screenshots are written to.
+    public func render(path: String, output: String) -> Self {
+        operation(["--path", path, "--output", output])
     }
 
-    /// Builds the raw `frameit` command.
+    // MARK: - Escape hatches
+
+    /// Selects an operation this wrapper does not model. `arguments` replace the current operation.
+    public func custom(_ arguments: [String]) -> Self {
+        operation(arguments)
+    }
+
+    /// Sets raw arguments placed after the selected operation's own, replacing earlier ones, for a
+    /// flag this wrapper does not model. Selecting another operation drops them.
+    public func trailingArguments(_ arguments: [String]) -> Self {
+        modified(self) { $0.spec.trailingArguments = arguments }
+    }
+
+    /// Builds the raw `frameit` command. Pure: launches nothing.
     public func command() -> Command {
         spec.command()
     }
 
     private func operation(_ values: [String]) -> Self {
-        modified(self) { $0.spec.arguments = values }
+        modified(self) { $0.spec.select(values) }
     }
 }

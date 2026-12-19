@@ -17,7 +17,7 @@ extension DeviceCtl {
     public func pasteboardCopy(device: String, type: String? = nil, files: [String] = [], pasteboard: String? = nil) -> Self {
         deviceOperation(
             ["device", "pasteboard", "copy"], device: device,
-            optionalOption("--type", type) + repeated("--file", files) + optionalOption("--device-pasteboard", pasteboard))
+            option("--type", type) + repeated("--file", files) + option("--device-pasteboard", pasteboard))
     }
 
     /// `device pasteboard paste`: writes the pasteboard contents to stdout, so ``jsonOutput(_:)`` must
@@ -29,19 +29,19 @@ extension DeviceCtl {
     public func pasteboardPaste(device: String, type: String? = nil, item: Int? = nil, pasteboard: String? = nil) -> Self {
         deviceOperation(
             ["device", "pasteboard", "paste"], device: device,
-            optionalOption("--type", type) + optionalNumber("--item", item) + optionalOption("--device-pasteboard", pasteboard))
+            option("--type", type) + option("--item", item) + option("--device-pasteboard", pasteboard))
     }
 
     /// `device pasteboard info`: every item and flavor with its type and size, transferring no data.
     public func pasteboardInfo(device: String, pasteboard: String? = nil) -> Self {
-        deviceOperation(["device", "pasteboard", "info"], device: device, optionalOption("--device-pasteboard", pasteboard))
+        deviceOperation(["device", "pasteboard", "info"], device: device, option("--device-pasteboard", pasteboard))
     }
 
     /// `device pasteboard monitor`: reports pasteboard changes for `sessionTimeout` seconds (300 by default).
     public func pasteboardMonitor(device: String, sessionTimeout: Int? = nil, pasteboard: String? = nil) -> Self {
         deviceOperation(
             ["device", "pasteboard", "monitor"], device: device,
-            optionalNumber("--session-timeout", sessionTimeout) + optionalOption("--device-pasteboard", pasteboard))
+            option("--session-timeout", sessionTimeout) + option("--device-pasteboard", pasteboard))
     }
 
     /// `device pasteboard transfer to`: copies the host pasteboard to the device.
@@ -80,6 +80,6 @@ extension DeviceCtl {
     public func observeNotifications(_ names: [String], device: String, sessionTimeout: Int? = nil) -> Self {
         deviceOperation(
             ["device", "notification", "observe"], device: device,
-            repeated("--name", names) + optionalNumber("--session-timeout", sessionTimeout))
+            repeated("--name", names) + option("--session-timeout", sessionTimeout))
     }
 }

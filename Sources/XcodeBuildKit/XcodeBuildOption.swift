@@ -1,28 +1,17 @@
 import Foundation
 
 /// A typed `xcodebuild` option and its raw arguments.
+///
+/// An option modifies an action. What `xcodebuild` does (build, test, `-list`,
+/// `-showBuildSettings`, `-exportArchive`, `-create-xcframework`, …) and which project or workspace
+/// it reads are selected with the methods of ``XcodeBuild``.
 public struct XcodeBuildOption: Sendable, Equatable, Hashable {
-    /// The raw arguments emitted for the option.
+    /// The arguments this option renders.
     public let arguments: [String]
 
-    var isContainerOption: Bool {
-        arguments.first == "-project" || arguments.first == "-workspace"
-    }
-
-    /// Creates an `xcodebuild` option from raw arguments.
-    public init(_ arguments: String...) {
-        precondition(!arguments.isEmpty, "An xcodebuild option must include at least one argument.")
-        self.arguments = arguments
-    }
-
-    private init(arguments: [String]) {
-        precondition(!arguments.isEmpty, "An xcodebuild option must include at least one argument.")
-        self.arguments = arguments
-    }
-
-    /// Creates a custom `xcodebuild` option.
-    public static func custom(_ flag: String, values: String...) -> Self {
-        Self(arguments: [flag] + values)
+    /// Creates an option the factories below do not model, e.g. `XcodeBuildOption("-json")`.
+    public init(_ flag: String, _ values: String...) {
+        self.arguments = [flag] + values
     }
 
     /// Emits `-usage`.
@@ -81,20 +70,12 @@ public struct XcodeBuildOption: Sendable, Equatable, Hashable {
     public static func showComponent(_ value: String) -> Self {
         Self("-showComponent", value)
     }
-    /// Emits `-project <value>`.
-    public static func project(_ value: String) -> Self {
-        Self("-project", value)
-    }
     /// Emits `-target <value>`.
     public static func target(_ value: String) -> Self {
         Self("-target", value)
     }
     /// Emits `-alltargets`.
     public static let allTargets = Self("-alltargets")
-    /// Emits `-workspace <value>`.
-    public static func workspace(_ value: String) -> Self {
-        Self("-workspace", value)
-    }
     /// Emits `-scheme <value>`.
     public static func scheme(_ value: String) -> Self {
         Self("-scheme", value)
@@ -126,76 +107,44 @@ public struct XcodeBuildOption: Sendable, Equatable, Hashable {
     public static func destination(_ destination: XcodeBuildDestinationSpecifier) -> Self {
         Self("-destination", destination.value)
     }
-    /// Emits `-destination-timeout <value>`.
-    public static func destinationTimeout(_ value: String) -> Self {
-        Self("-destination-timeout", value)
+    /// Emits `-destination-timeout <seconds>`: how long to search for the destination device.
+    public static func destinationTimeout(_ seconds: Int) -> Self {
+        Self("-destination-timeout", String(seconds))
     }
     /// Emits `-parallelizeTargets`.
     public static let parallelizeTargets = Self("-parallelizeTargets")
     /// Emits `-jobs <value>`.
-    public static func jobs(_ value: String) -> Self {
-        Self("-jobs", value)
-    }
-    /// Same option with an integer value.
     public static func jobs(_ value: Int) -> Self {
-        jobs(String(value))
+        Self("-jobs", String(value))
     }
     /// Emits `-maximum-concurrent-test-device-destinations <value>`.
-    public static func maximumConcurrentTestDeviceDestinations(_ value: String) -> Self {
-        Self("-maximum-concurrent-test-device-destinations", value)
-    }
-    /// Same option with an integer value.
     public static func maximumConcurrentTestDeviceDestinations(_ value: Int) -> Self {
-        maximumConcurrentTestDeviceDestinations(String(value))
+        Self("-maximum-concurrent-test-device-destinations", String(value))
     }
     /// Emits `-maximum-concurrent-test-simulator-destinations <value>`.
-    public static func maximumConcurrentTestSimulatorDestinations(_ value: String) -> Self {
-        Self("-maximum-concurrent-test-simulator-destinations", value)
-    }
-    /// Same option with an integer value.
     public static func maximumConcurrentTestSimulatorDestinations(_ value: Int) -> Self {
-        maximumConcurrentTestSimulatorDestinations(String(value))
+        Self("-maximum-concurrent-test-simulator-destinations", String(value))
     }
-    /// Emits `-parallel-testing-enabled <value>`.
-    public static func parallelTestingEnabled(_ value: String) -> Self {
-        Self("-parallel-testing-enabled", value)
-    }
-    /// Same option with a Boolean rendered as `YES` or `NO`.
-    public static func parallelTestingEnabled(_ value: Bool) -> Self {
-        parallelTestingEnabled(value ? "YES" : "NO")
+    /// Emits `-parallel-testing-enabled <YES|NO>`.
+    public static func parallelTestingEnabled(_ enabled: Bool) -> Self {
+        Self("-parallel-testing-enabled", enabled ? "YES" : "NO")
     }
     /// Emits `-parallel-testing-worker-count <value>`.
-    public static func parallelTestingWorkerCount(_ value: String) -> Self {
-        Self("-parallel-testing-worker-count", value)
-    }
-    /// Same option with an integer value.
     public static func parallelTestingWorkerCount(_ value: Int) -> Self {
-        parallelTestingWorkerCount(String(value))
+        Self("-parallel-testing-worker-count", String(value))
     }
     /// Emits `-maximum-parallel-testing-workers <value>`.
-    public static func maximumParallelTestingWorkers(_ value: String) -> Self {
-        Self("-maximum-parallel-testing-workers", value)
-    }
-    /// Same option with an integer value.
     public static func maximumParallelTestingWorkers(_ value: Int) -> Self {
-        maximumParallelTestingWorkers(String(value))
+        Self("-maximum-parallel-testing-workers", String(value))
     }
     /// Emits `-quiet`.
     public static let quiet = Self("-quiet")
     /// Emits `-hideShellScriptEnvironment`.
     public static let hideShellScriptEnvironment = Self("-hideShellScriptEnvironment")
-    /// Emits `-showsdks`.
-    public static let showSDKs = Self("-showsdks")
-    /// Emits `-showdestinations`.
-    public static let showDestinations = Self("-showdestinations")
     /// Emits `-showTestPlans`.
     public static let showTestPlans = Self("-showTestPlans")
-    /// Emits `-showBuildSettings`.
-    public static let showBuildSettings = Self("-showBuildSettings")
     /// Emits `-showBuildSettingsForIndex`.
     public static let showBuildSettingsForIndex = Self("-showBuildSettingsForIndex")
-    /// Emits `-list`.
-    public static let list = Self("-list")
     /// Emits `-find-executable <value>`.
     public static func findExecutable(_ value: String) -> Self {
         Self("-find-executable", value)
@@ -204,31 +153,17 @@ public struct XcodeBuildOption: Sendable, Equatable, Hashable {
     public static func findLibrary(_ value: String) -> Self {
         Self("-find-library", value)
     }
-    /// Emits `-version`.
-    public static let version = Self("-version")
-    /// Emits `-enableAddressSanitizer <value>`.
-    public static func enableAddressSanitizer(_ value: String) -> Self {
-        Self("-enableAddressSanitizer", value)
+    /// Emits `-enableAddressSanitizer <YES|NO>`.
+    public static func enableAddressSanitizer(_ enabled: Bool) -> Self {
+        Self("-enableAddressSanitizer", enabled ? "YES" : "NO")
     }
-    /// Same option with a Boolean rendered as `YES` or `NO`.
-    public static func enableAddressSanitizer(_ value: Bool) -> Self {
-        enableAddressSanitizer(value ? "YES" : "NO")
+    /// Emits `-enableThreadSanitizer <YES|NO>`.
+    public static func enableThreadSanitizer(_ enabled: Bool) -> Self {
+        Self("-enableThreadSanitizer", enabled ? "YES" : "NO")
     }
-    /// Emits `-enableThreadSanitizer <value>`.
-    public static func enableThreadSanitizer(_ value: String) -> Self {
-        Self("-enableThreadSanitizer", value)
-    }
-    /// Same option with a Boolean rendered as `YES` or `NO`.
-    public static func enableThreadSanitizer(_ value: Bool) -> Self {
-        enableThreadSanitizer(value ? "YES" : "NO")
-    }
-    /// Emits `-enableUndefinedBehaviorSanitizer <value>`.
-    public static func enableUndefinedBehaviorSanitizer(_ value: String) -> Self {
-        Self("-enableUndefinedBehaviorSanitizer", value)
-    }
-    /// Same option with a Boolean rendered as `YES` or `NO`.
-    public static func enableUndefinedBehaviorSanitizer(_ value: Bool) -> Self {
-        enableUndefinedBehaviorSanitizer(value ? "YES" : "NO")
+    /// Emits `-enableUndefinedBehaviorSanitizer <YES|NO>`.
+    public static func enableUndefinedBehaviorSanitizer(_ enabled: Bool) -> Self {
+        Self("-enableUndefinedBehaviorSanitizer", enabled ? "YES" : "NO")
     }
     /// Emits `-resultBundlePath <value>`.
     public static func resultBundlePath(_ value: String) -> Self {
@@ -250,29 +185,11 @@ public struct XcodeBuildOption: Sendable, Equatable, Hashable {
     public static func derivedDataPath(_ value: String) -> Self {
         Self("-derivedDataPath", value)
     }
-    /// Emits `-archivePath <value>`.
-    public static func archivePath(_ value: String) -> Self {
-        Self("-archivePath", value)
-    }
-    /// Emits `-exportArchive`.
-    public static let exportArchive = Self("-exportArchive")
     /// Emits `-exportNotarizedApp`.
     public static let exportNotarizedApp = Self("-exportNotarizedApp")
-    /// Emits `-exportOptionsPlist <value>`.
-    public static func exportOptionsPlist(_ value: String) -> Self {
-        Self("-exportOptionsPlist", value)
-    }
-    /// Emits `-enableCodeCoverage <value>`.
-    public static func enableCodeCoverage(_ value: String) -> Self {
-        Self("-enableCodeCoverage", value)
-    }
-    /// Same option with a Boolean rendered as `YES` or `NO`.
-    public static func enableCodeCoverage(_ value: Bool) -> Self {
-        enableCodeCoverage(value ? "YES" : "NO")
-    }
-    /// Emits `-exportPath <value>`.
-    public static func exportPath(_ value: String) -> Self {
-        Self("-exportPath", value)
+    /// Emits `-enableCodeCoverage <YES|NO>`.
+    public static func enableCodeCoverage(_ enabled: Bool) -> Self {
+        Self("-enableCodeCoverage", enabled ? "YES" : "NO")
     }
     /// Emits `-importPath <value>`.
     public static func importPath(_ value: String) -> Self {
@@ -304,13 +221,9 @@ public struct XcodeBuildOption: Sendable, Equatable, Hashable {
     public static func testProductsPath(_ value: String) -> Self {
         Self("-testProductsPath", value)
     }
-    /// Emits `-enablePerformanceTestsDiagnostics <value>`.
-    public static func enablePerformanceTestsDiagnostics(_ value: String) -> Self {
-        Self("-enablePerformanceTestsDiagnostics", value)
-    }
-    /// Same option with a Boolean rendered as `YES` or `NO`.
-    public static func enablePerformanceTestsDiagnostics(_ value: Bool) -> Self {
-        enablePerformanceTestsDiagnostics(value ? "YES" : "NO")
+    /// Emits `-enablePerformanceTestsDiagnostics <YES|NO>`.
+    public static func enablePerformanceTestsDiagnostics(_ enabled: Bool) -> Self {
+        Self("-enablePerformanceTestsDiagnostics", enabled ? "YES" : "NO")
     }
     /// Emits `-testPlan <value>`.
     public static func testPlan(_ value: String) -> Self {
@@ -328,49 +241,29 @@ public struct XcodeBuildOption: Sendable, Equatable, Hashable {
     public static func skipTesting(_ identifier: String) -> Self {
         Self("-skip-testing:\(identifier)")
     }
-    /// Emits `-test-timeouts-enabled <value>`.
-    public static func testTimeoutsEnabled(_ value: String) -> Self {
-        Self("-test-timeouts-enabled", value)
-    }
-    /// Same option with a Boolean rendered as `YES` or `NO`.
-    public static func testTimeoutsEnabled(_ value: Bool) -> Self {
-        testTimeoutsEnabled(value ? "YES" : "NO")
+    /// Emits `-test-timeouts-enabled <YES|NO>`.
+    public static func testTimeoutsEnabled(_ enabled: Bool) -> Self {
+        Self("-test-timeouts-enabled", enabled ? "YES" : "NO")
     }
     /// Emits `-default-test-execution-time-allowance <value>`.
-    public static func defaultTestExecutionTimeAllowance(_ value: String) -> Self {
-        Self("-default-test-execution-time-allowance", value)
-    }
-    /// Same option with an integer value.
     public static func defaultTestExecutionTimeAllowance(_ value: Int) -> Self {
-        defaultTestExecutionTimeAllowance(String(value))
+        Self("-default-test-execution-time-allowance", String(value))
     }
     /// Emits `-maximum-test-execution-time-allowance <value>`.
-    public static func maximumTestExecutionTimeAllowance(_ value: String) -> Self {
-        Self("-maximum-test-execution-time-allowance", value)
-    }
-    /// Same option with an integer value.
     public static func maximumTestExecutionTimeAllowance(_ value: Int) -> Self {
-        maximumTestExecutionTimeAllowance(String(value))
+        Self("-maximum-test-execution-time-allowance", String(value))
     }
     /// Emits `-test-iterations <value>`.
-    public static func testIterations(_ value: String) -> Self {
-        Self("-test-iterations", value)
-    }
-    /// Same option with an integer value.
     public static func testIterations(_ value: Int) -> Self {
-        testIterations(String(value))
+        Self("-test-iterations", String(value))
     }
     /// Emits `-retry-tests-on-failure`.
     public static let retryTestsOnFailure = Self("-retry-tests-on-failure")
     /// Emits `-run-tests-until-failure`.
     public static let runTestsUntilFailure = Self("-run-tests-until-failure")
-    /// Emits `-test-repetition-relaunch-enabled <value>`.
-    public static func testRepetitionRelaunchEnabled(_ value: String) -> Self {
-        Self("-test-repetition-relaunch-enabled", value)
-    }
-    /// Same option with a Boolean rendered as `YES` or `NO`.
-    public static func testRepetitionRelaunchEnabled(_ value: Bool) -> Self {
-        testRepetitionRelaunchEnabled(value ? "YES" : "NO")
+    /// Emits `-test-repetition-relaunch-enabled <YES|NO>`.
+    public static func testRepetitionRelaunchEnabled(_ enabled: Bool) -> Self {
+        Self("-test-repetition-relaunch-enabled", enabled ? "YES" : "NO")
     }
     /// Emits `-only-test-configuration <value>`.
     public static func onlyTestConfiguration(_ value: String) -> Self {
@@ -406,8 +299,6 @@ public struct XcodeBuildOption: Sendable, Equatable, Hashable {
     public static func testEnumerationOutputPath(_ value: String) -> Self {
         Self("-test-enumeration-output-path", value)
     }
-    /// Emits `-resolvePackageDependencies`.
-    public static let resolvePackageDependencies = Self("-resolvePackageDependencies")
     /// Emits `-disableAutomaticPackageResolution`.
     public static let disableAutomaticPackageResolution = Self("-disableAutomaticPackageResolution")
     /// Emits `-onlyUsePackageVersionsFromResolvedFile`.
@@ -446,8 +337,6 @@ public struct XcodeBuildOption: Sendable, Equatable, Hashable {
     public static func packageSigningEntityPolicy(_ value: String) -> Self {
         Self("-packageSigningEntityPolicy", value)
     }
-    /// Emits `-json`.
-    public static let json = Self("-json")
     /// Emits `-allowProvisioningUpdates`.
     public static let allowProvisioningUpdates = Self("-allowProvisioningUpdates")
     /// Emits `-allowProvisioningDeviceRegistration`.
@@ -470,8 +359,6 @@ public struct XcodeBuildOption: Sendable, Equatable, Hashable {
     }
     /// Emits `-showBuildTimingSummary`.
     public static let showBuildTimingSummary = Self("-showBuildTimingSummary")
-    /// Emits `-create-xcframework`.
-    public static let createXCFramework = Self("-create-xcframework")
     /// Emits `-architectureVariant <value>`.
     public static func architectureVariant(_ value: String) -> Self {
         Self("-architectureVariant", value)
@@ -486,30 +373,4 @@ public struct XcodeBuildOption: Sendable, Equatable, Hashable {
     public static let includeScreenshots = Self("-includeScreenshots")
     /// Emits `-mergeImport`.
     public static let mergeImport = Self("-mergeImport")
-    /// Emits `-archive <value>`.
-    public static func archive(_ value: String) -> Self {
-        Self("-archive", value)
-    }
-    /// Emits `-framework <value>`.
-    public static func framework(_ value: String) -> Self {
-        Self("-framework", value)
-    }
-    /// Emits `-library <value>`.
-    public static func library(_ value: String) -> Self {
-        Self("-library", value)
-    }
-    /// Emits `-headers <value>`.
-    public static func headers(_ value: String) -> Self {
-        Self("-headers", value)
-    }
-    /// Emits `-debug-symbols <value>`.
-    public static func debugSymbols(_ value: String) -> Self {
-        Self("-debug-symbols", value)
-    }
-    /// Emits `-output <value>`.
-    public static func output(_ value: String) -> Self {
-        Self("-output", value)
-    }
-    /// Emits `-allow-internal-distribution`.
-    public static let allowInternalDistribution = Self("-allow-internal-distribution")
 }

@@ -75,11 +75,11 @@ public struct Flutter: RunnableCommandFamily {
         if codesign == false {
             values.append("--no-codesign")
         }
-        values += optionalOption("--flavor", flavor)
+        values += option("--flavor", flavor)
         values += dartDefines.sorted { $0.key < $1.key }.map { "--dart-define=\($0.key)=\($0.value)" }
-        values += optionalOption("--target", entryPoint)
-        values += optionalFlag("--build-name", buildName) + optionalFlag("--build-number", buildNumber)
-        values += optionalOption("--export-options-plist", exportOptionsPlist)
+        values += option("--target", entryPoint)
+        values += equalsOption("--build-name", buildName) + equalsOption("--build-number", buildNumber)
+        values += option("--export-options-plist", exportOptionsPlist)
         return operation(values)
     }
 
@@ -117,7 +117,7 @@ public struct Flutter: RunnableCommandFamily {
 
     /// **Mutating**: `flutter install -d <device>`, optionally from a prebuilt binary.
     public func install(device: String, mode: FlutterBuildMode = .release, applicationBinary: String? = nil) -> Self {
-        operation(["install", "-d", device, mode.flag] + optionalFlag("--use-application-binary", applicationBinary))
+        operation(["install", "-d", device, mode.flag] + equalsOption("--use-application-binary", applicationBinary))
     }
 
     /// **Mutating**: `flutter run -d <device>`. Named `runApp` because `run()` executes the command; long-lived, so `spawn` it.
@@ -130,7 +130,7 @@ public struct Flutter: RunnableCommandFamily {
         machine: Bool = false
     ) -> Self {
         operation(
-            ["run", "-d", device, mode.flag] + optionalOption("--flavor", flavor) + optionalOption("--target", entryPoint)
+            ["run", "-d", device, mode.flag] + option("--flavor", flavor) + option("--target", entryPoint)
                 + dartDefines.sorted { $0.key < $1.key }.map { "--dart-define=\($0.key)=\($0.value)" }
                 + flag("--machine", machine)
         )
@@ -145,7 +145,7 @@ public struct Flutter: RunnableCommandFamily {
 
     /// `flutter test --machine`: newline-delimited JSON events.
     public func testMachine(coverage: Bool = false, name: String? = nil) -> Self {
-        operation(["test", "--machine"] + optionalOption("--name", name) + flag("--coverage", coverage))
+        operation(["test", "--machine"] + option("--name", name) + flag("--coverage", coverage))
     }
 
     /// `flutter test <paths> -d <device>`: `integration_test` on a device or simulator.
@@ -157,8 +157,8 @@ public struct Flutter: RunnableCommandFamily {
         name: String? = nil
     ) -> Self {
         operation(
-            ["test"] + paths + ["-d", device] + flag("--machine", machine) + optionalOption("--flavor", flavor)
-                + optionalOption("--name", name)
+            ["test"] + paths + ["-d", device] + flag("--machine", machine) + option("--flavor", flavor)
+                + option("--name", name)
         )
     }
 
