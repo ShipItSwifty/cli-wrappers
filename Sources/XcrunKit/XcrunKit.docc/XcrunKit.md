@@ -16,6 +16,18 @@ let launch = Simctl(context: shell)
     )
 ```
 
+Read a simulator's unified log with `log show`, bound the run with a timeout, and decode structured styles:
+
+```swift
+let result = try await Simctl(context: shell)
+    .timeout(.seconds(30))
+    .readLog("booted", options: .init(last: .minutes(5), style: .ndjson, predicate: "subsystem == \"com.example.app\""))
+let entries = try result.entries()
+```
+
+``SimctlCommand/logStream(_:options:)`` builds `log stream`, which never ends on its own: run it with a
+timeout, or spawn it and tear it down.
+
 ## Topics
 
 ### Simulators
@@ -24,6 +36,18 @@ let launch = Simctl(context: shell)
 - ``SimctlCommand``
 - ``SimctlListTarget``
 - ``SimctlLaunchConsole``
+
+### Simulator logs
+
+- ``SimctlLogShowOptions``
+- ``SimctlLogStreamOptions``
+- ``SimctlLogStyle``
+- ``SimctlLogDuration``
+- ``SimctlLogLevel``
+- ``SimctlLogEventType``
+- ``SimctlLogResult``
+- ``SimctlLogEntry``
+- ``SimctlLogParseError``
 
 ### Result bundles and coverage
 
