@@ -4,14 +4,21 @@ internal import WrapperSupport
 
 /// A fluent wrapper for the `xcodebuild` command.
 ///
-/// Prefer the operation methods such as ``build(clean:)``, ``test()``, and
-/// ``exportArchive(archivePath:exportPath:exportOptionsPlist:)``. The generic
-/// ``option(_:)`` and ``trailingArgument(_:)`` methods remain available for
-/// options and operations not modeled by this package.
+/// Pick the container with ``project(_:)`` or ``workspace(_:)``, add ``XcodeBuildOption`` values and
+/// build settings, then select what `xcodebuild` does with an operation method such as
+/// ``build(clean:)``, ``test()``, or ``exportArchive(archivePath:exportPath:exportOptionsPlist:)``.
+///
+/// The container, options, and build settings are configuration: they stay in place when another
+/// operation is selected, in either call order. Selecting an operation replaces the previous
+/// operation and drops its ``trailingArguments(_:)``.
+///
+/// `command()` renders the operation's leading arguments, the container, the options, the
+/// operation's remaining arguments, the build settings, the build actions, and then the trailing
+/// arguments.
 public struct XcodeBuild: RunnableCommandFamily {
     private var spec: CommandSpec
+    private var container: XcodeBuildContainer?
     private var options: [XcodeBuildOption] = []
-    private var trailing: [String] = []
     private var settings: [XcodeBuildBuildSetting] = []
     private var operation: XcodeBuildOperation?
 
@@ -21,7 +28,7 @@ public struct XcodeBuild: RunnableCommandFamily {
     /// Creates an `xcodebuild` command family bound to a shell context.
     ///
     /// - Parameter executablePath: The executable to run, resolved through `PATH` when it has no slash.
-    public init(context: ShellContext = .init(), executablePath: String = "xcodebuild") {
+    public init(context: ShellContext = ShellContext(), executablePath: String = "xcodebuild") {
         self.spec = CommandSpec(executable: executablePath, context: context)
     }
 
@@ -40,50 +47,58 @@ public struct XcodeBuild: RunnableCommandFamily {
         modified(self) { $0.spec.stderr = destination }
     }
 
-    /// Appends a typed `xcodebuild` option.
+    // MARK: - Configuration
+
+    /// Appends a typed `xcodebuild` option. Options render in the order they were added, and an
+    /// option added twice renders twice, because `xcodebuild` accepts repeated options such as
+    /// `-destination` and `-only-testing`.
     public func option(_ option: XcodeBuildOption) -> Self {
         modified(self) { $0.options.append(option) }
     }
 
-    /// Appends multiple typed `xcodebuild` options.
+    /// Appends several typed `xcodebuild` options, in order.
     public func options(_ values: [XcodeBuildOption]) -> Self {
         modified(self) { $0.options += values }
     }
 
-    /// Selects an Xcode project or workspace, replacing any previously selected typed container.
-    public func container(_ container: XcodeBuildContainer) -> Self {
-        modified(self) { $0.options = $0.options.filter { !$0.isContainerOption } + [container.option] }
+    /// Selects the Xcode project or workspace, replacing any earlier one. `nil` removes it, which
+    /// leaves `xcodebuild` to find the project in the working directory.
+    public func container(_ container: XcodeBuildContainer?) -> Self {
+        modified(self) { $0.container = container }
     }
 
-    /// Selects an Xcode project, replacing any previously selected typed project or workspace.
+    /// Selects an Xcode project (`-project <path>`), replacing any earlier project or workspace.
     public func project(_ path: String) -> Self {
         container(.project(path))
     }
 
-    /// Selects an Xcode workspace, replacing any previously selected typed project or workspace.
+    /// Selects an Xcode workspace (`-workspace <path>`), replacing any earlier project or workspace.
     public func workspace(_ path: String) -> Self {
         container(.workspace(path))
     }
 
-    /// Appends a trailing argument.
-    public func trailingArgument(_ value: String) -> Self {
-        modified(self) { $0.trailing.append(value) }
-    }
-
-    /// Appends multiple trailing arguments.
-    public func trailingArguments(_ values: [String]) -> Self {
-        modified(self) { $0.trailing += values }
-    }
-
-    /// Adds a build setting in `NAME=VALUE` form.
+    /// Sets a build setting, rendered as `NAME=VALUE`. Setting a name again replaces its value and
+    /// keeps its original position.
     public func buildSetting(_ name: String, _ value: String) -> Self {
-        modified(self) { $0.settings.append(XcodeBuildBuildSetting(name: name, value: value)) }
+        modified(self) {
+            if let index = $0.settings.firstIndex(where: { $0.name == name }) {
+                $0.settings[index].value = value
+            } else {
+                $0.settings.append(XcodeBuildBuildSetting(name: name, value: value))
+            }
+        }
     }
 
-    /// Adds multiple build settings.
+    /// Sets several build settings, in order. A name set earlier keeps its position and takes the new value.
     public func buildSettings(_ values: KeyValuePairs<String, String>) -> Self {
-        modified(self) { $0.settings += values.map { XcodeBuildBuildSetting(name: $0.0, value: $0.1) } }
+        var result = self
+        for (name, value) in values {
+            result = result.buildSetting(name, value)
+        }
+        return result
     }
+
+    // MARK: - Operations
 
     /// Configures the command to build, optionally cleaning before the build.
     public func build(clean: Bool = false) -> Self {
@@ -223,25 +238,48 @@ public struct XcodeBuild: RunnableCommandFamily {
         select(.version)
     }
 
-    /// Builds the raw `xcodebuild` command.
+    /// Lists the SDKs Xcode knows about (`xcodebuild -showsdks [-json]`).
+    ///
+    /// - Parameter json: Whether to request JSON output.
+    public func showSDKs(json: Bool = false) -> Self {
+        select(.showSDKs(json: json))
+    }
+
+    /// Selects an operation this wrapper does not model, such as `["-showTestPlans"]` or
+    /// `["install"]`. `arguments` replace the current operation and render where build actions do,
+    /// after the build settings; the container, options, and build settings are kept.
+    public func custom(_ arguments: [String]) -> Self {
+        select(.custom(arguments))
+    }
+
+    /// Sets raw arguments placed after everything else, replacing earlier ones, for a flag this
+    /// wrapper does not model. Selecting another operation drops them.
+    public func trailingArguments(_ arguments: [String]) -> Self {
+        modified(self) { $0.spec.trailingArguments = arguments }
+    }
+
+    /// Builds the raw `xcodebuild` command. Pure: launches nothing.
     public func command() -> Command {
         var arguments: [String] = operation?.prefixArguments ?? []
+        arguments += container?.arguments ?? []
         arguments += options.flatMap(\.arguments)
         arguments += operation?.argumentsAfterOptions ?? []
         arguments += settings.map(\.argument)
         arguments += operation?.buildActions ?? []
-        arguments += trailing
         return modified(spec) { $0.arguments = arguments }.command()
     }
 
     private func select(_ value: XcodeBuildOperation) -> Self {
-        modified(self) { $0.operation = value }
+        modified(self) {
+            $0.operation = value
+            $0.spec.select([])
+        }
     }
 }
 
 struct XcodeBuildBuildSetting: Sendable, Equatable {
     let name: String
-    let value: String
+    var value: String
 
     var argument: String {
         "\(name)=\(value)"

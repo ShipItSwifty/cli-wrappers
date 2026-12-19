@@ -1,19 +1,20 @@
 /// The Xcode container selected for an `xcodebuild` operation.
 ///
-/// Use this type instead of adding raw `-project` or `-workspace` options when
-/// the container is selected dynamically. A command has at most one typed container.
+/// Pass one to ``XcodeBuild/container(_:)`` when the container is chosen dynamically. A command has
+/// at most one container.
 public enum XcodeBuildContainer: Sendable, Equatable, Hashable {
     /// An `.xcodeproj` container.
     case project(String)
     /// An `.xcworkspace` container.
     case workspace(String)
 
-    var option: XcodeBuildOption {
+    /// The arguments this container renders: `-project <path>` or `-workspace <path>`.
+    public var arguments: [String] {
         switch self {
         case .project(let path):
-            .project(path)
+            ["-project", path]
         case .workspace(let path):
-            .workspace(path)
+            ["-workspace", path]
         }
     }
 }
@@ -30,7 +31,8 @@ public enum XcodeBuildXCFrameworkInput: Sendable, Equatable, Hashable {
         debugSymbols: [String] = []
     )
 
-    var arguments: [String] {
+    /// The arguments this input renders, with its headers and debug symbols grouped after it.
+    public var arguments: [String] {
         switch self {
         case .framework(let path, let archivePath, let debugSymbols):
             var arguments = archivePath.map { ["-archive", $0] } ?? []
@@ -64,6 +66,8 @@ enum XcodeBuildOperation: Sendable, Equatable {
     case resolvePackageDependencies
     case list(json: Bool)
     case version
+    case showSDKs(json: Bool)
+    case custom([String])
     case createXCFramework(inputs: [XcodeBuildXCFrameworkInput], output: String, allowInternalDistribution: Bool)
 
     var prefixArguments: [String] {
@@ -102,6 +106,8 @@ enum XcodeBuildOperation: Sendable, Equatable {
             ["-resolvePackageDependencies"]
         case .list(let json):
             json ? ["-list", "-json"] : ["-list"]
+        case .showSDKs(let json):
+            json ? ["-showsdks", "-json"] : ["-showsdks"]
         default:
             []
         }
@@ -125,6 +131,8 @@ enum XcodeBuildOperation: Sendable, Equatable {
             ["analyze"]
         case .docbuild:
             ["docbuild"]
+        case .custom(let arguments):
+            arguments
         default:
             []
         }
