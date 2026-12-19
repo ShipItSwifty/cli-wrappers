@@ -200,13 +200,13 @@ public struct DeviceCtlOpenURLOptions: Sendable, Equatable, Hashable {
 
 // MARK: - Capture
 
-/// A video codec for `device capture screen-record`.
+/// A video codec for `device capture screenrecording`.
 public enum DeviceCtlCaptureCodec: String, Sendable, CaseIterable {
     case h264
     case hevc
 }
 
-/// How `device capture screen-record` treats a device's bezel mask.
+/// How `device capture screenrecording` treats a device's bezel mask.
 public enum DeviceCtlMaskPolicy: String, Sendable, CaseIterable {
     case ignored
     case premultipliedAlpha

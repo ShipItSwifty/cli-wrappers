@@ -55,7 +55,7 @@ extension DeviceCtl {
             ["--destination", destination] + optionalOption("--display-unique-id", displayUniqueID))
     }
 
-    /// `device capture screen-record`: saves an MP4. Without `duration` it records until the process
+    /// `device capture screenrecording`: saves an MP4. Without `duration` it records until the process
     /// is interrupted, so spawn it and tear it down gracefully.
     ///
     /// - Parameters:
@@ -73,7 +73,7 @@ extension DeviceCtl {
         duration: Double? = nil
     ) -> Self {
         deviceOperation(
-            ["device", "capture", "screen-record"], device: device,
+            ["device", "capture", "screenrecording"], device: device,
             ["--destination", destination] + optionalOption("--display-unique-id", displayUniqueID)
                 + optionalOption("--codec", codec?.rawValue) + optionalOption("--mask-policy", maskPolicy?.rawValue)
                 + optionalNumber("--duration", duration))

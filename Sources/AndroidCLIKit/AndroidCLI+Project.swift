@@ -4,7 +4,7 @@ import Foundation
 
 extension AndroidCLI {
 
-    /// `android create --name=<name> --output=<dir> [--minSdk=<n>] [--verbose] [template]` —
+    /// `android create --name=<name> --output=<dir> [--min-sdk=<n>] [--verbose] [template]` —
     /// Scaffold a new Android project. **Mutating.**
     ///
     /// - Parameters:
@@ -21,7 +21,7 @@ extension AndroidCLI {
         verbose: Bool = false
     ) -> Self {
         var args = ["create", "--name=\(name)", "--output=\(output)"]
-        if let minSDK { args.append("--minSdk=\(minSDK)") }
+        if let minSDK { args.append("--min-sdk=\(minSDK)") }
         if verbose { args.append("--verbose") }
         if let template { args.append(template) }
         return rawArguments(args)

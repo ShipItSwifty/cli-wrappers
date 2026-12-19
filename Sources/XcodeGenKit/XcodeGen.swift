@@ -95,9 +95,14 @@ public struct XcodeGen: RunnableCommandFamily {
         option(.project(path))
     }
 
-    /// Disables the project generation cache (`--no-cache`).
-    public func noCache() -> Self {
-        option(.noCache)
+    /// Enables the spec cache so unchanged specs skip regeneration (`--use-cache`).
+    public func useCache() -> Self {
+        option(.useCache)
+    }
+
+    /// Sets where the cache file is loaded from and saved to (`--cache-path <path>`).
+    public func cachePath(_ path: String) -> Self {
+        option(.cachePath(path))
     }
 
     /// Enables quiet mode — suppress non-error output (`--quiet`).
