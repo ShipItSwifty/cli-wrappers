@@ -56,22 +56,22 @@ public struct SwiftPM: RunnableCommandFamily {
         workers: Int? = nil
     ) -> Self {
         var values = ["test", "--package-path", packagePath, "--parallel"]
-        values += optionalOption("--num-workers", workers.map(String.init))
+        values += option("--num-workers", workers.map(String.init))
         values += ["--event-stream-output-path", eventStream]
-        values += optionalOption("--xunit-output", xunit)
-        values += optionalOption("--scratch-path", scratchPath)
-        values += optionalOption("--attachments-path", attachments)
+        values += option("--xunit-output", xunit)
+        values += option("--scratch-path", scratchPath)
+        values += option("--attachments-path", attachments)
         values += flag("--enable-code-coverage", coverage)
         values += flag("--skip-build", skipBuild)
-        values += optionalOption("--filter", filter)
-        values += optionalOption("--skip", skip)
+        values += option("--filter", filter)
+        values += option("--skip", skip)
         return operation(values)
     }
 
     /// `swift test --show-codecov-path`: locates generated coverage without running tests.
     public func codeCoveragePath(packagePath: String, scratchPath: String? = nil) -> Self {
         operation(
-            ["test", "--package-path", packagePath, "--show-codecov-path"] + optionalOption("--scratch-path", scratchPath)
+            ["test", "--package-path", packagePath, "--show-codecov-path"] + option("--scratch-path", scratchPath)
         )
     }
 
@@ -85,14 +85,14 @@ public struct SwiftPM: RunnableCommandFamily {
     ) -> Self {
         operation(
             ["build", "--package-path", packagePath, "--configuration", configuration.rawValue]
-                + optionalOption("--product", product) + optionalOption("--scratch-path", scratchPath)
+                + option("--product", product) + option("--scratch-path", scratchPath)
                 + flag("--build-tests", buildTests)
         )
     }
 
     /// `swift format lint --recursive --strict`: checks formatting without modifying sources.
     public func formatLint(paths: [String], configuration: String? = nil) -> Self {
-        operation(["format", "lint", "--recursive", "--strict"] + optionalOption("--configuration", configuration) + paths)
+        operation(["format", "lint", "--recursive", "--strict"] + option("--configuration", configuration) + paths)
     }
 
     /// `swift package describe --type json`. Evaluates `Package.swift`, which runs repository code.

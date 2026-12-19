@@ -81,17 +81,17 @@ public struct Bazel: RunnableCommandFamily {
 
     /// `bazel query <expression>`.
     public func query(_ expression: String, output: BazelQueryOutput? = nil) -> Self {
-        select(["query"] + optionalFlag("--output", output?.rawValue), targets: [expression])
+        select(["query"] + equalsOption("--output", output?.rawValue), targets: [expression])
     }
 
     /// `bazel cquery <expression>`: query with build configuration applied.
     public func cquery(_ expression: String, output: BazelQueryOutput? = nil) -> Self {
-        select(["cquery"] + optionalFlag("--output", output?.rawValue), targets: [expression])
+        select(["cquery"] + equalsOption("--output", output?.rawValue), targets: [expression])
     }
 
     /// `bazel aquery <expression>`: query the action graph.
     public func aquery(_ expression: String, output: BazelQueryOutput? = nil) -> Self {
-        select(["aquery"] + optionalFlag("--output", output?.rawValue), targets: [expression])
+        select(["aquery"] + equalsOption("--output", output?.rawValue), targets: [expression])
     }
 
     /// `bazel info [key]`, e.g. `bazel-bin` or `output_base`.

@@ -57,7 +57,7 @@ extension DeviceCtl {
         if !environment.isEmpty {
             values += ["--environment-variables", Self.jsonObject(environment)]
         }
-        values += optionalOption("--payload-url", payloadURL)
+        values += option("--payload-url", payloadURL)
         return modified(deviceOperation(["device", "process", "launch"], device: device, values)) {
             $0.trailing = [bundleID] + arguments
             $0.terminatesOptions = !arguments.isEmpty

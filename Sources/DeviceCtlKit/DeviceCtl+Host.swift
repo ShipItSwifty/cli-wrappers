@@ -23,7 +23,7 @@ extension DeviceCtl {
     /// `list preferredDDI`: the developer disk image CoreDevice would use for `platform`, or for
     /// every platform when `nil`.
     public func listPreferredDDI(platform: String? = nil) -> Self {
-        operation(["list", "preferredDDI"] + optionalOption("--platform", platform))
+        operation(["list", "preferredDDI"] + option("--platform", platform))
     }
 
     // MARK: - manage
@@ -96,7 +96,7 @@ extension DeviceCtl {
     ) -> Self {
         operation(
             ["diagnose"] + toggle("finder", finder) + flag("--keep-temp-dir", keepTempDirectory)
-                + optionalOption("--archive-destination", archiveDestination) + toggle("archive", archive)
+                + option("--archive-destination", archiveDestination) + toggle("archive", archive)
                 + toggle("include-host-sysdiagnose", includeHostSysdiagnose))
     }
 }

@@ -111,12 +111,12 @@ public struct DeviceCtl: RunnableCommandFamily {
     /// Builds the raw `xcrun devicectl` command.
     public func command() -> Command {
         var built = spec
-        built.arguments += optionalOption("--json-output", jsonOutput)
-        built.arguments += timeoutSeconds.map { ["--timeout", String($0)] } ?? []
+        built.arguments += option("--json-output", jsonOutput)
+        built.arguments += option("--timeout", timeoutSeconds)
         built.arguments += flag("--quiet", quiet)
         built.arguments += flag("--verbose", verbose)
         built.arguments += flag("--omit-deprecated-fields-in-json", omitDeprecatedFields)
-        built.arguments += optionalOption("--log-output", logOutput)
+        built.arguments += option("--log-output", logOutput)
         built.arguments += terminatesOptions && !trailing.isEmpty ? ["--"] : []
         built.arguments += trailing
         return built.command()
@@ -144,26 +144,4 @@ public struct DeviceCtl: RunnableCommandFamily {
         else { return "{}" }
         return text
     }
-}
-
-/// Appends `--name` or `--no-name` for a boolean the tool declares as `--name/--no-name`; `nil`
-/// leaves the tool's own default.
-func toggle(_ name: String, _ value: Bool?) -> [String] {
-    guard let value else { return [] }
-    return [value ? "--\(name)" : "--no-\(name)"]
-}
-
-/// Appends `name on` or `name off` for an option that takes `on` or `off`.
-func onOff(_ name: String, _ value: Bool?) -> [String] {
-    value.map { [name, $0 ? "on" : "off"] } ?? []
-}
-
-/// Appends `name value` once per value, for options that repeat.
-func repeated(_ name: String, _ values: [String]) -> [String] {
-    values.flatMap { [name, $0] }
-}
-
-/// Appends `name` and a number when present.
-func optionalNumber<Number: CustomStringConvertible>(_ name: String, _ value: Number?) -> [String] {
-    value.map { [name, $0.description] } ?? []
 }

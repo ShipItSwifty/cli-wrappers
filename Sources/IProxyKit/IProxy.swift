@@ -45,7 +45,7 @@ public struct IProxy: RunnableCommandFamily {
     ) -> Self {
         modified(self) {
             $0.spec.arguments =
-                ["\(localPort):\(devicePort)", "-u", udid] + flag("-n", network) + optionalOption("-s", listenAddress)
+                ["\(localPort):\(devicePort)", "-u", udid] + flag("-n", network) + option("-s", listenAddress)
         }
     }
 

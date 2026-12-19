@@ -65,8 +65,8 @@ public struct AVDManager: RunnableCommandFamily {
     ) -> Self {
         operation(
             ["create", "avd", "--name", name, "--package", systemImage]
-                + optionalOption("--device", deviceProfile) + optionalOption("--sdcard", sdcard)
-                + optionalOption("--path", path) + flag("--force", force)
+                + option("--device", deviceProfile) + option("--sdcard", sdcard)
+                + option("--path", path) + flag("--force", force)
         )
     }
 
@@ -77,7 +77,7 @@ public struct AVDManager: RunnableCommandFamily {
 
     /// **Mutating**: `move avd`, renaming and/or relocating it.
     public func moveAVD(name: String, renameTo newName: String? = nil, path: String? = nil) -> Self {
-        operation(["move", "avd", "--name", name] + optionalOption("--rename", newName) + optionalOption("--path", path))
+        operation(["move", "avd", "--name", name] + option("--rename", newName) + option("--path", path))
     }
 
     public func command() -> Command {

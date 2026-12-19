@@ -22,7 +22,7 @@ extension DeviceCtl {
     ) -> Self {
         deviceOperation(
             ["device", "copy", "to"], device: device,
-            repeated("--source", sources) + domain.arguments + optionalOption("--destination", destination) + options.arguments)
+            repeated("--source", sources) + domain.arguments + option("--destination", destination) + options.arguments)
     }
 
     /// `device copy from`: copies a file or directory from the device.
@@ -39,7 +39,7 @@ extension DeviceCtl {
     ) -> Self {
         deviceOperation(
             ["device", "copy", "from"], device: device,
-            ["--source", source] + domain.arguments + optionalOption("--destination", destination) + options.arguments)
+            ["--source", source] + domain.arguments + option("--destination", destination) + options.arguments)
     }
 
     // MARK: - Capture
@@ -52,7 +52,7 @@ extension DeviceCtl {
     public func screenshot(device: String, destination: String, displayUniqueID: String? = nil) -> Self {
         deviceOperation(
             ["device", "capture", "screenshot"], device: device,
-            ["--destination", destination] + optionalOption("--display-unique-id", displayUniqueID))
+            ["--destination", destination] + option("--display-unique-id", displayUniqueID))
     }
 
     /// `device capture screenrecording`: saves an MP4. Without `duration` it records until the process
@@ -74,8 +74,8 @@ extension DeviceCtl {
     ) -> Self {
         deviceOperation(
             ["device", "capture", "screenrecording"], device: device,
-            ["--destination", destination] + optionalOption("--display-unique-id", displayUniqueID)
-                + optionalOption("--codec", codec?.rawValue) + optionalOption("--mask-policy", maskPolicy?.rawValue)
-                + optionalNumber("--duration", duration))
+            ["--destination", destination] + option("--display-unique-id", displayUniqueID)
+                + option("--codec", codec?.rawValue) + option("--mask-policy", maskPolicy?.rawValue)
+                + option("--duration", duration))
     }
 }

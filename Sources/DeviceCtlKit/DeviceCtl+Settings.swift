@@ -32,7 +32,7 @@ extension DeviceCtl {
     public func audio(output: String? = nil, input: String? = nil, volume: Int? = nil, device: String) -> Self {
         deviceOperation(
             ["device", "settings", "audio"], device: device,
-            optionalOption("--output-device", output) + optionalOption("--input-device", input) + optionalNumber("--volume", volume))
+            option("--output-device", output) + option("--input-device", input) + option("--volume", volume))
     }
 
     /// `device settings biometrics`. ``DeviceCtlBiometricsAction/query`` only reports enrolment.
@@ -49,7 +49,7 @@ extension DeviceCtl {
     public func standby(_ action: DeviceCtlStandbyAction, duration: Double? = nil, device: String) -> Self {
         deviceOperation(
             ["device", "settings", "standby"], device: device,
-            ["--\(action.rawValue)"] + optionalNumber("--duration", duration))
+            ["--\(action.rawValue)"] + option("--duration", duration))
     }
 
     /// `device settings voiceover`: enables or disables VoiceOver.
@@ -104,7 +104,7 @@ extension DeviceCtl {
     public func setAppResize(preferredSize: String, cornerRadius: Double? = nil, device: String) -> Self {
         deviceOperation(
             ["device", "appResize", "set"], device: device,
-            ["--preferred-size", preferredSize] + optionalNumber("--corner-radius", cornerRadius))
+            ["--preferred-size", preferredSize] + option("--corner-radius", cornerRadius))
     }
 
     /// `device appResize start`: moves the frontmost apps to a resizable display. The session lasts
@@ -114,7 +114,7 @@ extension DeviceCtl {
     public func startAppResize(preferredSize: String? = nil, cornerRadius: Double? = nil, device: String) -> Self {
         deviceOperation(
             ["device", "appResize", "start"], device: device,
-            optionalOption("--preferred-size", preferredSize) + optionalNumber("--corner-radius", cornerRadius))
+            option("--preferred-size", preferredSize) + option("--corner-radius", cornerRadius))
     }
 
     // MARK: - Device actions
@@ -129,7 +129,7 @@ extension DeviceCtl {
     public func reboot(style: DeviceCtlRebootStyle? = nil, waitForDevice: Bool = false, device: String) -> Self {
         deviceOperation(
             ["device", "reboot"], device: device,
-            optionalOption("--style", style?.rawValue) + flag("--wait-for-device", waitForDevice))
+            option("--style", style?.rawValue) + flag("--wait-for-device", waitForDevice))
     }
 
     /// `device rename`.
@@ -148,7 +148,7 @@ extension DeviceCtl {
     public func sysdiagnose(device: String, destination: String? = nil, gatherFullLogs: Bool = false, dryRunOnly: Bool = false) -> Self {
         deviceOperation(
             ["device", "sysdiagnose"], device: device,
-            optionalOption("--destination", destination) + flag("--gather-full-logs", gatherFullLogs)
+            option("--destination", destination) + flag("--gather-full-logs", gatherFullLogs)
                 + flag("--dry-run-only", dryRunOnly))
     }
 }
