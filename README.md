@@ -107,6 +107,24 @@ let launch = Adb(context: shell)
 try await launch.run()
 ```
 
+### Bounding output and long-running tools
+
+SwiftyShell captures stdout and stderr in memory without a limit by default, and `run()` waits for
+the process to exit. For builds that print a lot (`xcodebuild`, Gradle, Bazel, Flutter), write the
+full log to a file and keep only a bounded tail:
+
+```swift
+try await Gradle(context: shell)
+    .task(.assembleDebug)
+    .stdout(.log(path: "build/gradle.log", append: false, tailBytes: 65_536))
+    .run()
+```
+
+Alternatively set a hard cap with `.outputLimit(_:)`, which terminates the
+command and throws when exceeded. Tools that never exit on their own (`emulator -avd`, `adb logcat`
+without `-d`, `adb shell screenrecord`) must be started with `spawn()` or bounded with a timeout;
+awaiting `run()` on them hangs.
+
 ### Asserting argv in your tests
 
 `command()` is a pure value, so a consumer can check exactly what would run without a device or the

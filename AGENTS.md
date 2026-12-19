@@ -10,7 +10,10 @@ test execution), [`ShipItSwifty/shipitswifty`](https://github.com/ShipItSwifty/s
 ## Layout
 
 - One library product per tool: `Sources/<Tool>Kit/`, tests in `Tests/<Tool>KitTests/`.
-  Products are generated from the `wrappers` list in `Package.swift`.
+  Products are generated from the `wrappers` list in `Package.swift`. All tests build into a single
+  `CLIWrappersTests` target (`path: "Tests"`), so a new `Tests/<Tool>KitTests/` folder needs no
+  `Package.swift` change; test type names must be unique across the whole target. Filter by suite
+  or test name: `swift test --filter AdbTests`.
 - `Sources/WrapperSupport/` (internal, not a product): `CommandSpec`, argv helpers, Android SDK
   binary lookup.
 - Wrappers build argv and nothing else: no retries, workflow defaults, or error mapping.

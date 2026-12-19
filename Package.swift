@@ -41,7 +41,7 @@ let wrappers: [(name: String, dependencies: [Target.Dependency])] = [
 /// site, so it is declared only when `docs.yml` or a local docs build sets `CLI_WRAPPERS_DOCS`.
 /// Consumers resolve and clone neither.
 var dependencies: [Package.Dependency] = [
-    .package(url: "https://github.com/maniramezan/SwiftyShell.git", from: "0.7.0"),
+    .package(url: "https://github.com/maniramezan/SwiftyShell.git", .upToNextMinor(from: "0.7.0")),
     .package(url: "https://github.com/apple/swift-log.git", from: "1.16.1"),
 ]
 if Context.environment["CLI_WRAPPERS_DOCS"] != nil {
@@ -54,12 +54,17 @@ let package = Package(
     products: wrappers.map { .library(name: $0.name, targets: [$0.name]) },
     dependencies: dependencies,
     targets: [
-        .target(name: "WrapperSupport", dependencies: [swiftyShell]),
-        .testTarget(name: "WrapperSupportTests", dependencies: ["WrapperSupport"]),
+        .target(name: "WrapperSupport", dependencies: [swiftyShell])
     ]
         + wrappers.map { .target(name: $0.name, dependencies: $0.dependencies + ["WrapperSupport", swiftyShell]) }
-        + wrappers.map {
-            .testTarget(name: "\($0.name)Tests", dependencies: [.target(name: $0.name), swiftyShell])
-        },
+        + [
+            // One test target keeps a single build and link step; each tool's tests stay in
+            // `Tests/<Tool>KitTests/`.
+            .testTarget(
+                name: "CLIWrappersTests",
+                dependencies: ["WrapperSupport", swiftyShell] + wrappers.map { .target(name: $0.name) },
+                path: "Tests"
+            )
+        ],
     swiftLanguageModes: [.v6]
 )

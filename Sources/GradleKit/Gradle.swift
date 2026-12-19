@@ -34,18 +34,20 @@ internal import WrapperSupport
 /// ```
 ///
 /// ## Streaming long builds
-/// For long-running builds (e.g. `bundle<Variant>` can take many minutes), route stdout/stderr
-/// to ``SwiftyShell/OutputDestination/tee`` so progress is echoed live to the parent process
-/// while still being captured for parsing, and lift the capture limit so verbose output does not
-/// trip the default cap:
+/// For long-running builds (e.g. `bundle<Variant>` can take many minutes), do not capture the
+/// whole log in memory: SwiftyShell captures without a limit by default, so a verbose build grows
+/// the captured output without bound. Write the full log to a file and keep only a bounded tail
+/// for diagnostics with `OutputDestination.log(path:append:tailBytes:tee:)`, optionally echoing
+/// live progress to the parent process with `tee`:
 /// ```swift
 /// let output = try await Gradle(context: context.shell)
 ///     .task(.bundleRelease)
-///     .settingStdoutDestination(.tee)
-///     .settingStderrDestination(.tee)
-///     .outputLimit(0)
+///     .stdout(.log(path: "build/gradle.log", append: false, tailBytes: 65_536, tee: .stdout))
+///     .stderr(.tee)
 ///     .run()
 /// ```
+/// Alternatively, set a hard cap with `.outputLimit(_:)`; the command
+/// is terminated and throws once the combined captured output exceeds it.
 public struct Gradle: RunnableCommandFamily {
     private var spec: CommandSpec
     private var taskList: [GradleTask] = []

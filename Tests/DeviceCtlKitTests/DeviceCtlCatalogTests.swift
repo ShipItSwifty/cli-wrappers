@@ -291,7 +291,7 @@ struct DeviceCtlCatalogTests {
 
 #if os(macOS)
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["XCODE_CLI_SMOKE_TESTS"] == "1"))
-struct XcodeCLISmokeTests {
+struct DeviceCtlCLISmokeTests {
     @Test func devicectlListsDevicesAsJSON() async throws {
         let output = try await DeviceCtl().executable("/usr/bin/xcrun")
             .listDevices().jsonOutput().deviceTimeout(seconds: 20).timeout(.seconds(30)).run()

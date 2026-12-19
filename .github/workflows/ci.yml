@@ -16,6 +16,18 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  format:
+    name: Format lint
+    runs-on: ubuntu-24.04
+    # The Linux toolchain's swift-format is the single authoritative version.
+    container: swift:6.4-noble
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Format lint
+        run: swift format lint --recursive --strict --configuration .swift-format Sources Tests Package.swift
+
   macos:
     name: macOS
     runs-on: macos-26
@@ -23,37 +35,38 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - name: Select Xcode
-        run: sudo xcode-select -s /Applications/Xcode_26.4.app
       - name: Swift version
         run: swift --version
-      - name: Cache SwiftPM
+      - name: Cache SwiftPM dependencies
         uses: actions/cache@v6.1.0
         with:
-          path: .build
+          path: |
+            .build/checkouts
+            .build/repositories
           key: ${{ runner.os }}-spm-${{ hashFiles('Package.resolved', 'Package.swift') }}
           restore-keys: ${{ runner.os }}-spm-
-      - name: Format lint
-        run: swift format lint --recursive --strict --configuration .swift-format Sources Tests Package.swift
       - name: Build
-        run: swift build
+        run: swift build --build-tests -Xswiftc -warnings-as-errors
       - name: Test
-        run: swift test
+        run: swift test --skip-build
 
   xcode-27-smoke:
     name: Xcode 27 CLI smoke tests
     runs-on: xcode-27
-    timeout-minutes: 10
+    timeout-minutes: 20
     env:
       XCODE_CLI_SMOKE_TESTS: "1"
+      DEVICECTL_GRAMMAR_TESTS: "1"
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
       - name: Xcode version
         run: xcodebuild -version
-      - name: Run CLI smoke tests
-        run: swift test --filter XcodeCLISmokeTests
+      - name: Build
+        run: swift build --build-tests -Xswiftc -warnings-as-errors
+      - name: Test
+        run: swift test --skip-build
 
   linux:
     name: Linux (Swift ${{ matrix.swift }})
@@ -68,13 +81,15 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - name: Cache SwiftPM
+      - name: Cache SwiftPM dependencies
         uses: actions/cache@v6.1.0
         with:
-          path: .build
+          path: |
+            .build/checkouts
+            .build/repositories
           key: linux-${{ matrix.swift }}-spm-${{ hashFiles('Package.resolved', 'Package.swift') }}
           restore-keys: linux-${{ matrix.swift }}-spm-
       - name: Build
-        run: swift build
+        run: swift build --build-tests -Xswiftc -warnings-as-errors
       - name: Test
-        run: swift test
+        run: swift test --skip-build
