@@ -7,8 +7,10 @@ description: Add a new command-line tool wrapper to cli-wrappers, or extend an e
 
 Each wrapped tool is its own library product (`<Tool>Kit`) that depends only on SwiftyShell and
 the internal `WrapperSupport` target (declared `package`, imported with `internal import`, so none
-of its symbols leak into a consumer). Wrappers build argv; they hold no policy (retries, defaults
-chosen for a workflow, error mapping). That belongs to `mobile-kits` or the consuming app.
+of its symbols leak into a consumer). Wrappers build argv and may include typed decoders for the
+tool's own structured output; they run no processes beyond building the command and hold no policy
+(retries, defaults chosen for a workflow, error mapping, logging). That belongs to `mobile-kits` or
+the consuming app.
 
 ## New tool
 

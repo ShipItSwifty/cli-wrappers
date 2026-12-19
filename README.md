@@ -14,7 +14,7 @@ Import only the tools you drive. Each one is its own library product:
 
 | Area | Product | Wraps |
 | --- | --- | --- |
-| Apple | `XcodeBuildKit` | `xcodebuild`, `xcode-select`, destination discovery |
+| Apple | `XcodeBuildKit` | `xcodebuild`, `xcode-select`, `-showdestinations` parser |
 | | `XcrunKit` | `xcrun`, `simctl`, `xcresulttool`, `xccov`, `agvtool` |
 | | `LLVMCovKit` | `xcrun llvm-cov` |
 | | `DeviceCtlKit` | `xcrun devicectl` (physical devices and, from Xcode 27, simulators): every `device`, `list`, `manage`, and `diagnose` command |
@@ -87,8 +87,9 @@ Every wrapper conforms to SwiftyShell's `RunnableCommandFamily`, so they all wor
 | `updatingConfiguration(_:)` | Applies a timeout, environment variables, working directory, or output limit. |
 | `init(context:executablePath:)` | Selects the executable. Android tools also look under `ANDROID_HOME` / `ANDROID_SDK_ROOT` in the context's environment before falling back to `PATH`. |
 
-Selecting an operation replaces the previous one, and a wrapper adds no retries, defaults, or error
-mapping: those belong to the caller.
+Selecting an operation replaces the previous one. A wrapper builds the command and may include typed
+decoders for the tool's own structured output. It adds no retries, workflow defaults, error mapping,
+or logging: those belong to the caller.
 
 An Android example, running one instrumentation test with extras:
 

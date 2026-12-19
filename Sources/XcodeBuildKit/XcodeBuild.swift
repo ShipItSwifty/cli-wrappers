@@ -107,7 +107,7 @@ public struct XcodeBuild: RunnableCommandFamily {
     /// try await XcodeBuild(context: shell)
     ///     .workspace("App.xcworkspace")
     ///     .option(.scheme("App"))
-    ///     .option(.destination("generic/platform=iOS Simulator"))
+    ///     .option(.destination(.generic(platform: "iOS Simulator")))
     ///     .option(.derivedDataPath("./build/DerivedData"))
     ///     .buildForTesting()
     ///     .run()
@@ -125,7 +125,7 @@ public struct XcodeBuild: RunnableCommandFamily {
     /// ```swift
     /// try await XcodeBuild(context: shell)
     ///     .option(.xctestrun("./build/DerivedData/Build/Products/App_iphonesimulator.xctestrun"))
-    ///     .option(.destination("platform=iOS Simulator,name=iPhone 16"))
+    ///     .option(.destination(.simulator(name: "iPhone 16")))
     ///     .testWithoutBuilding()
     ///     .run()
     /// ```
