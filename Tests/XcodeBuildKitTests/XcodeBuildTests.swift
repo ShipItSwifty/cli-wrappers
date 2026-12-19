@@ -93,7 +93,7 @@ struct XcodeBuildTests {
             .command()
         let testWithoutBuilding = XcodeBuild()
             .option(.xctestrun("App.xctestrun"))
-            .option(.destination("platform=iOS Simulator,name=iPhone 16"))
+            .option(.destination(.simulator(name: "iPhone 16")))
             .testWithoutBuilding()
             .command()
 

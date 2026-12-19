@@ -16,7 +16,9 @@ test execution), [`ShipItSwifty/shipitswifty`](https://github.com/ShipItSwifty/s
   or test name: `swift test --filter AdbTests`.
 - `Sources/WrapperSupport/` (internal, not a product): `CommandSpec`, argv helpers, Android SDK
   binary lookup.
-- Wrappers build argv and nothing else: no retries, workflow defaults, or error mapping.
+- Wrappers build argv and may include typed decoders for the tool's own structured output. They do not
+  run processes beyond building the command, and they add no retries, workflow defaults, error
+  mapping, or logging.
 
 ## Commands
 

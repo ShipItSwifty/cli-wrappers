@@ -1,6 +1,6 @@
 # ``XcodeBuildKit``
 
-Typed argv builders for `xcodebuild` and `xcode-select`, plus destination discovery.
+Typed argv builders for `xcodebuild` and `xcode-select`, plus a typed parser for `-showdestinations` output.
 
 ## Overview
 
@@ -13,17 +13,21 @@ build settings, then select an action such as ``XcodeBuild/build(clean:)`` or ``
 let output = try await XcodeBuild(context: shell)
     .workspace("App.xcworkspace")
     .option(.scheme("App"))
-    .option(.destination("platform=iOS Simulator,id=\(udid)"))
+    .option(.destination(.id(platform: "iOS Simulator", id: udid)))
     .option(.parallelTestingEnabled(true))
     .test()
     .run()
 ```
 
-``DestinationDiscovery`` runs `xcodebuild -showdestinations` and parses the result into
-``XcodebuildDestination`` values. Discovery excludes generic build destinations by default.
-Pass `includeGeneric: true` to include them and use ``XcodebuildDestination/isGeneric`` to identify
-them. Discovery throws when `xcodebuild` fails without listing a matching destination.
-Use ``DestinationDiscovery/parseDestinations(from:)`` to parse output directly.
+Build a `-destination` value with ``XcodeBuildDestinationSpecifier`` factories such as
+``XcodeBuildDestinationSpecifier/simulator(platform:name:os:)`` and
+``XcodeBuildDestinationSpecifier/generic(platform:)``.
+
+``XcodeBuild/showDestinations()`` builds the `-showdestinations` command. Running it, filtering the
+result, and deciding what a failure means are up to the caller. ``XcodeBuildDestination/parse(_:)``
+is a pure function that turns the captured output into ``XcodeBuildDestination`` values. Use
+``XcodeBuildDestination/isGeneric`` to tell generic build destinations from runnable ones, and
+``XcodeBuildDestination/specifier`` to pass one back to `xcodebuild`.
 
 ## Topics
 
@@ -39,8 +43,8 @@ Use ``DestinationDiscovery/parseDestinations(from:)`` to parse output directly.
 
 ### Destinations
 
-- ``DestinationDiscovery``
-- ``XcodebuildDestination``
+- ``XcodeBuildDestination``
+- ``XcodeBuildDestinationSpecifier``
 
 ### Developer directory
 

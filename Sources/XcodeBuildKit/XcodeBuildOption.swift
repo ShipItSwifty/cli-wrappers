@@ -122,9 +122,9 @@ public struct XcodeBuildOption: Sendable, Equatable, Hashable {
     public static func toolchain(_ value: String) -> Self {
         Self("-toolchain", value)
     }
-    /// Emits `-destination <value>`.
-    public static func destination(_ value: String) -> Self {
-        Self("-destination", value)
+    /// Emits `-destination <value>` for a typed destination specifier.
+    public static func destination(_ destination: XcodeBuildDestinationSpecifier) -> Self {
+        Self("-destination", destination.value)
     }
     /// Emits `-destination-timeout <value>`.
     public static func destinationTimeout(_ value: String) -> Self {

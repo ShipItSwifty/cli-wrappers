@@ -3,13 +3,12 @@
 import PackageDescription
 
 let swiftyShell: Target.Dependency = .product(name: "SwiftyShell", package: "SwiftyShell")
-let logging: Target.Dependency = .product(name: "Logging", package: "swift-log")
 
 /// One library per wrapped command-line tool. Every wrapper depends only on SwiftyShell and the
 /// internal `WrapperSupport` target, so a client imports exactly the tools it drives.
 let wrappers: [(name: String, dependencies: [Target.Dependency])] = [
     // Apple
-    ("XcodeBuildKit", [logging]),
+    ("XcodeBuildKit", []),
     ("XcrunKit", []),
     ("LLVMCovKit", []),
     ("DeviceCtlKit", []),
@@ -41,8 +40,7 @@ let wrappers: [(name: String, dependencies: [Target.Dependency])] = [
 /// site, so it is declared only when `docs.yml` or a local docs build sets `CLI_WRAPPERS_DOCS`.
 /// Consumers resolve and clone neither.
 var dependencies: [Package.Dependency] = [
-    .package(url: "https://github.com/maniramezan/SwiftyShell.git", .upToNextMinor(from: "0.7.0")),
-    .package(url: "https://github.com/apple/swift-log.git", from: "1.16.1"),
+    .package(url: "https://github.com/maniramezan/SwiftyShell.git", from: "0.7.0")
 ]
 if Context.environment["CLI_WRAPPERS_DOCS"] != nil {
     dependencies.append(.package(url: "https://github.com/swiftlang/swift-docc-plugin", from: "1.5.0"))
