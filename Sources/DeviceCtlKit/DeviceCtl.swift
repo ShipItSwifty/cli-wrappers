@@ -31,7 +31,7 @@ internal import WrapperSupport
 /// ```
 ///
 /// Operations that never end on their own (`--console`, `observe`, `monitor`, `sync-with-host`,
-/// `screen-record` without a duration, `appResize start`) are still plain argv; the caller decides
+/// `screenrecording` without a duration, `appResize start`) are still plain argv; the caller decides
 /// whether to run them with a timeout or spawn and tear them down.
 public struct DeviceCtl: RunnableCommandFamily {
     var spec: CommandSpec

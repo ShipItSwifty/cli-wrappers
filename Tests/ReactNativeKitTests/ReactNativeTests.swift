@@ -53,7 +53,7 @@ struct ReactNativeTests {
     func expo() {
         #expect(
             Expo().prebuild(platform: "ios", clean: true).command().arguments == [
-                "expo", "prebuild", "--platform", "ios", "--non-interactive", "--clean",
+                "expo", "prebuild", "--platform", "ios", "--clean",
             ])
         #expect(
             Expo().runAndroid(device: "emulator-5554").command().arguments == [

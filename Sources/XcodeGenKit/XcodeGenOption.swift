@@ -34,16 +34,13 @@ public struct XcodeGenOption: Sendable, Equatable, Hashable {
         Self("--project", path)
     }
 
-    /// `--no-cache` — Disable the spec caching.
-    public static let noCache = Self("--no-cache")
-
     /// `--quiet` — Suppress non-error output.
     public static let quiet = Self("--quiet")
 
     /// `--no-env` — Disable environment variable expansion in the spec.
     public static let noEnv = Self("--no-env")
 
-    /// `--use-cache` — Use the cache (opposite of `--no-cache`).
+    /// `--use-cache` — Use a cache for the spec so unchanged specs skip regeneration.
     public static let useCache = Self("--use-cache")
 
     /// `--cache-path <path>` — Path to the cache file.

@@ -25,6 +25,21 @@ struct XcodeBuildTests {
             ])
     }
 
+    @Test func testFiltersEmitSingleColonJoinedArguments() {
+        let command = XcodeBuild()
+            .option(.onlyTesting("AppTests/LoginTests/testSuccess"))
+            .option(.onlyTesting(responseFile: "/tmp/tests.txt"))
+            .option(.skipTesting("AppTests/FlakyTests"))
+            .command()
+
+        #expect(
+            command.arguments == [
+                "-only-testing:AppTests/LoginTests/testSuccess",
+                "-only-testing", "@/tmp/tests.txt",
+                "-skip-testing:AppTests/FlakyTests",
+            ])
+    }
+
     @Test func supportsRecursiveCreateXCFrameworkOptions() {
         let command = XcodeBuild()
             .option(.createXCFramework)
