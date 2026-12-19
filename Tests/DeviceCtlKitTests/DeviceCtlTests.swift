@@ -244,13 +244,13 @@ struct DeviceCtlFileTests {
                 == ["device", "capture", "screenshot", "--device", "D", "--destination", "/s.png", "--display-unique-id", "U"])
         #expect(
             argv(DeviceCtl().screenRecord(device: "D", destination: "/r.mp4"))
-                == ["device", "capture", "screen-record", "--device", "D", "--destination", "/r.mp4"])
+                == ["device", "capture", "screenrecording", "--device", "D", "--destination", "/r.mp4"])
         #expect(
             argv(
                 DeviceCtl().screenRecord(
                     device: "D", destination: "/r.mp4", displayUniqueID: "U", codec: .hevc, maskPolicy: .premultipliedAlpha, duration: 5))
                 == [
-                    "device", "capture", "screen-record", "--device", "D", "--destination", "/r.mp4", "--display-unique-id", "U",
+                    "device", "capture", "screenrecording", "--device", "D", "--destination", "/r.mp4", "--display-unique-id", "U",
                     "--codec", "hevc", "--mask-policy", "premultipliedAlpha", "--duration", "5.0",
                 ])
     }

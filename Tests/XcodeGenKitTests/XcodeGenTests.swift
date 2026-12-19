@@ -39,15 +39,16 @@ struct XcodeGenTests {
         #expect(command.arguments == ["dump", "--type", "resolved"])
     }
 
-    @Test("XcodeGen noCache and quiet options")
-    func noCacheAndQuiet() {
+    @Test("XcodeGen cache and quiet options")
+    func cacheAndQuiet() {
         let command = XcodeGen()
             .generate()
-            .noCache()
+            .useCache()
+            .cachePath("/tmp/c")
             .quiet()
             .command()
 
-        #expect(command.arguments == ["generate", "--no-cache", "--quiet"])
+        #expect(command.arguments == ["generate", "--use-cache", "--cache-path", "/tmp/c", "--quiet"])
     }
 
     @Test("XcodeGen custom option")

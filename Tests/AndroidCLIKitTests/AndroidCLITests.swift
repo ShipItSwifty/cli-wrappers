@@ -12,6 +12,12 @@ struct AndroidCLITests {
         #expect(command.arguments == ["--sdk=/opt/sdk", "describe", "--project_dir=/tmp/project"])
     }
 
+    @Test("create passes the kebab-case min-sdk flag")
+    func createUsesKebabCaseMinSDK() {
+        let command = AndroidCLI().create(name: "App", output: "/tmp/app", minSDK: 26).command()
+        #expect(command.arguments == ["create", "--name=App", "--output=/tmp/app", "--min-sdk=26"])
+    }
+
     @Test("run builds deployment arguments")
     func run() {
         let command = AndroidCLI().run(

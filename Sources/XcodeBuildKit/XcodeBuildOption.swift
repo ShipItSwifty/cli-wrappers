@@ -316,21 +316,17 @@ public struct XcodeBuildOption: Sendable, Equatable, Hashable {
     public static func testPlan(_ value: String) -> Self {
         Self("-testPlan", value)
     }
-    /// Emits `-only-testing <value>`.
-    public static func onlyTesting(_ value: String) -> Self {
-        Self("-only-testing", value)
+    /// Emits `-only-testing:<identifier>`, e.g. `AppTests/LoginTests/testSuccess`.
+    public static func onlyTesting(_ identifier: String) -> Self {
+        Self("-only-testing:\(identifier)")
     }
-    /// Emits `-only-testing:TEST-IDENTIFIER <value>`.
-    public static func onlyTestingIdentifier(_ value: String) -> Self {
-        Self("-only-testing:TEST-IDENTIFIER", value)
+    /// Emits `-only-testing @<path>`: reads newline-delimited test identifiers from a response file.
+    public static func onlyTesting(responseFile path: String) -> Self {
+        Self("-only-testing", "@\(path)")
     }
-    /// Emits `-skip-testing <value>`.
-    public static func skipTesting(_ value: String) -> Self {
-        Self("-skip-testing", value)
-    }
-    /// Emits `-skip-testing:TEST-IDENTIFIER <value>`.
-    public static func skipTestingIdentifier(_ value: String) -> Self {
-        Self("-skip-testing:TEST-IDENTIFIER", value)
+    /// Emits `-skip-testing:<identifier>`, e.g. `AppTests/LoginTests`.
+    public static func skipTesting(_ identifier: String) -> Self {
+        Self("-skip-testing:\(identifier)")
     }
     /// Emits `-test-timeouts-enabled <value>`.
     public static func testTimeoutsEnabled(_ value: String) -> Self {

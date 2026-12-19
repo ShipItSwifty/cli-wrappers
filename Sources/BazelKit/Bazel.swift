@@ -81,23 +81,17 @@ public struct Bazel: RunnableCommandFamily {
 
     /// `bazel query <expression>`.
     public func query(_ expression: String, output: BazelQueryOutput? = nil) -> Self {
-        modified(select(["query"], targets: [expression])) { family in
-            output.map { family.options.append(.custom("--output=\($0.rawValue)")) }
-        }
+        select(["query"] + optionalFlag("--output", output?.rawValue), targets: [expression])
     }
 
     /// `bazel cquery <expression>`: query with build configuration applied.
     public func cquery(_ expression: String, output: BazelQueryOutput? = nil) -> Self {
-        modified(select(["cquery"], targets: [expression])) { family in
-            output.map { family.options.append(.custom("--output=\($0.rawValue)")) }
-        }
+        select(["cquery"] + optionalFlag("--output", output?.rawValue), targets: [expression])
     }
 
     /// `bazel aquery <expression>`: query the action graph.
     public func aquery(_ expression: String, output: BazelQueryOutput? = nil) -> Self {
-        modified(select(["aquery"], targets: [expression])) { family in
-            output.map { family.options.append(.custom("--output=\($0.rawValue)")) }
-        }
+        select(["aquery"] + optionalFlag("--output", output?.rawValue), targets: [expression])
     }
 
     /// `bazel info [key]`, e.g. `bazel-bin` or `output_base`.

@@ -28,10 +28,13 @@ public struct Expo: RunnableCommandFamily {
     }
 
     /// `expo prebuild`: generates native projects. `platform` is `ios`, `android`, or `all`.
-    public func prebuild(platform: String = "all", clean: Bool = false, installPods: Bool = true) -> Self {
+    ///
+    /// Expo has no `--non-interactive` flag; set `CI=1` in the environment to suppress prompts.
+    /// `install: false` passes `--no-install`, which skips both the package install and `pod install`.
+    public func prebuild(platform: String = "all", clean: Bool = false, install: Bool = true) -> Self {
         operation(
-            ["prebuild", "--platform", platform, "--non-interactive"] + flag("--clean", clean)
-                + flag("--no-install", !installPods)
+            ["prebuild", "--platform", platform] + flag("--clean", clean)
+                + flag("--no-install", !install)
         )
     }
 

@@ -78,7 +78,8 @@ public struct Tool: RunnableCommandFamily {
 
 ## Tests
 
-In `Tests/<Tool>KitTests/`, assert the **entire** argv (`command().arguments == [...]`), and test
+In `Tests/<Tool>KitTests/` (all compiled into the single `CLIWrappersTests` target, so suite and test
+type names must be unique across tools; filter with `swift test --filter <SuiteName>`), assert the **entire** argv (`command().arguments == [...]`), and test
 ordering-sensitive cases explicitly. Construct the wrapper with an explicit `executablePath:` so the
 test does not depend on `ANDROID_HOME` or the installed tools. Use Swift Testing `arguments:` with
 plain values or operation builders. Create wrappers inside the test with an explicit test environment

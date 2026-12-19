@@ -52,12 +52,17 @@ let package = Package(
     products: wrappers.map { .library(name: $0.name, targets: [$0.name]) },
     dependencies: dependencies,
     targets: [
-        .target(name: "WrapperSupport", dependencies: [swiftyShell]),
-        .testTarget(name: "WrapperSupportTests", dependencies: ["WrapperSupport"]),
+        .target(name: "WrapperSupport", dependencies: [swiftyShell])
     ]
         + wrappers.map { .target(name: $0.name, dependencies: $0.dependencies + ["WrapperSupport", swiftyShell]) }
-        + wrappers.map {
-            .testTarget(name: "\($0.name)Tests", dependencies: [.target(name: $0.name), swiftyShell])
-        },
+        + [
+            // One test target keeps a single build and link step; each tool's tests stay in
+            // `Tests/<Tool>KitTests/`.
+            .testTarget(
+                name: "CLIWrappersTests",
+                dependencies: ["WrapperSupport", swiftyShell] + wrappers.map { .target(name: $0.name) },
+                path: "Tests"
+            )
+        ],
     swiftLanguageModes: [.v6]
 )
