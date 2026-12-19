@@ -25,8 +25,10 @@ extension DeviceCtl {
         deviceOperation(["device", "info", "processes"], device: device, filter.arguments)
     }
 
-    /// `device info displays`. With `stream`, devicectl prints the value on subscription and on every
-    /// change until interrupted.
+    /// `device info displays`. Decode its `--json-output` with ``DeviceCtlDisplays``.
+    ///
+    /// With `stream`, devicectl prints the value on subscription and on every change until interrupted.
+    /// The streamed output is human-readable text, not JSON, so ``DeviceCtlDisplays`` does not decode it.
     public func displays(device: String, stream: Bool = false) -> Self {
         deviceOperation(["device", "info", "displays"], device: device, flag("--stream", stream))
     }
