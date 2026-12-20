@@ -4,7 +4,7 @@ Typed argv builders for `xcodegen`, which generates Xcode projects from a YAML o
 
 ## Overview
 
-``XcodeGen`` models `generate`, `dump`, `cache`, and `version`. The spec options
+``XcodeGen`` models `generate`, `dump`, `cache`, `version`, and `help`. The spec options
 (``XcodeGen/spec(_:)``, ``XcodeGen/projectRoot(_:)``, ``XcodeGen/quiet(_:)``, ``XcodeGen/noEnv(_:)``)
 stay configured when another subcommand is selected, so one configured value can dump the resolved
 spec and then generate the project:
