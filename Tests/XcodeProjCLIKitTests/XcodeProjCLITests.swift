@@ -18,38 +18,38 @@ struct XcodeProjCLITests {
         "Every leaf emits its full argv behind xcrun xcodeproj",
         arguments: [
             // setting
-            ({ @Sendable in $0.settingGet("SWIFT_VERSION") }, ["setting", "get"], ["SWIFT_VERSION"]),
+            ({ @Sendable in $0.settingGet("SWIFT_VERSION") }, ["setting", "get"], ["--", "SWIFT_VERSION"]),
             (
                 { @Sendable in $0.settingGet("SWIFT_VERSION", target: "ExampleApp", config: "Debug") },
-                ["setting", "get"], ["--target", "ExampleApp", "--config", "Debug", "SWIFT_VERSION"]
+                ["setting", "get"], ["--target", "ExampleApp", "--config", "Debug", "--", "SWIFT_VERSION"]
             ),
             ({ @Sendable in $0.settingList() }, ["setting", "list"], []),
             (
                 { @Sendable in $0.settingList(target: "ExampleApp", config: "Release") }, ["setting", "list"],
                 ["--target", "ExampleApp", "--config", "Release"]
             ),
-            ({ @Sendable in $0.settingSet("SWIFT_VERSION", value: .string("6.0")) }, ["setting", "set"], ["SWIFT_VERSION", "--", "6.0"]),
+            ({ @Sendable in $0.settingSet("SWIFT_VERSION", value: .string("6.0")) }, ["setting", "set"], ["--", "SWIFT_VERSION", "6.0"]),
             (
                 { @Sendable in $0.settingSet("WARNING_CFLAGS", value: .string("-Wall"), target: "ExampleApp", config: "Debug") },
-                ["setting", "set"], ["--target", "ExampleApp", "--config", "Debug", "WARNING_CFLAGS", "--", "-Wall"]
+                ["setting", "set"], ["--target", "ExampleApp", "--config", "Debug", "--", "WARNING_CFLAGS", "-Wall"]
             ),
             (
                 { @Sendable in $0.settingSet("OTHER_LDFLAGS", value: .list(["-lz", "-lsqlite3"])) }, ["setting", "set-multi"],
-                ["OTHER_LDFLAGS", "--", "-lz", "-lsqlite3"]
+                ["--", "OTHER_LDFLAGS", "-lz", "-lsqlite3"]
             ),
-            ({ @Sendable in $0.settingUnset("SWIFT_VERSION") }, ["setting", "unset"], ["SWIFT_VERSION"]),
+            ({ @Sendable in $0.settingUnset("SWIFT_VERSION") }, ["setting", "unset"], ["--", "SWIFT_VERSION"]),
             (
                 { @Sendable in $0.settingUnset("SWIFT_VERSION", target: "ExampleApp", config: "Debug") }, ["setting", "unset"],
-                ["--target", "ExampleApp", "--config", "Debug", "SWIFT_VERSION"]
+                ["--target", "ExampleApp", "--config", "Debug", "--", "SWIFT_VERSION"]
             ),
             // config
             (
                 { @Sendable in $0.configSet("Base.xcconfig", group: "/ExampleApp/Config") }, ["config", "set"],
-                ["--group", "/ExampleApp/Config", "Base.xcconfig"]
+                ["--group", "/ExampleApp/Config", "--", "Base.xcconfig"]
             ),
             (
                 { @Sendable in $0.configSet("Debug.xcconfig", group: "Config", target: "ExampleApp", config: "Debug") },
-                ["config", "set"], ["--group", "Config", "--target", "ExampleApp", "--config", "Debug", "Debug.xcconfig"]
+                ["config", "set"], ["--group", "Config", "--target", "ExampleApp", "--config", "Debug", "--", "Debug.xcconfig"]
             ),
             ({ @Sendable in $0.configUnset() }, ["config", "unset"], []),
             (
@@ -61,31 +61,31 @@ struct XcodeProjCLITests {
             ({ @Sendable in $0.targetInfo("ExampleApp") }, ["target", "info"], ["--target", "ExampleApp"]),
             (
                 { @Sendable in $0.targetAdd("ExampleKit", productType: .framework) }, ["target", "add"],
-                ["--product-type", "framework", "ExampleKit"]
+                ["--product-type", "framework", "--", "ExampleKit"]
             ),
             (
                 { @Sendable in $0.targetAdd("ExampleTool", productType: XcodeProjProductType("com.apple.product-type.tool")) },
-                ["target", "add"], ["--product-type", "com.apple.product-type.tool", "ExampleTool"]
+                ["target", "add"], ["--product-type", "com.apple.product-type.tool", "--", "ExampleTool"]
             ),
-            ({ @Sendable in $0.targetAddAggregate("All Tools") }, ["target", "add-aggregate"], ["All Tools"]),
-            ({ @Sendable in $0.targetRemove("ExampleKit") }, ["target", "remove"], ["ExampleKit"]),
+            ({ @Sendable in $0.targetAddAggregate("All Tools") }, ["target", "add-aggregate"], ["--", "All Tools"]),
+            ({ @Sendable in $0.targetRemove("ExampleKit") }, ["target", "remove"], ["--", "ExampleKit"]),
             (
                 { @Sendable in $0.targetAddDependency("ExampleApp", dependency: "ExampleKit") }, ["target", "add-dependency"],
-                ["ExampleApp", "ExampleKit"]
+                ["--", "ExampleApp", "ExampleKit"]
             ),
             (
                 { @Sendable in $0.targetRemoveDependency("ExampleApp", dependency: "ExampleKit") }, ["target", "remove-dependency"],
-                ["ExampleApp", "ExampleKit"]
+                ["--", "ExampleApp", "ExampleKit"]
             ),
             // target phase
-            ({ @Sendable in $0.phaseInfo(target: "ExampleApp", index: 2) }, ["target", "phase", "info"], ["--target", "ExampleApp", "2"]),
+            ({ @Sendable in $0.phaseInfo(target: "ExampleApp", index: 2) }, ["target", "phase", "info"], ["--target", "ExampleApp", "--", "2"]),
             (
                 { @Sendable in $0.phaseAdd(target: "ExampleApp", kind: .headers) }, ["target", "phase", "add"],
-                ["--target", "ExampleApp", "headers"]
+                ["--target", "ExampleApp", "--", "headers"]
             ),
             (
                 { @Sendable in $0.phaseAdd(target: "ExampleApp", kind: .sources, position: .at(1)) }, ["target", "phase", "add"],
-                ["--target", "ExampleApp", "--position", "1", "sources"]
+                ["--target", "ExampleApp", "--position", "1", "--", "sources"]
             ),
             (
                 { @Sendable in $0.phaseAddScript(target: "ExampleApp", script: .inline("echo hi")) }, ["target", "phase", "add-script"],
@@ -137,49 +137,49 @@ struct XcodeProjCLITests {
             ),
             (
                 { @Sendable in $0.phaseMove(target: "ExampleApp", index: 4, to: 1) }, ["target", "phase", "move"],
-                ["--target", "ExampleApp", "--to", "1", "4"]
+                ["--target", "ExampleApp", "--to", "1", "--", "4"]
             ),
             (
                 { @Sendable in $0.phaseRemove(target: "ExampleApp", index: 3) }, ["target", "phase", "remove"],
-                ["--target", "ExampleApp", "3"]
+                ["--target", "ExampleApp", "--", "3"]
             ),
             // group
             ({ @Sendable in $0.groupList() }, ["group", "ls"], []),
             (
                 { @Sendable in $0.groupList("/ExampleApp/Sources", recursive: true) }, ["group", "ls"],
-                ["--recursive", "/ExampleApp/Sources"]
+                ["--recursive", "--", "/ExampleApp/Sources"]
             ),
-            ({ @Sendable in $0.groupAdd("Sources") }, ["group", "add"], ["Sources"]),
+            ({ @Sendable in $0.groupAdd("Sources") }, ["group", "add"], ["--", "Sources"]),
             (
                 { @Sendable in $0.groupAdd("Views", parent: "/ExampleApp", folder: .path("UI")) }, ["group", "add"],
-                ["--parent", "/ExampleApp", "--path", "UI", "Views"]
+                ["--parent", "/ExampleApp", "--path", "UI", "--", "Views"]
             ),
-            ({ @Sendable in $0.groupAdd("Docs", folder: .withoutFolder) }, ["group", "add"], ["--without-folder", "Docs"]),
+            ({ @Sendable in $0.groupAdd("Docs", folder: .withoutFolder) }, ["group", "add"], ["--without-folder", "--", "Docs"]),
             (
                 { @Sendable in $0.groupAdd("Generated", folder: .filesystemPath("Generated")) }, ["group", "add"],
-                ["--filesystem-path", "Generated", "Generated"]
+                ["--filesystem-path", "Generated", "--", "Generated"]
             ),
             (
                 { @Sendable in $0.groupAddFile("Foo.swift", group: "/ExampleApp/Sources") }, ["group", "add-file"],
-                ["--group", "/ExampleApp/Sources", "Foo.swift"]
+                ["--group", "/ExampleApp/Sources", "--", "Foo.swift"]
             ),
             (
                 { @Sendable in $0.groupRemoveFile("Foo.swift", group: "Sources") }, ["group", "remove-file"],
-                ["--group", "Sources", "Foo.swift"]
+                ["--group", "Sources", "--", "Foo.swift"]
             ),
             (
                 { @Sendable in $0.groupRemoveFile("Foo.swift", group: "Sources", force: true) }, ["group", "remove-file"],
-                ["--group", "Sources", "--force", "Foo.swift"]
+                ["--group", "Sources", "--force", "--", "Foo.swift"]
             ),
-            ({ @Sendable in $0.groupRemove("/ExampleApp/Old") }, ["group", "remove"], ["/ExampleApp/Old"]),
-            ({ @Sendable in $0.groupRemove("/ExampleApp/Old", force: true) }, ["group", "remove"], ["--force", "/ExampleApp/Old"]),
+            ({ @Sendable in $0.groupRemove("/ExampleApp/Old") }, ["group", "remove"], ["--", "/ExampleApp/Old"]),
+            ({ @Sendable in $0.groupRemove("/ExampleApp/Old", force: true) }, ["group", "remove"], ["--force", "--", "/ExampleApp/Old"]),
             (
                 { @Sendable in $0.groupInclude(group: "Generated", target: "ExampleApp") }, ["group", "include"],
                 ["--group", "Generated", "--target", "ExampleApp"]
             ),
             (
                 { @Sendable in $0.groupInclude("Foo.swift", group: "Sources", target: "ExampleApp", phase: 1) },
-                ["group", "include"], ["--group", "Sources", "--target", "ExampleApp", "--phase", "1", "Foo.swift"]
+                ["group", "include"], ["--group", "Sources", "--target", "ExampleApp", "--phase", "1", "--", "Foo.swift"]
             ),
             (
                 { @Sendable in $0.groupExclude(group: "Generated", target: "ExampleApp") }, ["group", "exclude"],
@@ -187,17 +187,17 @@ struct XcodeProjCLITests {
             ),
             (
                 { @Sendable in $0.groupExclude("Foo.swift", group: "Sources", target: "ExampleApp", phase: 2) },
-                ["group", "exclude"], ["--group", "Sources", "--target", "ExampleApp", "--phase", "2", "Foo.swift"]
+                ["group", "exclude"], ["--group", "Sources", "--target", "ExampleApp", "--phase", "2", "--", "Foo.swift"]
             ),
             (
                 { @Sendable in $0.groupSetHeaderVisibility("Example.h", group: "Headers", target: "ExampleKit", visibility: .public) },
-                ["group", "set-header-visibility"], ["--group", "Headers", "--target", "ExampleKit", "--visibility", "public", "Example.h"]
+                ["group", "set-header-visibility"], ["--group", "Headers", "--target", "ExampleKit", "--visibility", "public", "--", "Example.h"]
             ),
             // pkg
             ({ @Sendable in $0.packageList() }, ["pkg", "list"], []),
             (
                 { @Sendable in $0.packageAdd("https://example.test/example-kit.git", requirement: .from("1.2.0")) },
-                ["pkg", "add"], ["--from", "1.2.0", "https://example.test/example-kit.git"]
+                ["pkg", "add"], ["--from", "1.2.0", "--", "https://example.test/example-kit.git"]
             ),
             (
                 { @Sendable in
@@ -208,46 +208,46 @@ struct XcodeProjCLITests {
                     )
                 },
                 ["pkg", "add"],
-                ["--exact", "2.0.0", "--product", "ExampleKit", "--target", "ExampleApp", "https://example.test/example-kit.git"]
+                ["--exact", "2.0.0", "--product", "ExampleKit", "--target", "ExampleApp", "--", "https://example.test/example-kit.git"]
             ),
-            ({ @Sendable in $0.packageAddLocal("../ExampleKit") }, ["pkg", "add-local"], ["../ExampleKit"]),
+            ({ @Sendable in $0.packageAddLocal("../ExampleKit") }, ["pkg", "add-local"], ["--", "../ExampleKit"]),
             (
                 { @Sendable in $0.packageAddLocal("../ExampleKit", link: XcodeProjProductLink(product: "ExampleKit", target: "ExampleApp"))
                 },
-                ["pkg", "add-local"], ["--product", "ExampleKit", "--target", "ExampleApp", "../ExampleKit"]
+                ["pkg", "add-local"], ["--product", "ExampleKit", "--target", "ExampleApp", "--", "../ExampleKit"]
             ),
-            ({ @Sendable in $0.packageRemove("example-kit") }, ["pkg", "remove"], ["example-kit"]),
+            ({ @Sendable in $0.packageRemove("example-kit") }, ["pkg", "remove"], ["--", "example-kit"]),
             (
                 { @Sendable in $0.packageLink("ExampleKit", package: "example-kit", target: "ExampleApp") },
-                ["pkg", "link"], ["--package", "example-kit", "--target", "ExampleApp", "ExampleKit"]
+                ["pkg", "link"], ["--package", "example-kit", "--target", "ExampleApp", "--", "ExampleKit"]
             ),
             (
                 { @Sendable in $0.packageLink("ExampleKit", package: "example-kit", target: "ExampleApp", embed: .embedAndSign) },
-                ["pkg", "link"], ["--package", "example-kit", "--target", "ExampleApp", "--embed", "ExampleKit"]
+                ["pkg", "link"], ["--package", "example-kit", "--target", "ExampleApp", "--embed", "--", "ExampleKit"]
             ),
             (
                 { @Sendable in $0.packageLink("ExampleKit", package: "example-kit", target: "ExampleApp", embed: .embedWithoutSigning) },
-                ["pkg", "link"], ["--package", "example-kit", "--target", "ExampleApp", "--embed", "--no-codesign", "ExampleKit"]
+                ["pkg", "link"], ["--package", "example-kit", "--target", "ExampleApp", "--embed", "--no-codesign", "--", "ExampleKit"]
             ),
             (
                 { @Sendable in $0.packageUnlink("ExampleKit", target: "ExampleApp") }, ["pkg", "unlink"],
-                ["--target", "ExampleApp", "ExampleKit"]
+                ["--target", "ExampleApp", "--", "ExampleKit"]
             ),
             (
                 { @Sendable in $0.packageUnlink("ExampleKit", package: "example-kit", target: "ExampleApp") },
-                ["pkg", "unlink"], ["--package", "example-kit", "--target", "ExampleApp", "ExampleKit"]
+                ["pkg", "unlink"], ["--package", "example-kit", "--target", "ExampleApp", "--", "ExampleKit"]
             ),
             (
                 { @Sendable in $0.packageLinkPlugin("ExampleLint", package: "example-kit", target: "ExampleApp") },
-                ["pkg", "link-plugin"], ["--package", "example-kit", "--target", "ExampleApp", "ExampleLint"]
+                ["pkg", "link-plugin"], ["--package", "example-kit", "--target", "ExampleApp", "--", "ExampleLint"]
             ),
             (
                 { @Sendable in $0.packageUnlinkPlugin("ExampleLint", target: "ExampleApp") }, ["pkg", "unlink-plugin"],
-                ["--target", "ExampleApp", "ExampleLint"]
+                ["--target", "ExampleApp", "--", "ExampleLint"]
             ),
             (
                 { @Sendable in $0.packageUnlinkPlugin("ExampleLint", package: "example-kit", target: "ExampleApp") },
-                ["pkg", "unlink-plugin"], ["--package", "example-kit", "--target", "ExampleApp", "ExampleLint"]
+                ["pkg", "unlink-plugin"], ["--package", "example-kit", "--target", "ExampleApp", "--", "ExampleLint"]
             ),
         ] as [(@Sendable (XcodeProjCLI) -> XcodeProjCLI, [String], [String])]
     )
@@ -262,10 +262,12 @@ struct XcodeProjCLITests {
     @Test("init takes the new project's path and never renders --project")
     func initProject() {
         #expect(
-            Self.xcodeproj().initProject("/tmp/ExampleApp/ExampleApp.xcodeproj").command().arguments == ["xcodeproj", "init", Self.project])
+            Self.xcodeproj().initProject("/tmp/ExampleApp/ExampleApp.xcodeproj").command().arguments == [
+                "xcodeproj", "init", "--", Self.project,
+            ])
         #expect(
             Self.xcodeproj().project("/tmp/Other.xcodeproj").initProject(Self.project).command().arguments == [
-                "xcodeproj", "init", Self.project,
+                "xcodeproj", "init", "--", Self.project,
             ])
     }
 
@@ -308,7 +310,7 @@ struct XcodeProjCLITests {
         #expect(
             Self.xcodeproj().packageAdd("https://example.test/p.git", requirement: requirement).command().arguments == [
                 "xcodeproj", "pkg", "add",
-            ] + expected + ["https://example.test/p.git"])
+            ] + expected + ["--", "https://example.test/p.git"])
     }
 
     @Test(
@@ -324,7 +326,7 @@ struct XcodeProjCLITests {
         #expect(
             Self.xcodeproj().phaseAdd(target: "T", kind: .resources, position: position).command().arguments == [
                 "xcodeproj", "target", "phase", "add", "--target", "T",
-            ] + expected + ["resources"])
+            ] + expected + ["--", "resources"])
     }
 
     @Test("Selecting another operation drops the previous positionals and trailing arguments")
@@ -334,7 +336,7 @@ struct XcodeProjCLITests {
         #expect(first.groupList().command().arguments == ["xcodeproj", "group", "ls"])
     }
 
-    @Test("custom and trailingArguments are the escape hatches")
+    @Test("custom and trailingArguments are the escape hatches; trailing arguments precede the positionals' --")
     func escapeHatches() {
         let configured = Self.xcodeproj().project(Self.project)
         #expect(
@@ -342,18 +344,18 @@ struct XcodeProjCLITests {
         #expect(Self.xcodeproj().custom([]).command().arguments == ["xcodeproj"])
         let get = Self.xcodeproj().settingGet("SWIFT_VERSION")
         #expect(
-            get.trailingArguments(["--new", "v"]).command().arguments == ["xcodeproj", "setting", "get", "--new", "v", "SWIFT_VERSION"])
+            get.trailingArguments(["--new", "v"]).command().arguments == ["xcodeproj", "setting", "get", "--new", "v", "--", "SWIFT_VERSION"])
         #expect(
             get.trailingArguments(["-a"]).trailingArguments(["-b"]).command().arguments == [
-                "xcodeproj", "setting", "get", "-b", "SWIFT_VERSION",
+                "xcodeproj", "setting", "get", "-b", "--", "SWIFT_VERSION",
             ])
         #expect(
-            get.trailingArguments(["-a"]).trailingArguments([]).command().arguments == ["xcodeproj", "setting", "get", "SWIFT_VERSION"])
+            get.trailingArguments(["-a"]).trailingArguments([]).command().arguments == ["xcodeproj", "setting", "get", "--", "SWIFT_VERSION"])
         let set = Self.xcodeproj().settingSet("K", value: .string("-v"))
-        #expect(set.trailingArguments(["--x"]).command().arguments == ["xcodeproj", "setting", "set", "--x", "K", "--", "-v"])
+        #expect(set.trailingArguments(["--x"]).command().arguments == ["xcodeproj", "setting", "set", "--x", "--", "K", "-v"])
     }
 
-    @Test("Empty repeatable lists render nothing, and an empty set-multi list keeps the separator")
+    @Test("Empty repeatable lists render nothing, and an empty set-multi list still separates the key")
     func emptyArrays() {
         #expect(
             Self.xcodeproj().phaseAddScript(target: "T", script: .inline("x"), inputs: [], outputs: []).command().arguments == [
@@ -361,21 +363,21 @@ struct XcodeProjCLITests {
             ])
         #expect(
             Self.xcodeproj().settingSet("ARCHS", value: .list([])).command().arguments == [
-                "xcodeproj", "setting", "set-multi", "ARCHS", "--",
+                "xcodeproj", "setting", "set-multi", "--", "ARCHS",
             ])
     }
 
-    @Test("Values with spaces or a leading dash stay single arguments")
+    @Test("Values with spaces or a leading dash follow the -- that keeps them positionals")
     func awkwardValues() {
         #expect(
             Self.xcodeproj().project("/tmp/My Project/-App.xcodeproj").groupAddFile("-My File.swift", group: "My Group").command().arguments
                 == [
                     "xcodeproj", "group", "add-file", "--project", "/tmp/My Project/-App.xcodeproj", "--group", "My Group",
-                    "-My File.swift",
+                    "--", "-My File.swift",
                 ])
         #expect(
             Self.xcodeproj().settingSet("OTHER_SWIFT_FLAGS", value: .string("-D DEBUG")).command().arguments == [
-                "xcodeproj", "setting", "set", "OTHER_SWIFT_FLAGS", "--", "-D DEBUG",
+                "xcodeproj", "setting", "set", "--", "OTHER_SWIFT_FLAGS", "-D DEBUG",
             ])
     }
 

@@ -29,8 +29,9 @@ import XcrunKit
 /// single `.xcodeproj` in the working directory.
 ///
 /// `command()` renders the subcommand path, `--project`, the operation's own flags, the
-/// ``trailingArguments(_:)``, and then the operation's positionals. Every operation except the
-/// list, info, get, and `ls` ones changes the project file and is marked **Mutating**.
+/// ``trailingArguments(_:)``, and then a `--` and the operation's positionals, so a name, path, or
+/// build setting value that starts with `-` stays a positional. Every operation except the list,
+/// info, get, and `ls` ones changes the project file and is marked **Mutating**.
 ///
 /// ```swift
 /// _ = try await XcodeProjCLI(context: shell)
@@ -45,7 +46,7 @@ public struct XcodeProjCLI: RunnableCommandFamily {
     private var subcommand: [String] = []
     /// Whether the selected operation accepts `--project`.
     private var acceptsProject = true
-    /// The operation's positionals, rendered after every flag and the trailing arguments.
+    /// The operation's positionals, rendered after every flag, the trailing arguments, and a `--`.
     private var positionals: [String] = []
 
     /// The shell context used when running this command family.
@@ -103,9 +104,9 @@ public struct XcodeProjCLI: RunnableCommandFamily {
         select(arguments)
     }
 
-    /// Sets raw arguments placed after the selected operation's own flags and before its
-    /// positionals, replacing earlier ones, for a flag this wrapper does not model. Selecting another
-    /// operation drops them.
+    /// Sets raw arguments placed after the selected operation's own flags and before the `--` that
+    /// precedes its positionals, replacing earlier ones, for a flag this wrapper does not model.
+    /// Selecting another operation drops them.
     public func trailingArguments(_ arguments: [String]) -> Self {
         modified(self) { $0.spec.trailingArguments = arguments }
     }
@@ -119,7 +120,10 @@ public struct XcodeProjCLI: RunnableCommandFamily {
             }
             arguments.append(contentsOf: built.arguments)
             arguments.append(contentsOf: built.trailingArguments)
-            arguments.append(contentsOf: positionals)
+            if !positionals.isEmpty {
+                arguments.append("--")
+                arguments.append(contentsOf: positionals)
+            }
             built.arguments = arguments.arguments
             built.trailingArguments = []
         }.command()
