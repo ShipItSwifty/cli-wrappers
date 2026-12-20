@@ -120,7 +120,7 @@ struct ApkSignerTests {
             (ApkSignerPassword.environment("KS_PASS"), "env:KS_PASS"),
             (ApkSignerPassword.file("/secure/pass.txt"), "file:/secure/pass.txt"),
             (ApkSignerPassword.stdin, "stdin"),
-            (ApkSignerPassword.literal("example password"), "pass:example password"),
+            (ApkSignerPassword.plain("example password"), "pass:example password"),
         ]
     )
     func passwords(password: ApkSignerPassword, expected: String) {

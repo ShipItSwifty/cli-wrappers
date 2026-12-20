@@ -22,7 +22,7 @@ let importCertificate = try await security.importItems(
 > Important: `security` takes passwords only as command-line arguments, where every local user can
 > read them from the process list while the command runs. Prefer the prompting forms
 > (``SecurityPasswordSource/terminal`` and ``SecurityPasswordSource/securityAgent``), and pass
-> ``SecurityPasswordSource/argument(_:)`` only on isolated, single-user hosts such as CI runners.
+> ``SecurityPasswordSource/plain(_:)`` only on isolated, single-user hosts such as CI runners.
 
 Operations that change a keychain or the search list are marked **Mutating**.
 

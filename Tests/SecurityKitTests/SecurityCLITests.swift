@@ -19,7 +19,7 @@ struct SecurityCLITests {
             ({ @Sendable in $0.createKeychain("ci.keychain") }, ["create-keychain", "--", "ci.keychain"]),
             ({ @Sendable in $0.createKeychain("ci.keychain", password: .securityAgent) }, ["create-keychain", "-P", "--", "ci.keychain"]),
             (
-                { @Sendable in $0.createKeychain("ci.keychain", password: .argument("secret")) },
+                { @Sendable in $0.createKeychain("ci.keychain", password: .plain("secret")) },
                 ["create-keychain", "-p", "secret", "--", "ci.keychain"]
             ),
             ({ @Sendable in $0.setKeychainSettings() }, ["set-keychain-settings"]),
@@ -66,7 +66,7 @@ struct SecurityCLITests {
             ({ @Sendable in $0.unlockKeychain("ci.keychain") }, ["unlock-keychain", "--", "ci.keychain"]),
             ({ @Sendable in $0.unlockKeychain("ci.keychain", password: .securityAgent) }, ["unlock-keychain", "-u", "--", "ci.keychain"]),
             (
-                { @Sendable in $0.unlockKeychain("ci.keychain", password: .argument("pw")) },
+                { @Sendable in $0.unlockKeychain("ci.keychain", password: .plain("pw")) },
                 ["unlock-keychain", "-p", "pw", "--", "ci.keychain"]
             ),
             ({ @Sendable in $0.deleteKeychain("ci.keychain") }, ["delete-keychain", "--", "ci.keychain"]),
@@ -372,7 +372,7 @@ struct SecurityCLITests {
     func operationReplacement() {
         #expect(Self.security().deleteKeychain("a").help().command().arguments == ["help"])
         #expect(
-            Self.security().unlockKeychain("a", password: .argument("pw")).trailingArguments(["-x"]).listKeychains().command().arguments
+            Self.security().unlockKeychain("a", password: .plain("pw")).trailingArguments(["-x"]).listKeychains().command().arguments
                 == ["list-keychains"])
     }
 
@@ -406,7 +406,7 @@ struct SecurityCLITests {
         #expect(
             Self.security().deleteKeychain("-odd.keychain").command().arguments == ["delete-keychain", "--", "-odd.keychain"])
         #expect(
-            Self.security().createKeychain("My CI.keychain", password: .argument("-pass word")).command().arguments == [
+            Self.security().createKeychain("My CI.keychain", password: .plain("-pass word")).command().arguments == [
                 "create-keychain", "-p", "-pass word", "--", "My CI.keychain",
             ])
         #expect(
@@ -434,7 +434,7 @@ struct SecurityCLITests {
 
     @Test("Value types are equatable and hashable")
     func conformances() {
-        #expect(SecurityPasswordSource.argument("a") == .argument("a"))
+        #expect(SecurityPasswordSource.plain("a") == .plain("a"))
         #expect(Set([SecurityPasswordSource.terminal, .terminal, .securityAgent]).count == 2)
         #expect(Set([SecurityKeyMatch.canSign, .canSign, .label("x")]).count == 2)
         #expect(Set([SecurityLockTarget.all, .all, .keychain("a"), .defaultKeychain]).count == 3)

@@ -163,7 +163,7 @@ struct AltoolTests {
                 ["--username", "user@example.com", "--password", "@env:ALTOOL_PASSWORD"]
             ),
             (
-                AltoolAuthentication.password(username: "user@example.com", password: .literal("secret")),
+                AltoolAuthentication.password(username: "user@example.com", password: .plain("secret")),
                 ["--username", "user@example.com", "--password", "secret"]
             ),
             (AltoolAuthentication.apiKey("KEY1234567", issuer: "issuer-uuid"), ["--api-key", "KEY1234567", "--api-issuer", "issuer-uuid"]),
@@ -298,7 +298,7 @@ struct AltoolTests {
     @Test("Values with spaces or a leading dash stay single arguments")
     func awkwardValues() {
         #expect(
-            Self.altool().authentication(.password(username: "-user name", password: .literal("-pass word"))).uploadPackage("-My App.ipa")
+            Self.altool().authentication(.password(username: "-user name", password: .plain("-pass word"))).uploadPackage("-My App.ipa")
                 .command().arguments == [
                     "altool", "--upload-package", "-My App.ipa", "--username", "-user name", "--password", "-pass word",
                 ])

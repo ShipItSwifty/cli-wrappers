@@ -14,7 +14,7 @@ path `xcrun --find altool` reports to skip the `xcrun` lookup on every call.
 The authentication (``Altool/authentication(_:)``, ``Altool/providerPublicID(_:)``) and the common
 options (``Altool/outputFormat(_:)``, ``Altool/showProgress(_:)``, ``Altool/verbose(_:)``,
 ``Altool/cdTempDir(_:)``) persist across operations. Prefer an API key with a `.p8` file, or a
-password from ``AltoolPassword/keychainItem(_:)`` or ``AltoolPassword/environment(_:)``: a literal
+password from ``AltoolPassword/keychainItem(_:)`` or ``AltoolPassword/environment(_:)``: a plain
 password or private key on the command line is visible to other local users in the process list.
 
 ```swift
