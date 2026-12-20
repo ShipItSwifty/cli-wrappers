@@ -40,3 +40,28 @@ spawn it instead of awaiting `run()`.
 - ``FlutterBuildMode``
 - ``FlutterIPAExport``
 - ``FlutterExportMethod``
+- ``FlutterAndroidTargetPlatform``
+- ``FlutterLinuxTargetPlatform``
+- ``FlutterSwiftPackagePlatform``
+
+### Devices
+
+- ``FlutterDeviceConnection``
+- ``FlutterScreenshotType``
+
+### Tests
+
+- ``FlutterTestReporter``
+- ``FlutterTestFileReporter``
+- ``FlutterDriveBrowser``
+
+### Projects and dependencies
+
+- ``FlutterCreateTemplate``
+- ``FlutterCreatePlatform``
+- ``FlutterAndroidLanguage``
+- ``FlutterPubDepsStyle``
+
+### Configuration
+
+- ``FlutterConfigSetting``
