@@ -61,20 +61,37 @@ struct XcodeMCPSchemaConformanceTests {
 
     @Test("Encoded arguments match the tool's inputSchema", arguments: entries)
     func input(entry: Entry) throws {
-        let tool = try #require(try Self.tool(named: entry.name), "\(entry.name.rawValue) is not in the saved tools/list")
-        let properties = Set(tool.inputSchema["properties"].flatMap(Self.objectKeys) ?? [])
-        let required = Set(Self.strings(tool.inputSchema["required"]))
-        let keys = Set(try entry.sample(Self.scope(for: tool)).keys)
-        #expect(keys.subtracting(properties).isEmpty, "Keys missing from inputSchema.properties: \(keys.subtracting(properties).sorted())")
-        #expect(required.subtracting(keys).isEmpty, "Required keys the typed call cannot set: \(required.subtracting(keys).sorted())")
+        try Self.checkInput(entry)
     }
 
     @Test("Instances of the tool's outputSchema decode into Output", arguments: entries)
     func output(entry: Entry) throws {
-        let tool = try #require(try Self.tool(named: entry.name), "\(entry.name.rawValue) is not in the saved tools/list")
+        try Self.checkOutput(entry)
+    }
+
+    // MARK: - Checks
+
+    // A group of tools declared in its own file registers its entries in an extension of this suite
+    // with two `@Test` functions that call these checks, so groups never edit the same lines.
+
+    /// Encoded keys are a subset of `inputSchema.properties`, and `inputSchema.required` is a subset of
+    /// the encoded keys of a sample with every optional field set.
+    static func checkInput(_ entry: Entry) throws {
+        let tool = try #require(try tool(named: entry.name), "\(entry.name.rawValue) is not in the saved tools/list")
+        let properties = Set(tool.inputSchema["properties"].flatMap(objectKeys) ?? [])
+        let required = Set(strings(tool.inputSchema["required"]))
+        let keys = Set(try entry.sample(scope(for: tool)).keys)
+        #expect(keys.subtracting(properties).isEmpty, "Keys missing from inputSchema.properties: \(keys.subtracting(properties).sorted())")
+        #expect(required.subtracting(keys).isEmpty, "Required keys the typed call cannot set: \(required.subtracting(keys).sorted())")
+    }
+
+    /// Instances synthesized from `outputSchema`, with required keys only and with every key, decode
+    /// into the tool's `Output`.
+    static func checkOutput(_ entry: Entry) throws {
+        let tool = try #require(try tool(named: entry.name), "\(entry.name.rawValue) is not in the saved tools/list")
         let schema = try #require(tool.outputSchema, "\(entry.name.rawValue) has no outputSchema")
-        try entry.decodeOutput(Self.instance(of: schema, allKeys: false))
-        try entry.decodeOutput(Self.instance(of: schema, allKeys: true))
+        try entry.decodeOutput(instance(of: schema, allKeys: false))
+        try entry.decodeOutput(instance(of: schema, allKeys: true))
     }
 
     // MARK: - Reading the saved result
