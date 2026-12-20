@@ -68,7 +68,7 @@ public struct Pod: RunnableCommandFamily {
     /// `--project-directory=<path>`: the directory holding the `Podfile`; `nil` removes it.
     /// Rendered for ``install(repoUpdate:deployment:cleanInstall:)``,
     /// ``update(_:repoUpdate:sources:excludePods:cleanInstall:)``,
-    /// ``outdated(repoUpdate:ignorePrerelease:)``, ``deintegrate(_:)``,
+    /// ``outdated(repoUpdate:ignorePrerelease:)``, ``deintegrate(path:)``,
     /// ``ipcPodfile(_:)``, and ``ipcPodfileJSON(_:)``.
     public func projectDirectory(_ path: String?) -> Self {
         modified(self) { $0.projectDirectoryPath = path }
@@ -157,7 +157,7 @@ public struct Pod: RunnableCommandFamily {
     ///
     /// - Parameter path: The `.xcodeproj` to deintegrate; the only `.xcodeproj` in the current
     ///   directory when `nil`.
-    public func deintegrate(_ path: String? = nil) -> Self {
+    public func deintegrate(path: String? = nil) -> Self {
         select(Operation(arguments: ["deintegrate"] + (path.map { [$0] } ?? []), takesProjectDirectory: true))
     }
 

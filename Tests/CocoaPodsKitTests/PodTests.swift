@@ -62,7 +62,7 @@ struct PodTests {
                 ["outdated", "--no-repo-update", "--ignore-prerelease"]
             ),
             ({ @Sendable in $0.deintegrate() }, ["deintegrate"]),
-            ({ @Sendable in $0.deintegrate("Example App.xcodeproj") }, ["deintegrate", "Example App.xcodeproj"]),
+            ({ @Sendable in $0.deintegrate(path: "Example App.xcodeproj") }, ["deintegrate", "Example App.xcodeproj"]),
             ({ @Sendable in $0.initialize() }, ["init"]),
             ({ @Sendable in $0.initialize(path: "Example.xcodeproj") }, ["init", "Example.xcodeproj"]),
             ({ @Sendable in $0.environmentReport() }, ["env"]),
