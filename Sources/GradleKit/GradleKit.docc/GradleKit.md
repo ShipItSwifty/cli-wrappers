@@ -4,18 +4,25 @@ Typed argv builders for Gradle Wrapper invocations.
 
 ## Overview
 
-``Gradle`` renders global flags first, then the JVM-args property, `-P` properties, and tasks, each task
-followed by its own options. Resolution of the executable is explicit and testable: an `executablePath`,
-then `./gradlew` under the project directory (checked through an injected `fileExists`), then `gradle`
-on `PATH`.
+``Gradle`` renders global flags first, then the JVM-args property and `-P` properties, then the tasks,
+each task followed by its own options. Flags, properties, JVM arguments, and the project directory
+persist when tasks change; ``Gradle/version()``, ``Gradle/status()``, ``Gradle/stop()``, and
+``Gradle/custom(_:)`` replace the tasks.
+
+Resolution of the executable is explicit and testable: any `executablePath` other than the bare
+default `gradlew` is used unchanged; otherwise `gradlew` is looked up under the project directory
+(through an injected `fileExists`), then `gradle` on `PATH` is used.
 
 ```swift
 let output = try await Gradle(context: shell)
     .projectDir("./android")
-    .task(.bundleRelease)
-    .flag(.noDaemon)
+    .flags([.noDaemon, .console(.plain)])
+    .task(GradleTask.bundleRelease.qualified(module: "app"))
     .run()
 ```
+
+`-P` properties are visible in the process list. Pass secrets as `ORG_GRADLE_PROJECT_<name>`
+environment variables instead.
 
 Gradle tasks write build outputs and can publish or install, so treat running a task as **Mutating**.
 
@@ -29,4 +36,6 @@ Gradle tasks write build outputs and can publish or install, so treat running a 
 
 - ``GradleTask``
 - ``GradleFlag``
+- ``GradleWarningMode``
+- ``GradleConsole``
 - ``GradleProperty``

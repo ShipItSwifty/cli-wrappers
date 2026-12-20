@@ -1,47 +1,34 @@
 import Foundation
 
-/// A typed Gradle `-P` project property.
+/// A Gradle `-P` project property, rendered as `-P<key>=<value>` before the tasks.
 ///
-/// Properties are passed as `-PversionCode=42` arguments to `gradlew`.
+/// Arguments are visible to other local users in the process list. Pass a secret as an
+/// `ORG_GRADLE_PROJECT_<key>` environment variable instead, which Gradle reads as the same
+/// project property.
 ///
 /// ## Usage
 /// ```swift
-/// let output = try await Gradle(context: context.shell)
+/// let output = try await Gradle(context: shell)
+///     .property(GradleProperty(key: "flavorName", value: "staging"))
 ///     .task(.bundleRelease)
-///     .property(.versionCode(100))
-///     .property(.versionName("2.1.0"))
 ///     .run()
 /// ```
 public struct GradleProperty: Sendable, Equatable, Hashable {
+    /// The arguments this property renders, e.g. `["-PversionCode=42"]`.
+    public let arguments: [String]
 
-    /// The argument emitted for this property (e.g. `-PversionCode=42`).
-    public let argument: String
-
-    // MARK: - Common Properties
-
-    /// `-PversionCode=<code>` — Override the Android `versionCode` integer.
-    public static func versionCode(_ code: Int) -> GradleProperty {
-        GradleProperty(key: "versionCode", value: "\(code)")
-    }
-
-    /// `-PversionName=<name>` — Override the Android `versionName` string.
-    public static func versionName(_ name: String) -> GradleProperty {
-        GradleProperty(key: "versionName", value: name)
-    }
-
-    /// `-P<key>=<value>` — Arbitrary custom Gradle project property.
-    public static func custom(key: String, value: String) -> GradleProperty {
-        GradleProperty(key: key, value: value)
-    }
-
-    // MARK: - Init
-
-    /// Creates a `GradleProperty` with an explicit key/value pair.
+    /// Creates a `-P<key>=<value>` property.
     public init(key: String, value: String) {
-        self.argument = "-P\(key)=\(value)"
+        self.arguments = ["-P\(key)=\(value)"]
     }
 
-    private init(argument: String) {
-        self.argument = argument
+    /// `-PversionCode=<code>`. Takes effect only when the build script reads `versionCode`.
+    public static func versionCode(_ code: Int) -> Self {
+        Self(key: "versionCode", value: String(code))
+    }
+
+    /// `-PversionName=<name>`. Takes effect only when the build script reads `versionName`.
+    public static func versionName(_ name: String) -> Self {
+        Self(key: "versionName", value: name)
     }
 }

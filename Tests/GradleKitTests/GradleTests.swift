@@ -5,184 +5,200 @@ import Testing
 
 @testable import GradleKit
 
-// MARK: - Gradle command builder tests
-
 @Suite("Gradle")
 struct GradleTests {
-    @Test("Gradle builds command with a single task")
-    func singleTask() {
-        let command = Gradle()
-            .task(.assembleRelease)
-            .command()
-
-        // executable is "gradle" when ./gradlew doesn't exist on disk (test environment)
-        let exec = command.executableName
-        #expect(exec == "gradle" || exec == "./gradlew")
-        #expect(command.arguments.contains("assembleRelease"))
+    private static func gradle(fileExists: @escaping @Sendable (String) -> Bool = { _ in false }) -> Gradle {
+        Gradle(context: ShellContext(environment: [:]), fileExists: fileExists)
     }
 
-    @Test("Gradle builds command with multiple tasks")
-    func multipleTasks() {
-        let command = Gradle()
-            .task(.clean)
-            .task(.bundleRelease)
-            .command()
+    // MARK: - Executable
 
-        let args = command.arguments
-        #expect(args.contains("clean"))
-        #expect(args.contains("bundleRelease"))
-        // clean should come before bundleRelease
-        let cleanIndex = args.firstIndex(of: "clean")
-        let bundleIndex = args.firstIndex(of: "bundleRelease")
-        #expect(cleanIndex != nil && bundleIndex != nil)
-        if let ci = cleanIndex, let bi = bundleIndex {
-            #expect(ci < bi)
-        }
+    @Test("Without a wrapper the bare default falls back to gradle on PATH")
+    func gradleFallback() {
+        #expect(Self.gradle().task(.clean).command().executableName == "gradle")
+        #expect(Self.gradle().projectDir("/definitely/not/here").task(.clean).command().executableName == "gradle")
     }
 
-    @Test("Gradle appends --no-daemon flag")
-    func noDaemonFlag() {
-        let command = Gradle()
-            .task(.assembleRelease)
-            .flag(.noDaemon)
-            .command()
-
-        #expect(command.arguments.contains("--no-daemon"))
-    }
-
-    @Test("Gradle appends --build-cache flag")
-    func buildCacheFlag() {
-        let command = Gradle()
-            .task(.assembleRelease)
-            .flag(.buildCache)
-            .command()
-
-        #expect(command.arguments.contains("--build-cache"))
-    }
-
-    @Test("Gradle appends -P property")
-    func property() {
-        let command = Gradle()
-            .task(.assembleRelease)
-            .property(.init(key: "versionCode", value: "42"))
-            .command()
-
-        #expect(command.arguments.contains("-PversionCode=42"))
-    }
-
-    @Test("Gradle uses custom gradlew path when set")
-    func customGradlewPath() {
-        let command = Gradle()
-            .settingGradlewPath("/opt/project/gradlew")
-            .task(.assembleRelease)
-            .command()
-
-        #expect(command.executableName == "/opt/project/gradlew")
-    }
-
-    @Test("Gradle resolves gradlew from project directory")
-    func projectDir() {
-        let command = Gradle(context: .init(environment: [:], workingDirectory: "/elsewhere"), fileExists: { $0 == "./android/gradlew" })
-            .projectDir("./android")
-            .task(.assembleDebug)
-            .command()
-
+    @Test("gradlew in the project directory wins and runs from that directory")
+    func projectDirectoryWrapper() {
+        let command = Gradle(
+            context: ShellContext(environment: [:], workingDirectory: "/elsewhere"),
+            fileExists: { $0 == "./android/gradlew" }
+        )
+        .projectDir("./android")
+        .task(.assembleDebug)
+        .command()
         #expect(command.arguments == ["assembleDebug"])
-        #expect(command.executableName.hasSuffix("/android/gradlew"))
+        #expect(command.executableName == URL(fileURLWithPath: "./android/gradlew").path)
         #expect(command.workingDirectoryOverride == "./android")
     }
 
-    @Test("Gradle runs and returns output via mock executor")
-    func runsViaMockExecutor() async throws {
-        let captured = Mutex<[String]>([])
-        let executor = MockExecutor { command, _ in
-            captured.withLock { $0.append(command.description) }
-            return ShellOutput(stdout: "BUILD SUCCESSFUL in 2s\n", stderr: "", exitCode: 0)
-        }
-        let context = ShellContext(executor: executor)
-        let output = try await Gradle(context: context)
-            .task(.assembleRelease)
-            .run()
-
-        #expect(output.exitCode == 0)
-        #expect(output.stdout.contains("BUILD SUCCESSFUL"))
-        let cmds = captured.withLock { $0 }
-        #expect(cmds.count == 1)
-        #expect(cmds.first?.contains("assembleRelease") == true)
-    }
-
-    @Test("GradleTask flavor+variant assemble generates correct task name")
-    func flavorAssembleTask() {
-        let task = GradleTask.assemble(flavor: "free", variant: "release")
-        #expect(task.name == "assembleFreeRelease")
-    }
-
-    @Test("GradleTask flavor+variant bundle generates correct task name")
-    func flavorBundleTask() {
-        let task = GradleTask.bundle(flavor: "paid", variant: "debug")
-        #expect(task.name == "bundlePaidDebug")
-    }
-
-    @Test("gradlew next to the project directory wins when it exists")
-    func gradlewResolution() {
-        let command = Gradle(fileExists: { $0 == "./android/gradlew" })
-            .projectDir("./android")
-            .task(.assembleRelease)
-            .command()
-        #expect(command.executableName.hasSuffix("android/gradlew"))
-        #expect(command.workingDirectoryOverride == "./android")
-    }
-
-    @Test("Gradle resolves gradlew from the context or command working directory")
-    func effectiveWorkingDirectory() {
+    @Test("gradlew resolves from the context or command working directory")
+    func workingDirectoryWrapper() {
         let gradle = Gradle(
-            context: .init(environment: [:], workingDirectory: "/example"),
-            fileExists: {
-                $0 == "/example/gradlew" || $0 == "/other/gradlew"
-            }
-        ).task(.clean)
-
+            context: ShellContext(environment: [:], workingDirectory: "/example"),
+            fileExists: { $0 == "/example/gradlew" || $0 == "/other/gradlew" }
+        )
+        .task(.clean)
         #expect(gradle.command().executableName == "/example/gradlew")
         let overridden = gradle.workingDirectory("/other").command()
         #expect(overridden.executableName == "/other/gradlew")
         #expect(overridden.workingDirectoryOverride == "/other")
     }
 
-    @Test("Falls back to gradle on PATH when there is no wrapper")
-    func gradleFallback() {
-        #expect(Gradle(fileExists: { _ in false }).task(.clean).command().executableName == "gradle")
-    }
-
-    @Test("An explicit executable beats the wrapper lookup")
+    @Test("An explicit executable path is used unchanged")
     func explicitExecutable() {
-        #expect(Gradle(executablePath: "/opt/gradle", fileExists: { _ in true }).task(.clean).command().executableName == "/opt/gradle")
-        #expect(
-            Gradle(fileExists: { _ in true }).settingGradlewPath("/x/gradlew").task(.clean).command().executableName == "/x/gradlew")
+        let gradle = Gradle(context: ShellContext(environment: [:]), executablePath: "/opt/gradle", fileExists: { _ in true })
+        #expect(gradle.task(.clean).command().executableName == "/opt/gradle")
+        #expect(Self.gradle(fileExists: { _ in true }).executable("/x/gradlew").task(.clean).command().executableOverride == "/x/gradlew")
     }
 
-    @Test("Resolution never consults the real file system")
-    func resolutionIsInjected() {
-        let command = Gradle(fileExists: { _ in false }).projectDir("/definitely/not/here").task(.clean).command()
-        #expect(command.executableName == "gradle")
-    }
-
-    @Test("An explicit working directory wins over the project directory")
-    func explicitWorkingDirectory() {
-        let command = Gradle(fileExists: { _ in false })
+    @Test("An explicit working directory wins over the project directory; nil clears it")
+    func workingDirectoryPrecedence() {
+        let command = Self.gradle()
             .projectDir("./android")
             .updatingConfiguration { $0.workingDirectory("/elsewhere") }
             .task(.clean)
             .command()
         #expect(command.workingDirectoryOverride == "/elsewhere")
+        #expect(Self.gradle().projectDir("./android").projectDir(nil).task(.clean).command().workingDirectoryOverride == nil)
     }
 
-    @Test("Flags, JVM args, properties, then tasks")
+    // MARK: - Argument order
+
+    @Test("Flags, JVM args, and properties precede the tasks, in either call order")
     func argumentOrder() {
-        let command = Gradle(fileExists: { _ in false })
+        let command = Self.gradle()
             .task(.clean)
-            .jvmArgs("-Xmx2g")
+            .property(.versionCode(42))
+            .jvmArgs("-Xmx2g -Dfile.encoding=UTF-8")
             .flag(.noDaemon)
+            .task(GradleTask.unitTest(variant: "debug").qualified(module: "app").filteringTests(["com.example.app.A"]))
+            .flags([.buildCache, .warningMode(.all)])
             .command()
-        #expect(command.arguments == ["--no-daemon", "-Dorg.gradle.jvmargs=-Xmx2g", "clean"])
+        #expect(
+            command.arguments == [
+                "--no-daemon", "--build-cache", "--warning-mode", "all", "-Dorg.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8",
+                "-PversionCode=42", "clean", ":app:testDebugUnitTest", "--tests", "com.example.app.A",
+            ])
+    }
+
+    @Test("Tasks, flags, and properties append in order; empty lists add nothing")
+    func appenders() {
+        #expect(
+            Self.gradle().tasks([.clean, .bundleRelease]).task(.signingReport).command().arguments == [
+                "clean", "bundleRelease", "signingReport",
+            ])
+        #expect(
+            Self.gradle().properties([GradleProperty(key: "a", value: "1")]).property(.versionName("2.1.0")).task(.build).command()
+                .arguments == ["-Pa=1", "-PversionName=2.1.0", "build"])
+        #expect(Self.gradle().flag(.offline).flag(.offline).task(.build).command().arguments == ["--offline", "--offline", "build"])
+        #expect(Self.gradle().tasks([]).flags([]).properties([]).command().arguments.isEmpty)
+    }
+
+    @Test("jvmArgs is idempotent and nil removes it")
+    func jvmArgsTwice() {
+        #expect(
+            Self.gradle().jvmArgs("-Xmx1g").jvmArgs("-Xmx2g").task(.build).command().arguments == ["-Dorg.gradle.jvmargs=-Xmx2g", "build"])
+        #expect(Self.gradle().jvmArgs("-Xmx1g").jvmArgs(nil).task(.build).command().arguments == ["build"])
+    }
+
+    // MARK: - Operations
+
+    @Test(
+        "Operations replace the tasks and keep the options",
+        arguments: [
+            ({ @Sendable in $0.version() }, ["--no-daemon", "--version"]),
+            ({ @Sendable in $0.status() }, ["--no-daemon", "--status"]),
+            ({ @Sendable in $0.stop() }, ["--no-daemon", "--stop"]),
+            ({ @Sendable in $0.custom(["help", "--task", "assemble"]) }, ["--no-daemon", "help", "--task", "assemble"]),
+            ({ @Sendable in $0.custom([]) }, ["--no-daemon"]),
+        ] as [(@Sendable (Gradle) -> Gradle, [String])]
+    )
+    func operations(build: @Sendable (Gradle) -> Gradle, expected: [String]) {
+        let command = build(Self.gradle().flag(.noDaemon).task(.clean).trailingArguments(["--x"])).command()
+        #expect(command.executableName == "gradle")
+        #expect(command.arguments == expected)
+    }
+
+    @Test("Appending a task after another operation replaces that operation")
+    func taskReplacesOperation() {
+        #expect(Self.gradle().version().task(.clean).command().arguments == ["clean"])
+        #expect(Self.gradle().custom(["help"]).trailingArguments(["--x"]).tasks([.build]).command().arguments == ["build"])
+    }
+
+    // MARK: - Escape hatches
+
+    @Test("trailingArguments follow the tasks, replace earlier ones, and survive appended tasks")
+    func trailingArguments() {
+        #expect(
+            Self.gradle().task(.clean).trailingArguments(["--rerun"]).command().arguments == ["clean", "--rerun"])
+        #expect(
+            Self.gradle().task(.clean).trailingArguments(["-a"]).trailingArguments(["-b"]).command().arguments == ["clean", "-b"])
+        #expect(Self.gradle().task(.clean).trailingArguments(["-a"]).task(.build).command().arguments == ["clean", "build", "-a"])
+        #expect(Self.gradle().task(.clean).trailingArguments([]).command().arguments == ["clean"])
+    }
+
+    // MARK: - Values
+
+    @Test(
+        "Flags render Gradle's spelling",
+        arguments: [
+            (GradleFlag.noDaemon, ["--no-daemon"]),
+            (.daemon, ["--daemon"]),
+            (.buildCache, ["--build-cache"]),
+            (.noBuildCache, ["--no-build-cache"]),
+            (.configurationCache, ["--configuration-cache"]),
+            (.noConfigurationCache, ["--no-configuration-cache"]),
+            (.rerunTasks, ["--rerun-tasks"]),
+            (.refreshDependencies, ["--refresh-dependencies"]),
+            (.parallel, ["--parallel"]),
+            (.maxWorkers(2), ["--max-workers=2"]),
+            (.continueAfterFailure, ["--continue"]),
+            (.dryRun, ["--dry-run"]),
+            (.excludeTask(.lint), ["-x", "lint"]),
+            (.excludeTask(GradleTask.lint.qualified(module: "app")), ["-x", ":app:lint"]),
+            (.offline, ["--offline"]),
+            (.quiet, ["--quiet"]),
+            (.info, ["--info"]),
+            (.debug, ["--debug"]),
+            (.stacktrace, ["--stacktrace"]),
+            (.scan, ["--scan"]),
+            (.warningMode(.fail), ["--warning-mode", "fail"]),
+            (.console(.plain), ["--console", "plain"]),
+            (GradleFlag("--project-cache-dir", "/tmp/cache dir"), ["--project-cache-dir", "/tmp/cache dir"]),
+        ] as [(GradleFlag, [String])]
+    )
+    func flags(flag: GradleFlag, expected: [String]) {
+        #expect(flag.arguments == expected)
+    }
+
+    @Test("Warning and console modes list the values gradle --help documents")
+    func modes() {
+        #expect(GradleWarningMode.allCases.map(\.rawValue) == ["all", "fail", "summary", "none"])
+        #expect(GradleConsole.allCases.map(\.rawValue) == ["plain", "colored", "auto", "rich", "verbose"])
+    }
+
+    @Test("Properties render one -P argument")
+    func properties() {
+        #expect(GradleProperty(key: "signing.store", value: "two words").arguments == ["-Psigning.store=two words"])
+        #expect(GradleProperty.versionCode(100).arguments == ["-PversionCode=100"])
+        #expect(GradleProperty.versionName("2.1.0").arguments == ["-PversionName=2.1.0"])
+    }
+
+    // MARK: - Running
+
+    @Test("Gradle runs through the injected executor")
+    func runsViaMockExecutor() async throws {
+        let captured = Mutex<[[String]]>([])
+        let executor = MockExecutor { command, _ in
+            captured.withLock { $0.append(command.arguments) }
+            return ShellOutput(stdout: "BUILD SUCCESSFUL in 2s\n", stderr: "", exitCode: 0)
+        }
+        let output = try await Gradle(context: ShellContext(executor: executor, environment: [:]), fileExists: { _ in false })
+            .task(.assembleRelease)
+            .run()
+        #expect(output.exitCode == 0)
+        #expect(captured.withLock { $0 } == [["assembleRelease"]])
     }
 }

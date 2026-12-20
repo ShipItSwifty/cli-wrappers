@@ -2,8 +2,10 @@ import Foundation
 
 /// A typed Gradle task name.
 ///
-/// Tasks are passed as positional arguments to `gradlew` (e.g. `./gradlew assembleRelease`).
-/// Use `GradleTask.custom(_:)` for project-specific tasks not covered by the built-in factories.
+/// Tasks are passed as positional arguments to `gradlew` (e.g. `./gradlew assembleRelease`), each
+/// followed by its own task options. The factories below follow the Android Gradle Plugin and
+/// Kotlin Multiplatform task names; create any other task with ``init(_:options:)``, e.g.
+/// `GradleTask("detekt")`.
 ///
 /// ## Usage
 /// ```swift
@@ -29,61 +31,61 @@ public struct GradleTask: Sendable, Equatable, Hashable {
     // MARK: - Build Tasks
 
     /// `assembleDebug` — Build a debug APK.
-    public static let assembleDebug = GradleTask(name: "assembleDebug")
+    public static let assembleDebug = GradleTask("assembleDebug")
 
     /// `assembleRelease` — Build a signed release APK.
-    public static let assembleRelease = GradleTask(name: "assembleRelease")
+    public static let assembleRelease = GradleTask("assembleRelease")
 
     /// `bundleRelease` — Build a signed release AAB (preferred for Play Store).
-    public static let bundleRelease = GradleTask(name: "bundleRelease")
+    public static let bundleRelease = GradleTask("bundleRelease")
 
     /// `bundleDebug` — Build a debug AAB.
-    public static let bundleDebug = GradleTask(name: "bundleDebug")
+    public static let bundleDebug = GradleTask("bundleDebug")
 
     /// `clean` — Clean all build outputs.
-    public static let clean = GradleTask(name: "clean")
+    public static let clean = GradleTask("clean")
 
     /// `build` — Build all variants (assembleDebug + assembleRelease).
-    public static let build = GradleTask(name: "build")
+    public static let build = GradleTask("build")
 
     // MARK: - Test Tasks
 
     /// `test` — Run all unit tests on the JVM.
-    public static let test = GradleTask(name: "test")
+    public static let test = GradleTask("test")
 
     /// `testDebugUnitTest` — Run unit tests for the debug build variant.
-    public static let testDebugUnitTest = GradleTask(name: "testDebugUnitTest")
+    public static let testDebugUnitTest = GradleTask("testDebugUnitTest")
 
     /// `testReleaseUnitTest` — Run unit tests for the release build variant.
-    public static let testReleaseUnitTest = GradleTask(name: "testReleaseUnitTest")
+    public static let testReleaseUnitTest = GradleTask("testReleaseUnitTest")
 
     /// `connectedAndroidTest` — Run instrumented tests on connected devices/emulators.
-    public static let connectedAndroidTest = GradleTask(name: "connectedAndroidTest")
+    public static let connectedAndroidTest = GradleTask("connectedAndroidTest")
 
     /// `connectedDebugAndroidTest` — Run instrumented tests (debug variant) on a connected device.
-    public static let connectedDebugAndroidTest = GradleTask(name: "connectedDebugAndroidTest")
+    public static let connectedDebugAndroidTest = GradleTask("connectedDebugAndroidTest")
 
     // MARK: - Lint Tasks
 
     /// `lint` — Run Android lint on all variants.
-    public static let lint = GradleTask(name: "lint")
+    public static let lint = GradleTask("lint")
 
     /// `lintDebug` — Run Android lint on the debug variant only.
-    public static let lintDebug = GradleTask(name: "lintDebug")
+    public static let lintDebug = GradleTask("lintDebug")
 
     /// `lintRelease` — Run Android lint on the release variant only.
-    public static let lintRelease = GradleTask(name: "lintRelease")
+    public static let lintRelease = GradleTask("lintRelease")
 
     // MARK: - Info / Diagnostic Tasks
 
     /// `signingReport` — Print signing key fingerprints for all variants.
-    public static let signingReport = GradleTask(name: "signingReport")
+    public static let signingReport = GradleTask("signingReport")
 
     /// `dependencies` — Print the full dependency tree.
-    public static let dependencies = GradleTask(name: "dependencies")
+    public static let dependencies = GradleTask("dependencies")
 
     /// `tasks` — List all available tasks.
-    public static let tasks = GradleTask(name: "tasks")
+    public static let tasks = GradleTask("tasks")
 
     // MARK: - Flavored Task Helpers
 
@@ -151,8 +153,10 @@ public struct GradleTask: Sendable, Equatable, Hashable {
     /// which would produce `"Stagingrelease"`).
     ///
     /// ```swift
-    /// GradleTask.variantTask(prefix: "bundle", flavor: "free", variant: "release")  // bundleFreeRelease
-    /// GradleTask.variantTask(prefix: "test", variant: "debug", suffix: "UnitTest")  // testDebugUnitTest
+    /// // bundleFreeRelease
+    /// GradleTask.variantTask(prefix: "bundle", flavor: "free", variant: "release")
+    /// // testDebugUnitTest
+    /// GradleTask.variantTask(prefix: "test", variant: "debug", suffix: "UnitTest")
     /// ```
     ///
     /// - Parameters:
@@ -167,51 +171,48 @@ public struct GradleTask: Sendable, Equatable, Hashable {
         suffix: String = ""
     ) -> GradleTask {
         let flavorSegment = flavor.map(uppercasingFirst) ?? ""
-        return GradleTask(name: prefix + flavorSegment + uppercasingFirst(variant) + suffix)
+        return GradleTask(prefix + flavorSegment + uppercasingFirst(variant) + suffix)
     }
 
     // MARK: - Kotlin Multiplatform Tasks
 
     /// `linkDebugFrameworkIosArm64` — Link the debug-configuration Kotlin Multiplatform
     /// iOS framework for the `iosArm64` (device) target.
-    public static let linkDebugFrameworkIosArm64 = GradleTask(name: "linkDebugFrameworkIosArm64")
+    public static let linkDebugFrameworkIosArm64 = GradleTask("linkDebugFrameworkIosArm64")
 
     /// `linkReleaseFrameworkIosArm64` — Link the release-configuration Kotlin Multiplatform
     /// iOS framework for the `iosArm64` (device) target.
-    public static let linkReleaseFrameworkIosArm64 = GradleTask(name: "linkReleaseFrameworkIosArm64")
+    public static let linkReleaseFrameworkIosArm64 = GradleTask("linkReleaseFrameworkIosArm64")
 
     /// `linkDebugFrameworkIosSimulatorArm64` — Link the debug-configuration KMP iOS framework
     /// for the `iosSimulatorArm64` (Apple-silicon simulator) target.
-    public static let linkDebugFrameworkIosSimulatorArm64 = GradleTask(
-        name: "linkDebugFrameworkIosSimulatorArm64")
+    public static let linkDebugFrameworkIosSimulatorArm64 = GradleTask("linkDebugFrameworkIosSimulatorArm64")
 
     /// `linkReleaseFrameworkIosSimulatorArm64` — Link the release-configuration KMP iOS framework
     /// for the `iosSimulatorArm64` (Apple-silicon simulator) target.
-    public static let linkReleaseFrameworkIosSimulatorArm64 = GradleTask(
-        name: "linkReleaseFrameworkIosSimulatorArm64")
+    public static let linkReleaseFrameworkIosSimulatorArm64 = GradleTask("linkReleaseFrameworkIosSimulatorArm64")
 
     /// `linkDebugFrameworkIosX64` — Link the debug-configuration KMP iOS framework for the
     /// `iosX64` (Intel simulator) target.
-    public static let linkDebugFrameworkIosX64 = GradleTask(name: "linkDebugFrameworkIosX64")
+    public static let linkDebugFrameworkIosX64 = GradleTask("linkDebugFrameworkIosX64")
 
     /// `linkReleaseFrameworkIosX64` — Link the release-configuration KMP iOS framework for
     /// the `iosX64` (Intel simulator) target.
-    public static let linkReleaseFrameworkIosX64 = GradleTask(name: "linkReleaseFrameworkIosX64")
+    public static let linkReleaseFrameworkIosX64 = GradleTask("linkReleaseFrameworkIosX64")
 
     /// `embedAndSignAppleFrameworkForXcode` — The task invoked by the Xcode "Run Script"
     /// build phase that the KMP Gradle plugin installs. Links and embeds the correct framework
     /// configuration/architecture based on Xcode environment variables.
-    public static let embedAndSignAppleFrameworkForXcode = GradleTask(
-        name: "embedAndSignAppleFrameworkForXcode")
+    public static let embedAndSignAppleFrameworkForXcode = GradleTask("embedAndSignAppleFrameworkForXcode")
 
     /// `iosSimulatorArm64Test` — Run KMP common/iOS-target tests on the Apple-silicon simulator.
-    public static let iosSimulatorArm64Test = GradleTask(name: "iosSimulatorArm64Test")
+    public static let iosSimulatorArm64Test = GradleTask("iosSimulatorArm64Test")
 
     /// `iosArm64Test` — Run KMP common/iOS-target tests on an `iosArm64` device.
-    public static let iosArm64Test = GradleTask(name: "iosArm64Test")
+    public static let iosArm64Test = GradleTask("iosArm64Test")
 
     /// `iosX64Test` — Run KMP common/iOS-target tests on the Intel simulator.
-    public static let iosX64Test = GradleTask(name: "iosX64Test")
+    public static let iosX64Test = GradleTask("iosX64Test")
 
     /// Builds a KMP iOS framework link task such as `linkReleaseFrameworkIosSimulatorArm64`.
     ///
@@ -219,7 +220,7 @@ public struct GradleTask: Sendable, Equatable, Hashable {
     ///   - configuration: Kotlin build configuration (e.g. `"Debug"`, `"Release"`).
     ///   - target: KMP iOS target name (e.g. `"IosArm64"`, `"IosSimulatorArm64"`, `"IosX64"`).
     public static func linkFramework(configuration: String, target: String) -> GradleTask {
-        GradleTask(name: "link\(uppercasingFirst(configuration))Framework\(uppercasingFirst(target))")
+        GradleTask("link\(uppercasingFirst(configuration))Framework\(uppercasingFirst(target))")
     }
 
     /// Returns this task qualified with a Gradle module path.
@@ -236,7 +237,7 @@ public struct GradleTask: Sendable, Equatable, Hashable {
 
         let normalizedModule = trimmedModule.hasPrefix(":") ? trimmedModule : ":\(trimmedModule)"
         let separator = normalizedModule.hasSuffix(":") ? "" : ":"
-        return GradleTask(name: "\(normalizedModule)\(separator)\(name)", options: options)
+        return GradleTask("\(normalizedModule)\(separator)\(name)", options: options)
     }
 
     /// Returns this task with `--tests <pattern>` appended for each pattern, restricting a JVM
@@ -257,20 +258,14 @@ public struct GradleTask: Sendable, Equatable, Hashable {
 
     /// Returns this task with additional task-level options appended after its name.
     public func appendingOptions(_ values: [String]) -> GradleTask {
-        GradleTask(name: name, options: options + values)
-    }
-
-    // MARK: - Custom
-
-    /// Arbitrary custom task name.
-    public static func custom(_ name: String) -> GradleTask {
-        GradleTask(name: name)
+        GradleTask(name, options: options + values)
     }
 
     // MARK: - Init
 
-    /// Creates a `GradleTask` with the given task name and optional task-level options.
-    public init(name: String, options: [String] = []) {
+    /// Creates a task with the given name (optionally module-qualified, e.g. `:app:detekt`) and
+    /// task options.
+    public init(_ name: String, options: [String] = []) {
         self.name = name
         self.options = options
     }

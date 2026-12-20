@@ -2,34 +2,35 @@ import Foundation
 import SwiftyShell
 internal import WrapperSupport
 
-/// A fluent wrapper for `./gradlew` (Gradle Wrapper) invocations.
+/// A fluent wrapper for Gradle invocations through the Gradle Wrapper (`gradlew`) or `gradle`.
 ///
 /// **Mutating**: Gradle tasks build, write into the project's `build` directories and the Gradle
 /// user home, and can publish artifacts or install onto devices, depending on the task selected.
 ///
-/// Follows the same `RunnableCommandFamily` pattern as `XcodeBuild` and `Xcrun`.
-/// All shell execution goes through the injected `ShellContext`.
+/// The command renders global ``GradleFlag``s first, then the JVM-args system property and `-P`
+/// ``GradleProperty`` values, then the tasks, each followed by its own task options. Flags,
+/// properties, ``jvmArgs(_:)``, and ``projectDir(_:)`` persist when the tasks change. ``task(_:)``
+/// and ``tasks(_:)`` append; ``version()``, ``status()``, ``stop()``, and ``custom(_:)`` replace the
+/// tasks.
 ///
-/// ## Resolution Order for the gradlew executable
-/// 1. `executablePath` passed to ``init(context:executablePath:fileExists:)``, or a path set later
-///    with ``settingGradlewPath(_:)``
-/// 2. `./gradlew` in `projectDir` when provided, otherwise in the command's working directory.
-/// 3. `gradle` on `PATH` as a fallback
+/// ## Executable
+/// 1. Any `executablePath` other than the bare default `gradlew` is used unchanged.
+/// 2. `gradlew` is looked up in ``projectDir(_:)`` when set, otherwise in the command's working
+///    directory, through the injected `fileExists`.
+/// 3. `gradle` on `PATH` is the fallback.
 ///
 /// ## Usage
 /// ```swift
 /// // Build a release AAB
-/// let output = try await Gradle(context: context.shell)
+/// let output = try await Gradle(context: shell)
 ///     .projectDir("./android")
-///     .task(.bundleRelease)
 ///     .flag(.noDaemon)
-///     .flag(.buildCache)
+///     .task(.bundleRelease)
 ///     .run()
 ///
-/// // Run unit tests
-/// let result = try await Gradle(context: context.shell)
-///     .task(.testDebugUnitTest)
-///     .flag(.noDaemon)
+/// // Run one unit test class
+/// let result = try await Gradle(context: shell)
+///     .task(GradleTask.unitTest(variant: "debug").filteringTests(["com.example.app.LoginTest"]))
 ///     .run()
 /// ```
 ///
@@ -40,7 +41,7 @@ internal import WrapperSupport
 /// for diagnostics with `OutputDestination.log(path:append:tailBytes:tee:)`, optionally echoing
 /// live progress to the parent process with `tee`:
 /// ```swift
-/// let output = try await Gradle(context: context.shell)
+/// let output = try await Gradle(context: shell)
 ///     .task(.bundleRelease)
 ///     .stdout(.log(path: "build/gradle.log", append: false, tailBytes: 65_536, tee: .stdout))
 ///     .stderr(.tee)
@@ -53,9 +54,9 @@ public struct Gradle: RunnableCommandFamily {
     private var taskList: [GradleTask] = []
     private var propertyList: [GradleProperty] = []
     private var flagList: [GradleFlag] = []
-    private var explicitGradlewPath: String?
     private var projectDirectory: String?
     private var jvmArguments: String?
+    private let executablePath: String
     private let fileExists: @Sendable (String) -> Bool
 
     /// The shell context used when running this command family.
@@ -66,108 +67,149 @@ public struct Gradle: RunnableCommandFamily {
     /// Creates a `Gradle` command family bound to a shell context.
     ///
     /// - Parameters:
-    ///   - context: Shell execution context.
-    ///   - executablePath: Explicit `gradlew` (or `gradle`) path. When `nil`, looks for `gradlew`
-    ///     in the project directory or command's working directory before falling back to `PATH`.
+    ///   - context: The shell context that supplies the executor, environment, and search paths
+    ///     used at runtime.
+    ///   - executablePath: The Gradle executable. The bare name `gradlew` (the default) is looked
+    ///     up in the project directory or the command's working directory, falling back to
+    ///     `gradle` on `PATH`; any other value is used unchanged.
     ///   - fileExists: Predicate used to look for `gradlew`. Injected so tests never touch the
     ///     file system.
     public init(
-        context: ShellContext = .init(),
-        executablePath: String? = nil,
+        context: ShellContext = ShellContext(),
+        executablePath: String = "gradlew",
         fileExists: @escaping @Sendable (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }
     ) {
-        self.spec = CommandSpec(executable: "gradle", context: context)
-        self.explicitGradlewPath = executablePath
+        self.spec = CommandSpec(executable: executablePath, context: context)
+        self.executablePath = executablePath
         self.fileExists = fileExists
     }
 
-    // MARK: - Fluent API
+    // MARK: - Configuration
 
     /// Returns a new value with updated shared tool configuration.
     public func updatingConfiguration(_ update: (ToolConfiguration) -> ToolConfiguration) -> Self {
         modified(self) { $0.spec.config = update($0.spec.config) }
     }
 
-    /// Redirects stdout for the built `gradlew` command.
+    /// Redirects stdout for the built Gradle command.
     public func settingStdoutDestination(_ destination: OutputDestination) -> Self {
         modified(self) { $0.spec.stdout = destination }
     }
 
-    /// Redirects stderr for the built `gradlew` command.
+    /// Redirects stderr for the built Gradle command.
     public func settingStderrDestination(_ destination: OutputDestination) -> Self {
         modified(self) { $0.spec.stderr = destination }
     }
 
-    /// Appends a Gradle task (e.g. `.assembleRelease`, `.bundleRelease`).
-    public func task(_ task: GradleTask) -> Self {
-        modified(self) { $0.taskList.append(task) }
-    }
+    // MARK: - Options
 
-    /// Appends multiple Gradle tasks.
-    public func tasks(_ values: [GradleTask]) -> Self {
-        modified(self) { $0.taskList += values }
-    }
-
-    /// Appends a `-P` project property.
-    public func property(_ property: GradleProperty) -> Self {
-        modified(self) { $0.propertyList.append(property) }
-    }
-
-    /// Appends multiple `-P` project properties.
-    public func properties(_ values: [GradleProperty]) -> Self {
-        modified(self) { $0.propertyList += values }
-    }
-
-    /// Appends a Gradle flag (e.g. `.noDaemon`, `.buildCache`).
+    /// Appends a global Gradle flag (e.g. `.noDaemon`, `.buildCache`), rendered before the tasks.
     public func flag(_ flag: GradleFlag) -> Self {
         modified(self) { $0.flagList.append(flag) }
     }
 
-    /// Appends multiple Gradle flags.
+    /// Appends global Gradle flags, rendered before the tasks.
     public func flags(_ values: [GradleFlag]) -> Self {
         modified(self) { $0.flagList += values }
     }
 
-    /// Sets an explicit path to the `gradlew` script.
-    /// When nil (default), the wrapper is auto-detected.
-    public func settingGradlewPath(_ path: String?) -> Self {
-        modified(self) { $0.explicitGradlewPath = path }
+    /// Appends a `-P` project property.
+    ///
+    /// Arguments are visible to other local users in the process list. Pass a secret (a signing
+    /// password, a token) as an `ORG_GRADLE_PROJECT_<name>` environment variable through
+    /// ``updatingConfiguration(_:)`` instead; Gradle reads it as the same project property.
+    public func property(_ property: GradleProperty) -> Self {
+        modified(self) { $0.propertyList.append(property) }
     }
 
-    /// Sets the Gradle project directory.
-    /// Defaults to the working directory from the command configuration or shell context.
-    public func projectDir(_ dir: String) -> Self {
-        modified(self) { $0.projectDirectory = dir }
+    /// Appends `-P` project properties. See ``property(_:)`` about secrets.
+    public func properties(_ values: [GradleProperty]) -> Self {
+        modified(self) { $0.propertyList += values }
     }
 
-    /// Sets JVM arguments via `-Dorg.gradle.jvmargs`.
-    public func jvmArgs(_ args: String) -> Self {
+    /// `-Dorg.gradle.jvmargs=<args>`: JVM arguments for the build; `nil` removes it.
+    public func jvmArgs(_ args: String?) -> Self {
         modified(self) { $0.jvmArguments = args }
+    }
+
+    /// Sets the Gradle project directory; `nil` removes it.
+    ///
+    /// Gradle finds its build from the working directory, so the command runs with this directory
+    /// as its working directory (unless ``updatingConfiguration(_:)`` sets one), and `gradlew` is
+    /// looked up in it.
+    public func projectDir(_ path: String?) -> Self {
+        modified(self) { $0.projectDirectory = path }
+    }
+
+    // MARK: - Tasks and operations
+
+    /// Appends a task (e.g. `.assembleRelease`), with any task options after it. Replaces an
+    /// operation selected with ``version()``, ``status()``, ``stop()``, or ``custom(_:)``.
+    public func task(_ task: GradleTask) -> Self {
+        tasks([task])
+    }
+
+    /// Appends tasks, each followed by its own task options. Replaces an operation selected with
+    /// ``version()``, ``status()``, ``stop()``, or ``custom(_:)``.
+    public func tasks(_ values: [GradleTask]) -> Self {
+        modified(self) {
+            if !$0.spec.arguments.isEmpty {
+                $0.spec.select([])
+            }
+            $0.taskList += values
+        }
+    }
+
+    /// `gradle --version` — Report the Gradle, Kotlin, and JVM versions. Replaces the tasks.
+    public func version() -> Self {
+        operation(["--version"])
+    }
+
+    /// `gradle --status` — List running and recently stopped Gradle daemons. Replaces the tasks.
+    public func status() -> Self {
+        operation(["--status"])
+    }
+
+    /// **Mutating**: `gradle --stop` — Stop the running Gradle daemons. Replaces the tasks.
+    public func stop() -> Self {
+        operation(["--stop"])
+    }
+
+    // MARK: - Escape hatches
+
+    /// Selects an operation this wrapper does not model, in place of the tasks. Flags, properties,
+    /// and JVM arguments are kept.
+    public func custom(_ arguments: [String]) -> Self {
+        operation(arguments)
+    }
+
+    /// Sets raw arguments placed after the tasks (or the selected operation), replacing earlier
+    /// ones. Gradle binds an option to the task before it, so prefer
+    /// ``GradleTask/appendingOptions(_:)`` for a task option and ``flag(_:)`` for a global flag.
+    /// Appending tasks keeps them; selecting another operation drops them.
+    public func trailingArguments(_ arguments: [String]) -> Self {
+        modified(self) { $0.spec.trailingArguments = arguments }
     }
 
     // MARK: - RunnableCommandFamily
 
-    /// Builds the raw `gradlew` (or `gradle`) command.
+    /// Builds the raw `gradlew` (or `gradle`) command. Pure: launches nothing and only consults
+    /// the injected `fileExists`.
     public func command() -> Command {
         modified(spec) { built in
-            built.executable = resolveGradlew()
+            built.executable = resolveExecutable()
 
-            // Flags come first (e.g. --no-daemon), then the JVM args system property, `-P`
-            // properties, and task names each followed by their task-level options (`--tests`).
-            var arguments = flagList.flatMap(\.arguments)
-            if let jvmArguments {
-                arguments.append("-Dorg.gradle.jvmargs=\(jvmArguments)")
-            }
-            arguments += propertyList.map(\.argument)
-            arguments += taskList.flatMap(\.arguments)
-            built.arguments = arguments
+            var globals = ArgumentList()
+            globals.append(contentsOf: flagList.flatMap(\.arguments))
+            globals.equalsOption("-Dorg.gradle.jvmargs", jvmArguments)
+            globals.append(contentsOf: propertyList.flatMap(\.arguments))
+            built.globalArguments = globals.arguments
+            built.arguments += taskList.flatMap(\.arguments)
 
             // Gradle resolves its project root (settings.gradle) from the process's working
-            // directory, not from the wrapper script's location. When projectDir points somewhere
-            // other than the process cwd (e.g. a React Native project's `./android` subdirectory),
-            // the invocation must run with that directory as its cwd or Gradle reports "does not
-            // contain a Gradle build" even though the wrapper was found correctly. An explicit
-            // working directory on the configuration wins.
+            // directory, not from the wrapper script's location, so a project directory other than
+            // the process cwd must become the command's working directory. An explicit working
+            // directory on the configuration wins.
             if let projectDirectory, built.config.workingDirectoryOverride == nil {
                 built.config = built.config.workingDirectory(projectDirectory)
             }
@@ -176,18 +218,24 @@ public struct Gradle: RunnableCommandFamily {
 
     // MARK: - Private
 
-    private func resolveGradlew() -> String {
-        if let explicitGradlewPath { return explicitGradlewPath }
+    private func operation(_ values: [String]) -> Self {
+        modified(self) {
+            $0.spec.select(values)
+            $0.taskList = []
+        }
+    }
 
-        let dir = projectDirectory ?? spec.config.workingDirectoryOverride ?? context.workingDirectory ?? "."
-        let candidate = "\(dir)/gradlew"
+    private func resolveExecutable() -> String {
+        guard executablePath == "gradlew" else { return executablePath }
+
+        let directory = projectDirectory ?? spec.config.workingDirectoryOverride ?? context.workingDirectory ?? "."
+        let candidate = "\(directory)/gradlew"
         if fileExists(candidate) {
-            // Resolve to an absolute path now, against the process's current cwd: the child
-            // process may run with `projectDir` as its working directory, which would otherwise
+            // Resolve to an absolute path against the current process's cwd: the child process
+            // may run with the project directory as its working directory, which would otherwise
             // make this relative path resolve against the wrong base.
             return URL(fileURLWithPath: candidate).path
         }
-
         return "gradle"
     }
 }
