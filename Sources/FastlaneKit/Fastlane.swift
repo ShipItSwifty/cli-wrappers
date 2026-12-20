@@ -158,7 +158,9 @@ public struct Fastlane: RunnableCommandFamily {
 
     /// `fastlane action <name> [--json]`: details of one action.
     ///
-    /// - Parameter json: Pass `--json` to print the details as JSON.
+    /// - Parameters:
+    ///   - name: The fastlane action to inspect.
+    ///   - json: Pass `--json` to print the details as JSON.
     public func action(_ name: String, json: Bool = false) -> Self {
         var args = ArgumentList(["action", name])
         args.flag("--json", json)
