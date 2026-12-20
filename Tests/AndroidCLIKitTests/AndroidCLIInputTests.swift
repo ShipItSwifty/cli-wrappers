@@ -28,7 +28,8 @@ struct AndroidCLIInputTests {
             (
                 { @Sendable in
                     $0.inputScroll(
-                        selector: .id("list"), device: "emulator-5554", direction: .down, until: .text("Settings"), amount: 0.5, speed: 1200,
+                        selector: .id("list"), device: "emulator-5554", direction: .down, until: .text("Settings"), amount: 0.5,
+                        speed: 1200,
                         match: .first, wait: 1000)
                 },
                 [
@@ -40,7 +41,8 @@ struct AndroidCLIInputTests {
             (
                 { @Sendable in
                     $0.inputSwipe(
-                        selector: .id("card"), device: "emulator-5554", direction: .left, distance: 0.75, speed: 800, match: .first, wait: 100)
+                        selector: .id("card"), device: "emulator-5554", direction: .left, distance: 0.75, speed: 800, match: .first,
+                        wait: 100)
                 },
                 [
                     "input", "--device=emulator-5554", "swipe", "--dir=left", "--distance=0.75", "--speed=800", "--match=first",
