@@ -31,7 +31,7 @@ Import only the tools you drive. Each one is its own library product:
 | | `AndroidCLIKit` | Google's `android` CLI |
 | Cross-platform | `FlutterKit` | `flutter` |
 | | `ReactNativeKit` | `react-native`, `expo` (via npx, yarn, pnpm, bunx, another runner, or directly) |
-| | `SwiftPMKit` | `swift` package build, test, coverage, format, and manifest inspection |
+| | `SwiftPMKit` | `swift build`, `test`, `run`, the `swift package` subcommands, and `swift format` |
 | | `BazelKit` | `bazel` / `bazelisk` |
 
 ## Install
