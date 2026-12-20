@@ -19,7 +19,7 @@ internal import WrapperSupport
 /// let output = try await SwiftPM(context: shell)
 ///     .packagePath(".")
 ///     .options([.forceResolvedVersions, .xswiftc("-warnings-as-errors")])
-///     .test(parallel: true, eventStreamOutputPath: "events.jsonl", xunitOutput: "xunit.xml")
+///     .test(parallel: .enabled(), eventStreamOutputPath: "events.jsonl", xunitOutput: "xunit.xml")
 ///     .run()
 /// ```
 public struct SwiftPM: RunnableCommandFamily {
@@ -94,13 +94,9 @@ public struct SwiftPM: RunnableCommandFamily {
 
     /// `swift build …`: builds the package.
     ///
-    /// `product`, `target`, and `buildTests` each select what to build; the tool rejects more
-    /// than one of them.
-    ///
     /// - Parameters:
-    ///   - product: Build only this product (`--product`).
-    ///   - target: Build only this target (`--target`).
-    ///   - buildTests: Build the test targets too (`--build-tests`).
+    ///   - subset: What to build: one product, one target, or every target including the tests;
+    ///     `nil` keeps the tool's default, every target but the tests.
     ///   - codeCoverage: Build with code coverage instrumentation (`--enable-code-coverage`) or
     ///     without (`--disable-code-coverage`); `nil` keeps the tool's default, disabled.
     ///   - staticSwiftStdlib: Link the Swift standard library statically (`--static-swift-stdlib`)
@@ -111,9 +107,7 @@ public struct SwiftPM: RunnableCommandFamily {
     ///     (`--print-pif-manifest-graph`).
     ///   - sbom: Also generate a Software Bill of Materials (`--sbom-spec` and related options).
     public func build(
-        product: String? = nil,
-        target: String? = nil,
-        buildTests: Bool = false,
+        subset: SwiftPMBuildSubset? = nil,
         codeCoverage: Bool? = nil,
         staticSwiftStdlib: Bool? = nil,
         printManifestJobGraph: Bool = false,
@@ -121,9 +115,7 @@ public struct SwiftPM: RunnableCommandFamily {
         sbom: SwiftPMSBOM? = nil
     ) -> Self {
         var args = ArgumentList()
-        args.option("--product", product)
-        args.option("--target", target)
-        args.flag("--build-tests", buildTests)
+        args.append(contentsOf: subset?.arguments ?? [])
         args.enableDisable("code-coverage", codeCoverage)
         args.toggle("static-swift-stdlib", staticSwiftStdlib)
         args.flag("--print-manifest-job-graph", printManifestJobGraph)
@@ -142,19 +134,21 @@ public struct SwiftPM: RunnableCommandFamily {
     /// **Mutating**: `swift test …`: builds and runs the package tests.
     ///
     /// SwiftPM writes XCTest results to `--xunit-output` only when tests run with `--parallel`, so
-    /// pass `parallel: true` together with `xunitOutput`.
+    /// pass `parallel: .enabled()` together with `xunitOutput`.
     ///
     /// - Parameters:
-    ///   - parallel: Run XCTest cases in parallel worker processes (`--parallel`) or not
-    ///     (`--no-parallel`); `nil` keeps the tool's default, which is not parallel.
-    ///   - numWorkers: The number of XCTest worker processes (`--num-workers`); Swift Testing
-    ///     schedules its own tests.
+    ///   - parallel: Run XCTest cases in parallel worker processes (`--parallel`, with
+    ///     `--num-workers` when it names a count) or not (`--no-parallel`); `nil` keeps the tool's
+    ///     default, which is not parallel. Swift Testing schedules its own tests.
     ///   - maximumRepetitions: Repeat each Swift Testing test up to this many times
     ///     (`--maximum-repetitions`).
     ///   - repeatUntil: Stop repeating a Swift Testing test once it passes or fails
     ///     (`--repeat-until`).
     ///   - eventStreamOutputPath: Write the newline-delimited JSON event stream here
     ///     (`--event-stream-output-path`).
+    ///   - eventStreamVersion: The schema version of the event stream (`--event-stream-version`,
+    ///     which `swift test --help` hides and lists only under `--help-hidden`); `nil` keeps the
+    ///     tool's default.
     ///   - xunitOutput: Write the XCTest JUnit report here (`--xunit-output`).
     ///   - attachmentsPath: Write Swift Testing attachments here (`--attachments-path`); the
     ///     directory must exist.
@@ -171,11 +165,11 @@ public struct SwiftPM: RunnableCommandFamily {
     ///   - filter: Run only the tests matching these regular expressions, one `--filter` each.
     ///   - skip: Skip the tests matching these regular expressions, one `--skip` each.
     public func test(
-        parallel: Bool? = nil,
-        numWorkers: Int? = nil,
+        parallel: SwiftPMParallelism? = nil,
         maximumRepetitions: Int? = nil,
         repeatUntil: SwiftPMRepeatCondition? = nil,
         eventStreamOutputPath: String? = nil,
+        eventStreamVersion: Int? = nil,
         xunitOutput: String? = nil,
         attachmentsPath: String? = nil,
         codeCoverage: Bool? = nil,
@@ -187,11 +181,11 @@ public struct SwiftPM: RunnableCommandFamily {
         skip: [String] = []
     ) -> Self {
         var args = ArgumentList()
-        args.toggle("parallel", parallel)
-        args.option("--num-workers", numWorkers)
+        args.append(contentsOf: parallel?.arguments ?? [])
         args.option("--maximum-repetitions", maximumRepetitions)
         args.option("--repeat-until", repeatUntil?.rawValue)
         args.option("--event-stream-output-path", eventStreamOutputPath)
+        args.option("--event-stream-version", eventStreamVersion)
         args.option("--xunit-output", xunitOutput)
         args.option("--attachments-path", attachmentsPath)
         args.enableDisable("code-coverage", codeCoverage)
@@ -416,19 +410,11 @@ public struct SwiftPM: RunnableCommandFamily {
     ///
     /// - Parameters:
     ///   - packageName: Resolve only this dependency.
-    ///   - version: Pin `packageName` at this version (`--version`).
-    ///   - branch: Pin `packageName` at this branch (`--branch`).
-    ///   - revision: Pin `packageName` at this revision (`--revision`).
-    public func resolve(
-        _ packageName: String? = nil,
-        version: String? = nil,
-        branch: String? = nil,
-        revision: String? = nil
-    ) -> Self {
+    ///   - pin: The version, branch, or revision to pin `packageName` at; `nil` keeps its
+    ///     requirement from the manifest. SwiftPM reads a pin only together with `packageName`.
+    public func resolve(_ packageName: String? = nil, pin: SwiftPMPin? = nil) -> Self {
         var args = ArgumentList(["resolve"])
-        args.option("--version", version)
-        args.option("--branch", branch)
-        args.option("--revision", revision)
+        args.append(contentsOf: pin?.arguments ?? [])
         if let packageName {
             args.append(packageName)
         }

@@ -103,17 +103,20 @@ struct SwiftPMPackageTests {
         arguments: [
             ({ @Sendable in $0.resolve() }, ["package", "resolve"]),
             (
-                { @Sendable in $0.resolve("example-package", version: "1.2.3") },
+                { @Sendable in $0.resolve("example-package", pin: .version("1.2.3")) },
                 [
                     "package", "resolve", "--version", "1.2.3", "example-package",
                 ]
             ),
             (
-                { @Sendable in $0.resolve("example-package", branch: "main", revision: "abc123") },
-                [
-                    "package", "resolve", "--branch", "main", "--revision", "abc123", "example-package",
-                ]
+                { @Sendable in $0.resolve("example-package", pin: .branch("main")) },
+                ["package", "resolve", "--branch", "main", "example-package"]
             ),
+            (
+                { @Sendable in $0.resolve("example-package", pin: .revision("abc123")) },
+                ["package", "resolve", "--revision", "abc123", "example-package"]
+            ),
+            ({ @Sendable in $0.resolve("example-package") }, ["package", "resolve", "example-package"]),
             ({ @Sendable in $0.update() }, ["package", "update"]),
             (
                 { @Sendable in $0.update(["example-package", "other-package"], dryRun: true) },
