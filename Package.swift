@@ -17,6 +17,7 @@ let wrappers: [(name: String, dependencies: [Target.Dependency])] = [
     ("TuistCLIKit", []),
     ("CocoaPodsKit", []),
     ("PlutilKit", []),
+    ("AltoolKit", ["XcrunKit"]),
     ("SecurityKit", []),
     ("CodesignKit", []),
     ("IProxyKit", []),

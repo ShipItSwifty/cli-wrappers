@@ -24,6 +24,7 @@ Import only the tools you drive. Each one is its own library product:
 | | `CocoaPodsKit` | `pod` (optionally `bundle exec pod`) |
 | | `CodesignKit` / `SecurityKit` | `codesign`, `security` (keychains) |
 | | `PlutilKit` / `FrameitKit` | `plutil`, `frameit` |
+| | `AltoolKit` | `xcrun altool` (App Store uploads, validation, build status) |
 | Android | `GradleKit` | Gradle tasks, flags, properties |
 | | `AdbKit` | `adb` |
 | | `EmulatorKit` / `AVDManagerKit` / `SDKManagerKit` | `emulator`, `avdmanager`, `sdkmanager` |
