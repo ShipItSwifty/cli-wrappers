@@ -4,6 +4,11 @@ internal import WrapperSupport
 
 /// A typed wrapper for `xccov`, which reads, compares, and merges Xcode code coverage data.
 ///
+/// The paths an operation reads follow a `--`, after its options and ``trailingArguments(_:)``, so
+/// a path that starts with a dash is never read as an option. An option value stays a separate
+/// argument (`--file-list`, `--file <path>`), which xccov reads as the value even when it starts
+/// with a dash; it rejects the `--name=value` form.
+///
 /// ```swift
 /// let report = try await Xccov(context: shell).viewReport(.resultBundle("build/tests.xcresult"), json: true).run()
 ///
@@ -41,7 +46,7 @@ public struct Xccov: RunnableCommandFamily {
 
     // MARK: - Operations
 
-    /// `xccov view [--report] [scope] [--json] <path>`: line coverage per target, file, and function.
+    /// `xccov view [--report] [scope] [--json] -- <path>`: line coverage per target, file, and function.
     ///
     /// - Parameters:
     ///   - source: An `.xcresult` bundle, which renders `--report` so xccov reads the report inside
@@ -53,11 +58,10 @@ public struct Xccov: RunnableCommandFamily {
         args.flag("--report", source.isResultBundle)
         args.append(contentsOf: scope?.arguments ?? [])
         args.flag("--json", json)
-        args.append(source.path)
-        return operation(args.arguments)
+        return operation(args.arguments, paths: [source.path])
     }
 
-    /// `xccov view [--archive] [--file-list | --file <path>] [--json] [--debugDescription] <path>`:
+    /// `xccov view [--archive] [--file-list | --file <path>] [--json] [--debugDescription] -- <path>`:
     /// raw execution counts.
     ///
     /// - Parameters:
@@ -77,28 +81,26 @@ public struct Xccov: RunnableCommandFamily {
         args.append(contentsOf: scope?.arguments ?? [])
         args.flag("--json", json)
         args.flag("--debugDescription", debugDescription)
-        args.append(source.path)
-        return operation(args.arguments)
+        return operation(args.arguments, paths: [source.path])
     }
 
-    /// `xccov diff [--json] [--path-equivalence <from,to>] <before> <after>`: compares two coverage
+    /// `xccov diff --json [--path-equivalence <from,to>] -- <before> <after>`: compares two coverage
     /// reports (`.xccovreport`) or two `.xcresult` bundles.
+    ///
+    /// Always renders `--json`: `diff` has no other output format and exits with `Must supply the
+    /// --json option` without it.
     ///
     /// - Parameters:
     ///   - before: The baseline coverage report or `.xcresult` bundle.
     ///   - after: The coverage report or `.xcresult` bundle to compare with `before`.
     ///   - pathEquivalence: Maps source paths in `before` onto `after`, as `from,to`.
-    ///   - json: Pass `--json` for machine-readable output. `xccov help diff` lists `--json` in
-    ///     every form of the command.
-    public func diff(before: String, after: String, pathEquivalence: String? = nil, json: Bool = false) -> Self {
-        var args = ArgumentList(["diff"])
-        args.flag("--json", json)
+    public func diff(before: String, after: String, pathEquivalence: String? = nil) -> Self {
+        var args = ArgumentList(["diff", "--json"])
         args.option("--path-equivalence", pathEquivalence)
-        args.append(contentsOf: [before, after])
-        return operation(args.arguments)
+        return operation(args.arguments, paths: [before, after])
     }
 
-    /// **Mutating**: `xccov merge [--outReport <path>] [--outArchive <path>] <paths>`: merges coverage
+    /// **Mutating**: `xccov merge [--outReport <path>] [--outArchive <path>] -- <paths>`: merges coverage
     /// reports and archives.
     ///
     /// Writes `merged.xccovreport` and `merged.xccovarchive` into the working directory when the
@@ -112,8 +114,7 @@ public struct Xccov: RunnableCommandFamily {
         var args = ArgumentList(["merge"])
         args.option("--outReport", outReport)
         args.option("--outArchive", outArchive)
-        args.append(contentsOf: paths)
-        return operation(args.arguments)
+        return operation(args.arguments, paths: paths)
     }
 
     // MARK: - Escape hatches
@@ -134,8 +135,11 @@ public struct Xccov: RunnableCommandFamily {
         spec.command()
     }
 
-    private func operation(_ values: [String]) -> Self {
-        modified(self) { $0.spec.select(values) }
+    private func operation(_ values: [String], paths: [String] = []) -> Self {
+        modified(self) {
+            $0.spec.select(values)
+            $0.spec.passthroughArguments = paths
+        }
     }
 }
 
