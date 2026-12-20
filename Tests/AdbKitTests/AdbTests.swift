@@ -100,25 +100,6 @@ struct AdbTests {
                 ["shell", "pm", "revoke", "com.example.app", "android.permission.CAMERA"]
             ),
             ({ @Sendable in $0.pmClear(package: "com.example.app") }, ["shell", "pm", "clear", "com.example.app"]),
-            (
-                { @Sendable in $0.resolveActivity(package: "com.example.app") },
-                ["shell", "cmd", "package", "resolve-activity", "com.example.app"]
-            ),
-            (
-                { @Sendable in $0.resolveActivity(package: "com.example.app", brief: true) },
-                ["shell", "cmd", "package", "resolve-activity", "--brief", "com.example.app"]
-            ),
-            (
-                { @Sendable in
-                    $0.resolveActivity(
-                        package: "com.example.app", action: "android.intent.action.MAIN",
-                        category: "android.intent.category.LAUNCHER", brief: true)
-                },
-                [
-                    "shell", "cmd", "package", "resolve-activity", "--brief", "-a", "android.intent.action.MAIN", "-c",
-                    "android.intent.category.LAUNCHER", "com.example.app",
-                ]
-            ),
             ({ @Sendable in $0.screencap(path: "/sdcard/screen.png") }, ["shell", "screencap", "/sdcard/screen.png"]),
             (
                 { @Sendable in $0.screencap(path: "/sdcard/screen", png: true) },

@@ -681,59 +681,12 @@ public struct Adb: RunnableCommandFamily {
         operation(["detach"])
     }
 
-    // MARK: - Package manager
+    // MARK: - System properties
 
     /// `adb shell getprop <property>` — Read a system property, e.g. `sys.boot_completed`
     /// (`"1"` once an emulator has finished booting) or `ro.build.version.sdk`.
     public func getprop(_ property: String) -> Self {
         shellOperation(["getprop", property])
-    }
-
-    /// `adb shell pm list packages` — List installed packages on the device.
-    public func pmListPackages() -> Self {
-        shellOperation(["pm", "list", "packages"])
-    }
-
-    /// `adb shell pm path <package>` — Reports the installed APK path.
-    public func pmPath(package: String) -> Self {
-        shellOperation(["pm", "path", package])
-    }
-
-    /// **Mutating**: `adb shell pm grant <package> <permission>` — Grant a runtime permission.
-    public func pmGrantPermission(package: String, permission: String) -> Self {
-        shellOperation(["pm", "grant", package, permission])
-    }
-
-    /// **Mutating**: `adb shell pm revoke <package> <permission>` — Revoke a runtime permission.
-    public func pmRevokePermission(package: String, permission: String) -> Self {
-        shellOperation(["pm", "revoke", package, permission])
-    }
-
-    /// **Mutating**: `adb shell pm clear <package>` — Delete a package's data and cache.
-    public func pmClear(package: String) -> Self {
-        shellOperation(["pm", "clear", package])
-    }
-
-    /// `adb shell cmd package resolve-activity [--brief] [-a <action>] [-c <category>] <package>` —
-    /// Resolve the activity an intent would launch.
-    ///
-    /// - Parameters:
-    ///   - package: Package (or component) to resolve against.
-    ///   - action: Intent action, for example `android.intent.action.MAIN`.
-    ///   - category: Intent category, for example `android.intent.category.LAUNCHER`.
-    ///   - brief: Pass `--brief` to print only the priority line and the `package/activity` component.
-    public func resolveActivity(
-        package: String,
-        action: String? = nil,
-        category: String? = nil,
-        brief: Bool = false
-    ) -> Self {
-        var args = ArgumentList(["cmd", "package", "resolve-activity"])
-        args.flag("--brief", brief)
-        args.option("-a", action)
-        args.option("-c", category)
-        args.append(package)
-        return shellOperation(args.arguments)
     }
 
     // MARK: - Capture
