@@ -21,6 +21,7 @@ let wrappers: [(name: String, dependencies: [Target.Dependency])] = [
     ("CodesignKit", []),
     ("IProxyKit", []),
     ("FrameitKit", []),
+    ("XCStringsToolKit", ["XcrunKit"]),
     ("SwiftLintKit", []),
     // Android
     ("GradleKit", []),

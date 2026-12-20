@@ -21,6 +21,7 @@ Import only the tools you drive. Each one is its own library product:
 | | `IProxyKit` | `iproxy` (USB port forwarding to iOS devices) |
 | | `XcodeGenKit` / `TuistCLIKit` | `xcodegen`, `tuist` |
 | | `SwiftLintKit` | `swiftlint` |
+| | `XCStringsToolKit` | `xcrun xcstringstool` (string catalogs: compile, sync, extract, symbols) |
 | | `CocoaPodsKit` | `pod` (optionally `bundle exec pod`) |
 | | `CodesignKit` / `SecurityKit` | `codesign`, `security` (keychains) |
 | | `PlutilKit` / `FrameitKit` | `plutil`, `frameit` |
