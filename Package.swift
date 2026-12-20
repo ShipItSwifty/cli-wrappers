@@ -12,9 +12,12 @@ let wrappers: [(name: String, dependencies: [Target.Dependency])] = [
     ("XcrunKit", []),
     // LLVMCovKit and DeviceCtlKit take the `XcrunLauncher` that XcrunKit declares.
     ("LLVMCovKit", ["XcrunKit"]),
+    ("LLVMProfdataKit", ["XcrunKit"]),
+    ("LLDBDAPKit", ["XcrunKit"]),
     ("DeviceCtlKit", ["XcrunKit"]),
     ("XcodeMCPKit", ["XcrunKit"]),
     ("XcodeGenKit", []),
+    ("XcodeProjCLIKit", ["XcrunKit"]),
     ("TuistCLIKit", []),
     ("CocoaPodsKit", []),
     ("PlutilKit", []),
@@ -46,6 +49,7 @@ let wrappers: [(name: String, dependencies: [Target.Dependency])] = [
     ("ReactNativeKit", []),
     ("SwiftPMKit", []),
     ("BazelKit", []),
+    ("FastlaneKit", []),
 ]
 
 /// `swift-docc-plugin` (and its SymbolKit dependency) is only needed to build the documentation

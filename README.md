@@ -17,12 +17,15 @@ Import only the tools you drive. Each one is its own library product:
 | Apple | `XcodeBuildKit` | `xcodebuild`, `xcode-select`, `-showdestinations` parser |
 | | `XcrunKit` | `xcrun`, `simctl`, `xcresulttool`, `xccov`, `agvtool` |
 | | `LLVMCovKit` | `llvm-cov`, through `xcrun` or directly |
-| | `XcodeMCPProtocol` | JSON-RPC and MCP message types and typed Xcode MCP tool calls; no process or transport; 51 tool schemas verified against an Xcode 27.3 `tools/list` capture, 11 UI-only tools unverified |
+| | `LLVMProfdataKit` | `xcrun llvm-profdata` (merge and show profile data) |
+| | `LLDBDAPKit` | `xcrun lldb-dap` (Debug Adapter Protocol server launch, process listing) |
 | | `DeviceCtlKit` | `xcrun devicectl` (physical devices and, from Xcode 27, simulators): every `device`, `list`, `manage`, and `diagnose` command |
 | | `XcodeMCPKit` | `xcrun mcpbridge` (and `xcrun agent`), `xcrun mcp-server`, `xcrun lldb-mcp` |
+| | `XcodeMCPProtocol` | JSON-RPC and MCP message types and typed Xcode MCP tool calls; no process or transport; 51 tool schemas verified against an Xcode 27.3 `tools/list` capture, 11 UI-only tools unverified |
 | | `IProxyKit` | `iproxy` (USB port forwarding to iOS devices) |
 | | `XCTraceKit` | `xcrun xctrace` (Instruments traces: record, export, show, triage) |
 | | `XcodeGenKit` / `TuistCLIKit` | `xcodegen`, `tuist` |
+| | `XcodeProjCLIKit` | `xcrun xcodeproj` (edit Xcode projects: settings, targets, phases, groups, packages) |
 | | `SwiftLintKit` | `swiftlint` |
 | | `XCStringsToolKit` | `xcrun xcstringstool` (string catalogs: compile, sync, extract, symbols) |
 | | `CocoaPodsKit` | `pod` (optionally `bundle exec pod`) |
@@ -42,6 +45,7 @@ Import only the tools you drive. Each one is its own library product:
 | | `ReactNativeKit` | `react-native`, `expo` (via npx, yarn, pnpm, bunx, another runner, or directly) |
 | | `SwiftPMKit` | `swift build`, `test`, `run`, the `swift package` subcommands, and `swift format` |
 | | `BazelKit` | `bazel` / `bazelisk` |
+| | `FastlaneKit` | `fastlane` lanes, actions, and plugins (optionally `bundle exec fastlane`) |
 
 ## Install
 
