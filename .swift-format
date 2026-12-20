@@ -14,7 +14,7 @@
     "fileScopedDeclarationPrivacy": { "accessLevel": "private" },
     "spacesAroundRangeFormationOperators": false,
     "rules": {
-        "AllPublicDeclarationsHaveDocumentation": false,
+        "AllPublicDeclarationsHaveDocumentation": true,
         "AlwaysUseLiteralForEmptyCollectionInit": true,
         "AlwaysUseLowerCamelCase": true,
         "AmbiguousTrailingClosureOverload": true,
