@@ -95,7 +95,11 @@ extension DeviceCtl {
     /// `device notification post`: posts Darwin notifications, one `--name` each.
     ///
     /// **Mutating**.
-    public func postNotifications(_ names: [String], device: String) -> Self {
+    ///
+    /// - Parameters:
+    ///   - device: The device's identifier, ECID, serial number, UDID, name, or DNS name.
+    ///   - names: The notification names to post, one `--name` each.
+    public func postNotifications(device: String, names: [String]) -> Self {
         var values = ArgumentList()
         values.repeated("--name", names)
         return deviceOperation(["device", "notification", "post"], device: device, values.arguments)
@@ -105,11 +109,11 @@ extension DeviceCtl {
     /// session times out.
     ///
     /// - Parameters:
-    ///   - names: The notification names to observe, one `--name` each.
     ///   - device: The device's identifier, ECID, serial number, UDID, name, or DNS name.
+    ///   - names: The notification names to observe, one `--name` each.
     ///   - sessionTimeout: Seconds to wait (`--session-timeout`); devicectl defaults to 300
     ///     and requires it to be under ``deviceTimeout(seconds:)``.
-    public func observeNotifications(_ names: [String], device: String, sessionTimeout: Int? = nil) -> Self {
+    public func observeNotifications(device: String, names: [String], sessionTimeout: Int? = nil) -> Self {
         var values = ArgumentList()
         values.repeated("--name", names)
         values.option("--session-timeout", sessionTimeout)

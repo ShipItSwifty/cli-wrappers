@@ -12,17 +12,21 @@ extension DeviceCtl {
     /// **Mutating**.
     ///
     /// - Parameters:
-    ///   - path: The app bundle on the host.
     ///   - device: The device's identifier, ECID, serial number, UDID, name, or DNS name.
+    ///   - path: The app bundle on the host.
     ///   - columns: Table columns for the human-readable result.
-    public func install(path: String, device: String, columns: DeviceCtlColumnOptions = DeviceCtlColumnOptions()) -> Self {
+    public func install(device: String, path: String, columns: DeviceCtlColumnOptions = DeviceCtlColumnOptions()) -> Self {
         deviceOperation(["device", "install", "app"], device: device, columns.arguments, positionals: [path])
     }
 
     /// `device uninstall app --device <device> -- <bundleID>`.
     ///
     /// **Mutating**.
-    public func uninstall(bundleID: String, device: String) -> Self {
+    ///
+    /// - Parameters:
+    ///   - device: The device's identifier, ECID, serial number, UDID, name, or DNS name.
+    ///   - bundleID: The bundle identifier of the app to remove.
+    public func uninstall(device: String, bundleID: String) -> Self {
         deviceOperation(["device", "uninstall", "app"], device: device, positionals: [bundleID])
     }
 
@@ -42,8 +46,8 @@ extension DeviceCtl {
     /// **Mutating**.
     ///
     /// - Parameters:
-    ///   - bundleID: The bundle identifier of, or path on the device to, the app.
     ///   - device: The device's identifier, ECID, serial number, UDID, name, or DNS name.
+    ///   - bundleID: The bundle identifier of, or path on the device to, the app.
     ///   - terminateExisting: Terminate a running instance first (`--terminate-existing`).
     ///   - console: Attach to the app's stdout and wait for it to exit (`--console`). devicectl
     ///     rejects `--json-output -` with this; pass a file path.
@@ -54,8 +58,8 @@ extension DeviceCtl {
     ///     persistent identifier.
     ///   - arguments: Passed to the app after its bundle identifier.
     public func launch(
-        bundleID: String,
         device: String,
+        bundleID: String,
         terminateExisting: Bool = false,
         console: Bool = false,
         startStopped: Bool = false,
@@ -79,7 +83,12 @@ extension DeviceCtl {
     /// registered for it.
     ///
     /// **Mutating**.
-    public func openURL(_ url: String, device: String, options: DeviceCtlOpenURLOptions = DeviceCtlOpenURLOptions()) -> Self {
+    ///
+    /// - Parameters:
+    ///   - device: The device's identifier, ECID, serial number, UDID, name, or DNS name.
+    ///   - url: The URL to open.
+    ///   - options: Activation, termination of a running instance, and the display.
+    public func openURL(device: String, url: String, options: DeviceCtlOpenURLOptions = DeviceCtlOpenURLOptions()) -> Self {
         deviceOperation(["device", "process", "openURL"], device: device, options.arguments, positionals: [url])
     }
 
@@ -88,7 +97,12 @@ extension DeviceCtl {
     /// `device process signal --device <device> --pid <pid> --signal <signal>`.
     ///
     /// **Mutating**.
-    public func signal(_ signal: DeviceCtlSignal, pid: Int32, device: String) -> Self {
+    ///
+    /// - Parameters:
+    ///   - device: The device's identifier, ECID, serial number, UDID, name, or DNS name.
+    ///   - pid: The process identifier (`--pid`).
+    ///   - signal: The signal to send, by name or number (`--signal`).
+    public func signal(device: String, pid: Int32, signal: DeviceCtlSignal) -> Self {
         deviceOperation(["device", "process", "signal"], device: device, ["--pid", String(pid), "--signal", signal.rawValue])
     }
 
@@ -97,13 +111,13 @@ extension DeviceCtl {
     /// **Mutating**.
     ///
     /// - Parameters:
-    ///   - pid: The process identifier (`--pid`).
     ///   - device: The device's identifier, ECID, serial number, UDID, name, or DNS name.
+    ///   - pid: The process identifier (`--pid`).
     ///   - kill: Send SIGKILL, which the process cannot catch, instead of SIGTERM (`--kill`).
     ///   - wait: Wait for the process to exit and report its status (`--wait`).
     ///   - waitTimeout: Wait at most this many seconds, counted from when the device confirms the
     ///     signal (`--wait-timeout`); devicectl treats it as implying `--wait`.
-    public func terminate(pid: Int32, device: String, kill: Bool = false, wait: Bool = false, waitTimeout: Int? = nil) -> Self {
+    public func terminate(device: String, pid: Int32, kill: Bool = false, wait: Bool = false, waitTimeout: Int? = nil) -> Self {
         var values = ArgumentList(["--pid", String(pid)])
         values.flag("--kill", kill)
         values.flag("--wait", wait)
@@ -114,27 +128,27 @@ extension DeviceCtl {
     /// `device process suspend --device <device> --pid <pid>`.
     ///
     /// **Mutating**.
-    public func suspend(pid: Int32, device: String) -> Self {
+    public func suspend(device: String, pid: Int32) -> Self {
         deviceOperation(["device", "process", "suspend"], device: device, ["--pid", String(pid)])
     }
 
     /// `device process resume --device <device> --pid <pid>`.
     ///
     /// **Mutating**.
-    public func resume(pid: Int32, device: String) -> Self {
+    public func resume(device: String, pid: Int32) -> Self {
         deviceOperation(["device", "process", "resume"], device: device, ["--pid", String(pid)])
     }
 
     /// `device process sendMemoryWarning --device <device> --pid <pid>`.
     ///
     /// **Mutating**.
-    public func sendMemoryWarning(pid: Int32, device: String) -> Self {
+    public func sendMemoryWarning(device: String, pid: Int32) -> Self {
         deviceOperation(["device", "process", "sendMemoryWarning"], device: device, ["--pid", String(pid)])
     }
 
     /// `device process awaitTermination --device <device> --pid <pid>`: blocks until the process
     /// exits and reports its exit status.
-    public func awaitTermination(pid: Int32, device: String) -> Self {
+    public func awaitTermination(device: String, pid: Int32) -> Self {
         deviceOperation(["device", "process", "awaitTermination"], device: device, ["--pid", String(pid)])
     }
 }

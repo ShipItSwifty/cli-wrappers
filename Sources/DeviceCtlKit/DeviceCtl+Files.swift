@@ -10,15 +10,15 @@ extension DeviceCtl {
     /// **Mutating**.
     ///
     /// - Parameters:
+    ///   - device: The device's identifier, ECID, serial number, UDID, name, or DNS name.
     ///   - sources: Host paths to transfer, one `--source` each. An empty list builds an argv
     ///     devicectl rejects.
-    ///   - device: The device's identifier, ECID, serial number, UDID, name, or DNS name.
     ///   - domain: The device file domain and its identifier.
     ///   - destination: The device location, relative to the domain (`--destination`).
     ///   - options: The target user and whether to remove existing content.
     public func copyToDevice(
-        sources: [String],
         device: String,
+        sources: [String],
         domain: DeviceCtlFileDomain,
         destination: String? = nil,
         options: DeviceCtlCopyOptions = DeviceCtlCopyOptions()
@@ -34,14 +34,14 @@ extension DeviceCtl {
     /// `device copy from`: copies a file or directory from the device.
     ///
     /// - Parameters:
-    ///   - source: The device path, relative to the domain (`--source`).
     ///   - device: The device's identifier, ECID, serial number, UDID, name, or DNS name.
+    ///   - source: The device path, relative to the domain (`--source`).
     ///   - domain: The device file domain and its identifier.
     ///   - destination: The host location to copy to (`--destination`).
     ///   - options: The target user and whether to remove existing content.
     public func copyFromDevice(
-        source: String,
         device: String,
+        source: String,
         domain: DeviceCtlFileDomain,
         destination: String? = nil,
         options: DeviceCtlCopyOptions = DeviceCtlCopyOptions()

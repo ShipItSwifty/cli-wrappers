@@ -29,7 +29,7 @@ import XcrunKit
 /// ```swift
 /// let output = try await DeviceCtl(context: shell)
 ///     .jsonOutput("-")
-///     .launch(bundleID: "com.example.app", device: udid, terminateExisting: true)
+///     .launch(device: udid, bundleID: "com.example.app", terminateExisting: true)
 ///     .run()
 /// ```
 ///

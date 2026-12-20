@@ -35,7 +35,7 @@ struct DeviceCtlTests {
     func outputOptionPlacement() {
         let arguments = devicectl()
             .jsonOutput("/tmp/o.json").deviceTimeout(seconds: 5).quiet().verbose().omitDeprecatedFieldsInJSON().logOutput("/tmp/l.log")
-            .install(path: "A.app", device: "D", columns: DeviceCtlColumnOptions(columns: ["*"]))
+            .install(device: "D", path: "A.app", columns: DeviceCtlColumnOptions(columns: ["*"]))
             .command().arguments
         #expect(
             arguments == [
@@ -86,7 +86,7 @@ struct DeviceCtlTests {
     func launchOrdering() {
         let arguments = devicectl()
             .launch(
-                bundleID: "com.example.app", device: "D", terminateExisting: true, environment: ["B": "2", "A": "1"],
+                device: "D", bundleID: "com.example.app", terminateExisting: true, environment: ["B": "2", "A": "1"],
                 arguments: ["-v", "--timeout", "x"]
             )
             .jsonOutput("/tmp/out.json")
@@ -107,7 +107,7 @@ struct DeviceCtlTests {
             backgroundContentFetchingEnabled: true)
         let arguments = devicectl()
             .launch(
-                bundleID: "com.example.app", device: "D", terminateExisting: true, console: true, startStopped: true,
+                device: "D", bundleID: "com.example.app", terminateExisting: true, console: true, startStopped: true,
                 environment: ["K": "V"], payloadURL: "exampleapp://x", options: options, arguments: ["--verbose", "two words"]
             )
             .command().arguments
@@ -124,11 +124,11 @@ struct DeviceCtlTests {
     @Test("Selecting another operation drops the previous positionals and trailing arguments")
     func operationReplacement() {
         #expect(
-            devicectl().launch(bundleID: "com.example.app", device: "D", arguments: ["-v"]).listDevices().command().arguments == [
+            devicectl().launch(device: "D", bundleID: "com.example.app", arguments: ["-v"]).listDevices().command().arguments == [
                 "list", "devices",
             ])
         #expect(
-            devicectl().install(path: "A.app", device: "D").trailingArguments(["--x"]).details(device: "E").command().arguments == [
+            devicectl().install(device: "D", path: "A.app").trailingArguments(["--x"]).details(device: "E").command().arguments == [
                 "device", "info", "details", "--device", "E",
             ])
     }
@@ -140,7 +140,7 @@ struct DeviceCtlTests {
                 "device", "future", "--device", "D", "positional", "--quiet",
             ])
         #expect(
-            devicectl().launch(bundleID: "b", device: "D", arguments: ["-v"]).custom(["list", "x"]).command().arguments == ["list", "x"])
+            devicectl().launch(device: "D", bundleID: "b", arguments: ["-v"]).custom(["list", "x"]).command().arguments == ["list", "x"])
         #expect(devicectl().custom([]).command().arguments.isEmpty)
         #expect(devicectl().custom(["list"]).trailingArguments(["devices"]).command().arguments == ["list", "devices"])
     }
@@ -148,7 +148,7 @@ struct DeviceCtlTests {
     @Test("Trailing arguments go before the separator and a second call replaces the first")
     func trailingArguments() {
         #expect(
-            devicectl().uninstall(bundleID: "com.example.app", device: "D").trailingArguments(["--a"]).trailingArguments(["--b", "1"])
+            devicectl().uninstall(device: "D", bundleID: "com.example.app").trailingArguments(["--a"]).trailingArguments(["--b", "1"])
                 .command().arguments == ["device", "uninstall", "app", "--device", "D", "--b", "1", "--", "com.example.app"])
         #expect(
             devicectl().details(device: "D").trailingArguments(["--x"]).command().arguments == [
@@ -161,15 +161,15 @@ struct DeviceCtlTests {
     @Test("Positionals with spaces or a leading dash stay positionals")
     func awkwardPositionals() {
         #expect(
-            devicectl().install(path: "-odd.app", device: "my device").command().arguments == [
+            devicectl().install(device: "my device", path: "-odd.app").command().arguments == [
                 "device", "install", "app", "--device", "my device", "--", "-odd.app",
             ])
         #expect(
-            devicectl().uninstall(bundleID: "-com.example.app", device: "D").command().arguments == [
+            devicectl().uninstall(device: "D", bundleID: "-com.example.app").command().arguments == [
                 "device", "uninstall", "app", "--device", "D", "--", "-com.example.app",
             ])
         #expect(
-            devicectl().simulateLocationScenario("City Run", device: "D").command().arguments == [
+            devicectl().simulateLocationScenario(device: "D", scenario: "City Run").command().arguments == [
                 "device", "simulate", "location", "scenario", "--device", "D", "--", "City Run",
             ])
     }
@@ -177,11 +177,15 @@ struct DeviceCtlTests {
     @Test("Empty lists add nothing, and empty positionals add no separator")
     func emptyLists() {
         #expect(
-            devicectl().launch(bundleID: "com.example.app", device: "D", environment: [:], arguments: []).command().arguments == [
+            devicectl().launch(device: "D", bundleID: "com.example.app", environment: [:], arguments: []).command().arguments == [
                 "device", "process", "launch", "--device", "D", "--", "com.example.app",
             ])
-        #expect(devicectl().installProfiles([], device: "D").command().arguments == ["device", "profile", "install", "--device", "D"])
-        #expect(devicectl().postNotifications([], device: "D").command().arguments == ["device", "notification", "post", "--device", "D"])
+        #expect(
+            devicectl().installProfiles(device: "D", paths: []).command().arguments == ["device", "profile", "install", "--device", "D"])
+        #expect(
+            devicectl().postNotifications(device: "D", names: []).command().arguments == [
+                "device", "notification", "post", "--device", "D",
+            ])
         #expect(devicectl().manageDDIsUpdate(sourceDirectories: []).command().arguments == ["manage", "ddis", "update"])
     }
 }
@@ -283,27 +287,27 @@ struct DeviceCtlAppTests {
     @Test(
         "Every app and process operation emits its full argv",
         arguments: [
-            ({ @Sendable in $0.install(path: "A.app", device: "D") }, ["device", "install", "app", "--device", "D", "--", "A.app"]),
+            ({ @Sendable in $0.install(device: "D", path: "A.app") }, ["device", "install", "app", "--device", "D", "--", "A.app"]),
             (
-                { @Sendable in $0.install(path: "A.app", device: "D", columns: DeviceCtlColumnOptions(columns: ["*"], hideHeaders: true)) },
+                { @Sendable in $0.install(device: "D", path: "A.app", columns: DeviceCtlColumnOptions(columns: ["*"], hideHeaders: true)) },
                 ["device", "install", "app", "--device", "D", "--columns", "*", "--hide-headers", "--", "A.app"]
             ),
             (
-                { @Sendable in $0.uninstall(bundleID: "com.example.app", device: "D") },
+                { @Sendable in $0.uninstall(device: "D", bundleID: "com.example.app") },
                 ["device", "uninstall", "app", "--device", "D", "--", "com.example.app"]
             ),
             (
-                { @Sendable in $0.launch(bundleID: "com.example.app", device: "D") },
+                { @Sendable in $0.launch(device: "D", bundleID: "com.example.app") },
                 ["device", "process", "launch", "--device", "D", "--", "com.example.app"]
             ),
             (
-                { @Sendable in $0.openURL("exampleapp://x", device: "D") },
+                { @Sendable in $0.openURL(device: "D", url: "exampleapp://x") },
                 ["device", "process", "openURL", "--device", "D", "--", "exampleapp://x"]
             ),
             (
                 { @Sendable in
                     $0.openURL(
-                        "https://api.example.test", device: "D",
+                        device: "D", url: "https://api.example.test",
                         options: DeviceCtlOpenURLOptions(activate: true, terminateExisting: true, display: "X"))
                 },
                 [
@@ -312,22 +316,22 @@ struct DeviceCtlAppTests {
                 ]
             ),
             (
-                { @Sendable in $0.signal(.sigusr1, pid: 42, device: "D") },
+                { @Sendable in $0.signal(device: "D", pid: 42, signal: .sigusr1) },
                 ["device", "process", "signal", "--device", "D", "--pid", "42", "--signal", "SIGUSR1"]
             ),
-            ({ @Sendable in $0.terminate(pid: 7, device: "D") }, ["device", "process", "terminate", "--device", "D", "--pid", "7"]),
+            ({ @Sendable in $0.terminate(device: "D", pid: 7) }, ["device", "process", "terminate", "--device", "D", "--pid", "7"]),
             (
-                { @Sendable in $0.terminate(pid: 7, device: "D", kill: true, wait: true, waitTimeout: 10) },
+                { @Sendable in $0.terminate(device: "D", pid: 7, kill: true, wait: true, waitTimeout: 10) },
                 ["device", "process", "terminate", "--device", "D", "--pid", "7", "--kill", "--wait", "--wait-timeout", "10"]
             ),
-            ({ @Sendable in $0.suspend(pid: 7, device: "D") }, ["device", "process", "suspend", "--device", "D", "--pid", "7"]),
-            ({ @Sendable in $0.resume(pid: 7, device: "D") }, ["device", "process", "resume", "--device", "D", "--pid", "7"]),
+            ({ @Sendable in $0.suspend(device: "D", pid: 7) }, ["device", "process", "suspend", "--device", "D", "--pid", "7"]),
+            ({ @Sendable in $0.resume(device: "D", pid: 7) }, ["device", "process", "resume", "--device", "D", "--pid", "7"]),
             (
-                { @Sendable in $0.sendMemoryWarning(pid: 7, device: "D") },
+                { @Sendable in $0.sendMemoryWarning(device: "D", pid: 7) },
                 ["device", "process", "sendMemoryWarning", "--device", "D", "--pid", "7"]
             ),
             (
-                { @Sendable in $0.awaitTermination(pid: 7, device: "D") },
+                { @Sendable in $0.awaitTermination(device: "D", pid: 7) },
                 ["device", "process", "awaitTermination", "--device", "D", "--pid", "7"]
             ),
         ] as [(DeviceCtlBuilder, [String])]
@@ -350,7 +354,7 @@ struct DeviceCtlAppTests {
         #expect(DeviceCtlSignal(number: 9).rawValue == "9")
         #expect(DeviceCtlSignal(number: 9) != .sigkill)
         #expect(
-            devicectl().signal(DeviceCtlSignal(number: 9), pid: 42, device: "D").command().arguments == [
+            devicectl().signal(device: "D", pid: 42, signal: DeviceCtlSignal(number: 9)).command().arguments == [
                 "device", "process", "signal", "--device", "D", "--pid", "42", "--signal", "9",
             ])
     }
@@ -364,7 +368,7 @@ struct DeviceCtlFileTests {
             (
                 { @Sendable in
                     $0.copyToDevice(
-                        sources: ["/a", "/b c"], device: "D", domain: .appData(bundleID: "com.example.app"), destination: "Documents",
+                        device: "D", sources: ["/a", "/b c"], domain: .appData(bundleID: "com.example.app"), destination: "Documents",
                         options: DeviceCtlCopyOptions(user: "mobile", removeExistingContent: true))
                 },
                 [
@@ -374,7 +378,7 @@ struct DeviceCtlFileTests {
                 ]
             ),
             (
-                { @Sendable in $0.copyFromDevice(source: "log.txt", device: "D", domain: .temporary("scratch"), destination: "/out") },
+                { @Sendable in $0.copyFromDevice(device: "D", source: "log.txt", domain: .temporary("scratch"), destination: "/out") },
                 [
                     "device", "copy", "from", "--device", "D", "--source", "log.txt", "--domain-type", "temporary", "--domain-identifier",
                     "scratch", "--destination", "/out",
@@ -383,7 +387,7 @@ struct DeviceCtlFileTests {
             (
                 { @Sendable in
                     $0.copyFromDevice(
-                        source: "x", device: "D", domain: .appGroup("group.com.example.app"),
+                        device: "D", source: "x", domain: .appGroup("group.com.example.app"),
                         options: DeviceCtlCopyOptions(removeExistingContent: false))
                 },
                 [
@@ -392,7 +396,7 @@ struct DeviceCtlFileTests {
                 ]
             ),
             (
-                { @Sendable in $0.copyFromDevice(source: "x", device: "D", domain: DeviceCtlFileDomain(.systemCrashLogs)) },
+                { @Sendable in $0.copyFromDevice(device: "D", source: "x", domain: DeviceCtlFileDomain(.systemCrashLogs)) },
                 ["device", "copy", "from", "--device", "D", "--source", "x", "--domain-type", "systemCrashLogs"]
             ),
             (
@@ -435,11 +439,11 @@ struct DeviceCtlSettingsTests {
         "Every settings, orientation, and device action emits its full argv",
         arguments: [
             (
-                { @Sendable in $0.appearance(DeviceCtlAppearanceSettings(mode: .dark), device: "D") },
+                { @Sendable in $0.appearance(device: "D", DeviceCtlAppearanceSettings(mode: .dark)) },
                 ["device", "settings", "appearance", "--device", "D", "--mode", "dark"]
             ),
             (
-                { @Sendable in $0.appearance(DeviceCtlAppearanceSettings(), device: "D") },
+                { @Sendable in $0.appearance(device: "D", DeviceCtlAppearanceSettings()) },
                 ["device", "settings", "appearance", "--device", "D"]
             ),
             (
@@ -451,25 +455,25 @@ struct DeviceCtlSettingsTests {
             ),
             ({ @Sendable in $0.audio(device: "D") }, ["device", "settings", "audio", "--device", "D"]),
             ({ @Sendable in $0.biometrics(device: "D") }, ["device", "settings", "biometrics", "--device", "D"]),
-            ({ @Sendable in $0.biometrics(.enable, device: "D") }, ["device", "settings", "biometrics", "--device", "D", "--enable"]),
-            ({ @Sendable in $0.biometrics(.disable, device: "D") }, ["device", "settings", "biometrics", "--device", "D", "--disable"]),
-            ({ @Sendable in $0.standby(.show, device: "D") }, ["device", "settings", "standby", "--device", "D", "--show"]),
+            ({ @Sendable in $0.biometrics(device: "D", .enable) }, ["device", "settings", "biometrics", "--device", "D", "--enable"]),
+            ({ @Sendable in $0.biometrics(device: "D", .disable) }, ["device", "settings", "biometrics", "--device", "D", "--disable"]),
+            ({ @Sendable in $0.standby(device: "D", .show) }, ["device", "settings", "standby", "--device", "D", "--show"]),
             (
-                { @Sendable in $0.standby(.hide, device: "D", duration: 3) },
+                { @Sendable in $0.standby(device: "D", .hide, duration: 3) },
                 ["device", "settings", "standby", "--device", "D", "--hide", "--duration", "3.0"]
             ),
-            ({ @Sendable in $0.voiceOver(enabled: true, device: "D") }, ["device", "settings", "voiceover", "--device", "D", "--enable"]),
+            ({ @Sendable in $0.voiceOver(device: "D", enabled: true) }, ["device", "settings", "voiceover", "--device", "D", "--enable"]),
             (
-                { @Sendable in $0.voiceOver(enabled: false, device: "D") },
+                { @Sendable in $0.voiceOver(device: "D", enabled: false) },
                 ["device", "settings", "voiceover", "--device", "D", "--disable"]
             ),
             ({ @Sendable in $0.resetDevice(device: "D") }, ["device", "settings", "reset", "--device", "D"]),
             ({ @Sendable in $0.orientation(device: "D") }, ["device", "orientation", "get", "--device", "D"]),
             (
-                { @Sendable in $0.setOrientation(.landscapeLeft, device: "D") },
+                { @Sendable in $0.setOrientation(device: "D", .landscapeLeft) },
                 ["device", "orientation", "set", "--device", "D", "--", "landscapeLeft"]
             ),
-            ({ @Sendable in $0.rotate(.right, device: "D") }, ["device", "orientation", "rotate", "--device", "D", "--", "right"]),
+            ({ @Sendable in $0.rotate(device: "D", .right) }, ["device", "orientation", "rotate", "--device", "D", "--", "right"]),
             ({ @Sendable in $0.observeAppResize(device: "D") }, ["device", "appResize", "observe", "--device", "D"]),
             (
                 { @Sendable in $0.setAppResize(device: "D", preferredSize: "800x600", cornerRadius: 12) },
@@ -504,7 +508,7 @@ struct DeviceCtlSettingsTests {
             reduceMotion: true, reduceTransparency: false, showBorders: true, liquidGlassOpacity: 0.5, colorFilter: true,
             colorFilterType: .deuteranopia, colorFilterIntensity: 0.75)
         #expect(
-            devicectl().appearance(settings, device: "D").command().arguments == [
+            devicectl().appearance(device: "D", settings).command().arguments == [
                 "device", "settings", "appearance", "--device", "D", "--mode", "light", "--look-and-feel", "tinted", "--text-size",
                 "accessibility-large", "--larger-accessibility-sizes", "on", "--increase-contrast", "off", "--reduce-motion", "on",
                 "--reduce-transparency", "off", "--show-borders", "on", "--liquid-glass-opacity", "0.5", "--color-filter", "on",
@@ -516,26 +520,26 @@ struct DeviceCtlSettingsTests {
         "Every simulation emits its full argv",
         arguments: [
             (
-                { @Sendable in $0.simulateLocation(latitude: 1.5, longitude: -2, device: "D") },
+                { @Sendable in $0.simulateLocation(device: "D", latitude: 1.5, longitude: -2) },
                 ["device", "simulate", "location", "coordinate", "--device", "D", "--latitude=1.5", "--longitude=-2.0"]
             ),
             (
-                { @Sendable in $0.simulateLocation(latitude: 0.00001, longitude: -0.00002, device: "D") },
+                { @Sendable in $0.simulateLocation(device: "D", latitude: 0.00001, longitude: -0.00002) },
                 ["device", "simulate", "location", "coordinate", "--device", "D", "--latitude=0.00001", "--longitude=-0.00002"]
             ),
             ({ @Sendable in $0.clearSimulatedLocation(device: "D") }, ["device", "simulate", "location", "clear", "--device", "D"]),
             ({ @Sendable in $0.listLocationScenarios(device: "D") }, ["device", "simulate", "location", "list", "--device", "D"]),
             (
-                { @Sendable in $0.simulateLocationRoute(.file("/r.json"), device: "D") },
+                { @Sendable in $0.simulateLocationRoute(device: "D", .file("/r.json")) },
                 ["device", "simulate", "location", "route", "--device", "D", "--route-file", "/r.json"]
             ),
             (
                 { @Sendable in
                     $0.simulateLocationRoute(
+                        device: "D",
                         .waypoints(
                             [.init(latitude: 37.5, longitude: -122.5), .init(latitude: 40, longitude: -74)], pacing: .distance(meters: 100),
-                            speed: 5),
-                        device: "D")
+                            speed: 5))
                 },
                 [
                     "device", "simulate", "location", "route", "--device", "D", "--mode", "distance", "--distance", "100.0", "--speed",
@@ -546,7 +550,7 @@ struct DeviceCtlSettingsTests {
             (
                 { @Sendable in
                     $0.simulateLocationRoute(
-                        .waypoints([.init(latitude: 0.00001, longitude: 2)], pacing: .interval(seconds: 2), speed: nil), device: "D")
+                        device: "D", .waypoints([.init(latitude: 0.00001, longitude: 2)], pacing: .interval(seconds: 2), speed: nil))
                 },
                 [
                     "device", "simulate", "location", "route", "--device", "D", "--mode", "interval", "--interval", "2.0", "--waypoints",
@@ -556,16 +560,16 @@ struct DeviceCtlSettingsTests {
             ({ @Sendable in $0.showStatusBar(device: "D") }, ["device", "simulate", "statusBar", "show", "--device", "D"]),
             ({ @Sendable in $0.clearStatusBar(device: "D") }, ["device", "simulate", "statusBar", "clear", "--device", "D"]),
             (
-                { @Sendable in $0.applyStatusBarPreset(.lowBattery, device: "D") },
+                { @Sendable in $0.applyStatusBarPreset(device: "D", .lowBattery) },
                 ["device", "simulate", "statusBar", "preset", "--device", "D", "--", "low-battery"]
             ),
             (
                 { @Sendable in
                     $0.overrideStatusBar(
+                        device: "D",
                         DeviceCtlStatusBarOverride(
                             time: "9:41", dataNetwork: .fiveGUWB, wifiMode: .active, wifiStrength: 3, cellularMode: .active,
-                            cellularStrength: 5, batteryState: .charging, batteryLevel: 80, batteryFailingToCharge: true),
-                        device: "D")
+                            cellularStrength: 5, batteryState: .charging, batteryLevel: 80, batteryFailingToCharge: true))
                 },
                 [
                     "device", "simulate", "statusBar", "override", "--device", "D", "--time", "9:41", "--data-network", "5GUWB",
@@ -576,11 +580,11 @@ struct DeviceCtlSettingsTests {
                 ]
             ),
             (
-                { @Sendable in $0.simulateBiometrics(.success, device: "D") },
+                { @Sendable in $0.simulateBiometrics(device: "D", .success) },
                 ["device", "simulate", "biometrics", "--device", "D", "--success"]
             ),
             (
-                { @Sendable in $0.simulateBiometrics(.failure, device: "D") },
+                { @Sendable in $0.simulateBiometrics(device: "D", .failure) },
                 ["device", "simulate", "biometrics", "--device", "D", "--failure"]
             ),
             ({ @Sendable in $0.simulateShake(device: "D") }, ["device", "simulate", "shake", "--device", "D"]),
@@ -661,11 +665,11 @@ struct DeviceCtlPasteboardTests {
             ({ @Sendable in $0.pasteboardTransferFromDevice(device: "D") }, ["device", "pasteboard", "transfer", "from", "--device", "D"]),
             ({ @Sendable in $0.pasteboardSyncWithHost(device: "D") }, ["device", "pasteboard", "sync-with-host", "--device", "D"]),
             (
-                { @Sendable in $0.postNotifications(["com.example.a", "com.example.b"], device: "D") },
+                { @Sendable in $0.postNotifications(device: "D", names: ["com.example.a", "com.example.b"]) },
                 ["device", "notification", "post", "--device", "D", "--name", "com.example.a", "--name", "com.example.b"]
             ),
             (
-                { @Sendable in $0.observeNotifications(["com.example.a"], device: "D", sessionTimeout: 10) },
+                { @Sendable in $0.observeNotifications(device: "D", names: ["com.example.a"], sessionTimeout: 10) },
                 ["device", "notification", "observe", "--device", "D", "--name", "com.example.a", "--session-timeout", "10"]
             ),
         ] as [(DeviceCtlBuilder, [String])]
@@ -709,7 +713,8 @@ struct DeviceCtlHostTests {
         arguments: [
             (
                 { @Sendable in
-                    $0.installProfiles(["a.mobileprovision", "-b.mobileconfig"], device: "D", type: .provisioning, replaceExisting: false)
+                    $0.installProfiles(
+                        device: "D", paths: ["a.mobileprovision", "-b.mobileconfig"], type: .provisioning, replaceExisting: false)
                 },
                 [
                     "device", "profile", "install", "--device", "D", "--type", "provisioning", "--no-replace-existing", "--",
@@ -722,7 +727,7 @@ struct DeviceCtlHostTests {
             ),
             ({ @Sendable in $0.listProfiles(device: "D") }, ["device", "profile", "list", "--device", "D"]),
             (
-                { @Sendable in $0.removeProfiles(["U1", "U2"], device: "D", type: .provisioning, forceRemoval: true) },
+                { @Sendable in $0.removeProfiles(device: "D", identifiers: ["U1", "U2"], type: .provisioning, forceRemoval: true) },
                 ["device", "profile", "remove", "--device", "D", "--type", "provisioning", "--force-removal", "--", "U1", "U2"]
             ),
             ({ @Sendable in $0.validateProfiles(["p.mobileprovision"]) }, ["device", "profile", "validate", "--", "p.mobileprovision"]),

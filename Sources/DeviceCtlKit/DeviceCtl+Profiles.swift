@@ -12,14 +12,14 @@ extension DeviceCtl {
     /// **Mutating**.
     ///
     /// - Parameters:
-    ///   - paths: The profiles on the host.
     ///   - device: The device's identifier, ECID, serial number, UDID, name, or DNS name.
+    ///   - paths: The profiles on the host.
     ///   - type: Forces the type (`--type`); devicectl detects it from the file extension otherwise.
     ///   - replaceExisting: Replace a profile with the same identifier (`--replace-existing` /
     ///     `--no-replace-existing`); `nil` leaves devicectl's default, which replaces.
     public func installProfiles(
-        _ paths: [String],
         device: String,
+        paths: [String],
         type: DeviceCtlProfileType? = nil,
         replaceExisting: Bool? = nil
     ) -> Self {
@@ -51,13 +51,13 @@ extension DeviceCtl {
     /// **Mutating**.
     ///
     /// - Parameters:
-    ///   - identifiers: Provisioning profile UUIDs or configuration profile payload identifiers.
     ///   - device: The device's identifier, ECID, serial number, UDID, name, or DNS name.
+    ///   - identifiers: Provisioning profile UUIDs or configuration profile payload identifiers.
     ///   - type: devicectl infers it from the identifier format when `nil` (`--type`).
     ///   - forceRemoval: Succeed even when the profile is not on the device (`--force-removal`).
     public func removeProfiles(
-        _ identifiers: [String],
         device: String,
+        identifiers: [String],
         type: DeviceCtlProfileType? = nil,
         forceRemoval: Bool = false
     ) -> Self {

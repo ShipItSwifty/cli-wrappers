@@ -189,7 +189,7 @@ public struct DeviceCtlAppListOptions: Sendable, Equatable, Hashable {
     }
 }
 
-/// The launch options beyond those ``DeviceCtl/launch(bundleID:device:terminateExisting:console:startStopped:environment:payloadURL:options:arguments:)``
+/// The launch options beyond those ``DeviceCtl/launch(device:bundleID:terminateExisting:console:startStopped:environment:payloadURL:options:arguments:)``
 /// takes directly. `nil` and `false` leave devicectl's default.
 public struct DeviceCtlLaunchOptions: Sendable, Equatable, Hashable {
     /// The user id or name to run as (`--user`).
