@@ -19,9 +19,6 @@ let record = XCTrace(context: shell)
         output: "build/profile.trace",
         timeLimit: .seconds(10)
     )
-// record.command().arguments == ["xctrace", "record", "--template", "Time Profiler",
-//     "--output", "build/profile.trace", "--time-limit", "10s", "--env", "MODE=profile",
-//     "--launch", "--", "build/ExampleApp.app"]
 
 let calls = XCTrace(context: shell)
     .show("build/profile.trace", track: "Time Profiler", detail: .calltree("Profile"), format: .json)
