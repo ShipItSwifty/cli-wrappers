@@ -7,12 +7,12 @@ import XcrunKit
 /// app bundle, or a signed flat installer package, and checks one that is already attached.
 ///
 /// ``quiet(_:)`` and ``verbose(_:)`` are configuration: they stay in place when another operation
-/// is selected and render after the subcommand, before the path, as `stapler` expects. Both
-/// operations need internet access: `stapler` fetches the latest ticket from Apple's ticketing
-/// service.
+/// is selected and render after the subcommand, before the path, as `stapler` expects. The path
+/// follows a `--`, so one that starts with a dash stays a path. Both operations need internet
+/// access: `stapler` fetches the latest ticket from Apple's ticketing service.
 ///
 /// ```swift
-/// try await Stapler(context: shell).staple("build/ExampleApp.dmg").run()
+/// let output = try await Stapler(context: shell).staple("build/ExampleApp.dmg").run()
 /// ```
 public struct Stapler: RunnableCommandFamily {
     private var spec: CommandSpec
@@ -63,7 +63,7 @@ public struct Stapler: RunnableCommandFamily {
 
     // MARK: - Operations
 
-    /// **Mutating**: `stapler staple [-q] [-v] <path>`: downloads the notarization ticket for `path`
+    /// **Mutating**: `stapler staple [-q] [-v] -- <path>`: downloads the notarization ticket for `path`
     /// and attaches it, so Gatekeeper can verify the file offline. Run it again after re-signing,
     /// which invalidates a stapled ticket.
     ///
@@ -72,7 +72,7 @@ public struct Stapler: RunnableCommandFamily {
         select(["staple"], path: path)
     }
 
-    /// `stapler validate [-q] [-v] <path>`: checks the ticket stapled to `path` against the latest
+    /// `stapler validate [-q] [-v] -- <path>`: checks the ticket stapled to `path` against the latest
     /// one from the ticketing service.
     ///
     /// - Parameter path: A disk image, a code-signed bundle, or a signed flat installer package.
@@ -83,13 +83,14 @@ public struct Stapler: RunnableCommandFamily {
     // MARK: - Escape hatches
 
     /// Selects an operation this wrapper does not model. `arguments` replace the current operation;
-    /// ``quiet(_:)`` and ``verbose(_:)`` follow them.
+    /// ``quiet(_:)`` and ``verbose(_:)`` follow them, and no `--` is added.
     public func custom(_ arguments: [String]) -> Self {
         select(arguments, path: nil)
     }
 
-    /// Sets raw arguments placed after the options and before the path, replacing earlier ones, for a
-    /// flag this wrapper does not model. Selecting another operation drops them.
+    /// Sets raw arguments placed after the options and before the `--` that precedes the path,
+    /// replacing earlier ones, for a flag this wrapper does not model. Selecting another operation
+    /// drops them.
     public func trailingArguments(_ arguments: [String]) -> Self {
         modified(self) { $0.spec.trailingArguments = arguments }
     }
@@ -102,7 +103,7 @@ public struct Stapler: RunnableCommandFamily {
             arguments.flag("-v", verboseEnabled)
             arguments.append(contentsOf: built.trailingArguments)
             if let path {
-                arguments.append(path)
+                arguments.append(contentsOf: ["--", path])
             }
             built.arguments = arguments.arguments
             built.trailingArguments = []
