@@ -50,6 +50,7 @@ with a timeout, or spawn it and tear it down.
 - ``Simctl``
 - ``SimctlCommand``
 - ``SimctlListTarget``
+- ``SimctlJSONDestination``
 - ``SimctlArchitecture``
 - ``SimctlLaunchOutput``
 - ``SimctlAppContainer``
@@ -78,8 +79,10 @@ with a timeout, or spawn it and tear it down.
 - ``SimctlVideoCodec``
 - ``SimctlMaskPolicy``
 - ``SimctlScreenshotType``
+- ``SimctlScreenConfigOperation``
 - ``SimctlRuntimeOperation``
 - ``SimctlRuntimeDeleteTarget``
+- ``SimctlPersonalizationAction``
 
 ### Simulator logs
 
