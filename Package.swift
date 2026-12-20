@@ -50,10 +50,13 @@ if Context.environment["CLI_WRAPPERS_DOCS"] != nil {
 let package = Package(
     name: "CLIWrappers",
     platforms: [.macOS(.v15)],
-    products: wrappers.map { .library(name: $0.name, targets: [$0.name]) },
+    products: wrappers.map { .library(name: $0.name, targets: [$0.name]) }
+        // Transport-free JSON-RPC and MCP value types; not a tool wrapper, so no dependencies.
+        + [.library(name: "XcodeMCPProtocol", targets: ["XcodeMCPProtocol"])],
     dependencies: dependencies,
     targets: [
-        .target(name: "WrapperSupport", dependencies: [swiftyShell])
+        .target(name: "WrapperSupport", dependencies: [swiftyShell]),
+        .target(name: "XcodeMCPProtocol"),
     ]
         + wrappers.map { .target(name: $0.name, dependencies: $0.dependencies + ["WrapperSupport", swiftyShell]) }
         + [
@@ -61,7 +64,7 @@ let package = Package(
             // `Tests/<Tool>KitTests/`.
             .testTarget(
                 name: "CLIWrappersTests",
-                dependencies: ["WrapperSupport", swiftyShell] + wrappers.map { .target(name: $0.name) },
+                dependencies: ["WrapperSupport", "XcodeMCPProtocol", swiftyShell] + wrappers.map { .target(name: $0.name) },
                 path: "Tests"
             )
         ],

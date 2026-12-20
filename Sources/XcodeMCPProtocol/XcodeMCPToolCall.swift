@@ -1,0 +1,99 @@
+#if canImport(FoundationEssentials)
+import FoundationEssentials
+#else
+import Foundation
+#endif
+
+/// The workspace a target-scoped Xcode tool acts on. It encodes exactly one key.
+public enum XcodeMCPScope: Sendable, Hashable, Encodable {
+    /// `tabIdentifier`: a window tab from ``XcodeMCPTools/XcodeListWindows`` (Xcode with UI).
+    case tab(String)
+    /// `workspaceIdentifier`: a workspace from ``XcodeMCPTools/XcodeOpenWorkspace`` (headless Xcode).
+    case workspace(String)
+
+    /// The argument key this scope sets.
+    public var key: String {
+        switch self {
+        case .tab: "tabIdentifier"
+        case .workspace: "workspaceIdentifier"
+        }
+    }
+
+    /// The identifier this scope passes.
+    public var identifier: String {
+        switch self {
+        case .tab(let identifier), .workspace(let identifier): identifier
+        }
+    }
+
+    /// Encodes `{"tabIdentifier": …}` or `{"workspaceIdentifier": …}`.
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: ScopeCodingKeys.self)
+        try encode(to: &container, tab: .tabIdentifier, workspace: .workspaceIdentifier)
+    }
+
+    /// Encodes the scope's one key into a tool's own keyed container.
+    func encode<Key: CodingKey>(to container: inout KeyedEncodingContainer<Key>, tab: Key, workspace: Key) throws {
+        switch self {
+        case .tab(let identifier): try container.encode(identifier, forKey: tab)
+        case .workspace(let identifier): try container.encode(identifier, forKey: workspace)
+        }
+    }
+
+    private enum ScopeCodingKeys: String, CodingKey {
+        case tabIdentifier, workspaceIdentifier
+    }
+}
+
+/// A typed call to one of Xcode's MCP tools: its arguments, its name, and the shape of its result.
+///
+/// Build the request with ``MCPMessages/callTool(id:_:progressToken:)`` and decode the response with
+/// ``decodeOutput(from:)``:
+///
+/// ```swift
+/// let call = XcodeMCPTools.XcodeListSchemes(scope: .tab("windowtab1"))
+/// let request = try MCPMessages.callTool(id: 7, call)
+/// // … send `request`, receive `response` …
+/// let result = try MCPMessages.decodeResult(MCPCallToolResult.self, from: response)
+/// let schemes = try XcodeMCPTools.XcodeListSchemes.decodeOutput(from: result)
+/// ```
+public protocol XcodeMCPToolCall: Encodable, Sendable {
+    /// The decoded `structuredContent` of a successful call.
+    associatedtype Output: Decodable & Sendable
+
+    /// The tool's name.
+    static var name: XcodeMCPToolName { get }
+}
+
+extension XcodeMCPToolCall {
+    /// Decodes a `tools/call` result into ``Output``.
+    ///
+    /// - Throws: ``MCPToolExecutionError`` when the tool reported a failure; `DecodingError` when the
+    ///   result does not match ``Output``.
+    public static func decodeOutput(from result: MCPCallToolResult) throws -> Output {
+        try result.structured(Output.self)
+    }
+
+    /// The call's arguments as a JSON object.
+    ///
+    /// - Throws: `EncodingError` when the call does not encode to a JSON object.
+    public func arguments() throws -> [String: JSONValue] {
+        guard case .object(let members) = try JSONValue(encoding: self) else {
+            throw EncodingError.invalidValue(
+                self, EncodingError.Context(codingPath: [], debugDescription: "Tool arguments must encode to a JSON object."))
+        }
+        return members
+    }
+}
+
+/// The typed Xcode MCP tools, in a namespace so their names never collide with a consumer's types.
+///
+/// Every tool's fields mirror the Xcode 27.3 `tools/list` schema key for key. **Unverified:** those
+/// schemas come from earlier captures that were not re-checked against a running Xcode, and they do
+/// not record defaults, units, or the values a `String` field accepts. Set `XCODE_MCP_TOOLS_LIST` to a
+/// saved `tools/list` result and run the `XcodeMCPSchemaConformance` tests to check them. Any tool,
+/// typed here or not, can be called with ``MCPMessages/callTool(id:name:arguments:progressToken:)``.
+public enum XcodeMCPTools {}
+
+/// An empty set of coding keys, for tools that take no arguments.
+enum NoArgumentKeys: CodingKey {}
