@@ -20,6 +20,7 @@ let wrappers: [(name: String, dependencies: [Target.Dependency])] = [
     ("SecurityKit", []),
     ("CodesignKit", []),
     ("NotaryToolKit", ["XcrunKit"]),
+    ("StaplerKit", ["XcrunKit"]),
     ("IProxyKit", []),
     ("FrameitKit", []),
     ("SwiftLintKit", []),
