@@ -77,7 +77,7 @@ public enum SecurityKeyType: String, Sendable, Equatable, Hashable, CaseIterable
     case privateKey = "private"
 }
 
-/// A criterion `set-key-partition-list` uses to pick the keys it changes.
+/// A criterion `find-key` and `set-key-partition-list` use to pick keys.
 public struct SecurityKeyMatch: Sendable, Equatable, Hashable {
     /// The arguments this criterion renders.
     public let arguments: [String]
@@ -119,10 +119,11 @@ public struct SecurityKeyMatch: Sendable, Equatable, Hashable {
 ///
 /// Use this command family for keychain and certificate operations instead of constructing raw
 /// `Command("security", ...)` values at call sites. Selecting an operation replaces the previous
-/// one together with its ``trailingArguments(_:)``. A keychain operand follows a `--`, so a keychain
-/// path that starts with a dash stays a path.
+/// one together with its ``trailingArguments(_:)``. Keychain, file, and URL operands follow a `--`, so
+/// one that starts with a dash stays an operand. ``error(_:)`` adds none, because `security error`
+/// reads every argument as a code.
 ///
-/// > Important: `security` accepts passwords only as command-line arguments (`-p`, `-P`, `-k`),
+/// > Important: `security` accepts passwords only as command-line arguments (`-p`, `-P`, `-k`, `-o`),
 /// > which every local user can read from the process list while the command runs. It has no
 /// > option to read them from a file or environment variable. Where the tool can prompt instead
 /// > (``SecurityPasswordSource/terminal`` and ``SecurityPasswordSource/securityAgent``), prefer the
@@ -134,6 +135,10 @@ public struct SecurityCLI: RunnableCommandFamily {
     private var operands: [String] = []
     /// Whether a `--` precedes ``operands``.
     private var endsOptions = false
+    /// `-q`, before the command.
+    private var isQuiet = false
+    /// `-v`, before the command.
+    private var isVerbose = false
 
     /// The shell context used when running this command family.
     public var context: ShellContext { spec.config.context }
@@ -158,6 +163,18 @@ public struct SecurityCLI: RunnableCommandFamily {
     /// Redirects stderr for the built `security` command.
     public func settingStderrDestination(_ destination: OutputDestination) -> Self {
         modified(self) { $0.spec.stderr = destination }
+    }
+
+    // MARK: - Options
+
+    /// `-q`, before the command: makes `security` less verbose. Kept across operations.
+    public func quiet(_ enabled: Bool = true) -> Self {
+        modified(self) { $0.isQuiet = enabled }
+    }
+
+    /// `-v`, before the command: makes `security` more verbose. Kept across operations.
+    public func verbose(_ enabled: Bool = true) -> Self {
+        modified(self) { $0.isVerbose = enabled }
     }
 
     // MARK: - Operations
@@ -332,6 +349,361 @@ public struct SecurityCLI: RunnableCommandFamily {
         select(["delete-keychain"], operands: [keychain], endsOptions: true)
     }
 
+    /// `security default-keychain [-d <domain>]`: prints the default keychain.
+    ///
+    /// - Parameter domain: The preference domain; `security` uses the user domain when `nil`.
+    public func defaultKeychain(domain: SecurityPreferenceDomain? = nil) -> Self {
+        var values = ArgumentList(["default-keychain"])
+        values.option("-d", domain?.rawValue)
+        return select(values.arguments)
+    }
+
+    /// **Mutating**: `security default-keychain [-d <domain>] -s [-- <keychain>]`: sets the default
+    /// keychain, or unsets it when `keychain` is `nil`.
+    ///
+    /// - Parameters:
+    ///   - keychain: The keychain's file name or path; `nil` unsets the default keychain.
+    ///   - domain: The preference domain; `security` uses the user domain when `nil`.
+    public func setDefaultKeychain(_ keychain: String?, domain: SecurityPreferenceDomain? = nil) -> Self {
+        var values = ArgumentList(["default-keychain"])
+        values.option("-d", domain?.rawValue)
+        values.append("-s")
+        return select(values.arguments, operands: keychain.map { [$0] } ?? [], endsOptions: keychain != nil)
+    }
+
+    /// `security login-keychain [-d <domain>]`: prints the login keychain.
+    ///
+    /// - Parameter domain: The preference domain; `security` uses the user domain when `nil`.
+    public func loginKeychain(domain: SecurityPreferenceDomain? = nil) -> Self {
+        var values = ArgumentList(["login-keychain"])
+        values.option("-d", domain?.rawValue)
+        return select(values.arguments)
+    }
+
+    /// **Mutating**: `security login-keychain [-d <domain>] -s [-- <keychain>]`: sets the login
+    /// keychain, or unsets it when `keychain` is `nil`.
+    ///
+    /// - Parameters:
+    ///   - keychain: The keychain's file name or path; `nil` unsets the login keychain.
+    ///   - domain: The preference domain; `security` uses the user domain when `nil`.
+    public func setLoginKeychain(_ keychain: String?, domain: SecurityPreferenceDomain? = nil) -> Self {
+        var values = ArgumentList(["login-keychain"])
+        values.option("-d", domain?.rawValue)
+        values.append("-s")
+        return select(values.arguments, operands: keychain.map { [$0] } ?? [], endsOptions: keychain != nil)
+    }
+
+    /// **Mutating**: `security lock-keychain [-a | -- <keychain>]`.
+    ///
+    /// - Parameter target: The default keychain, one keychain, or every keychain.
+    public func lockKeychain(_ target: SecurityLockTarget = .defaultKeychain) -> Self {
+        switch target {
+        case .defaultKeychain:
+            select(["lock-keychain"])
+        case .keychain(let keychain):
+            select(["lock-keychain"], operands: [keychain], endsOptions: true)
+        case .all:
+            select(["lock-keychain", "-a"])
+        }
+    }
+
+    /// **Mutating**: `security set-keychain-password [-o <old>] [-p <new>] [-- <keychain>]`.
+    ///
+    /// > Warning: Passwords given here are passed in argv and are visible in the process list. Leave
+    /// > them `nil` to let `security` ask for them on the terminal.
+    ///
+    /// - Parameters:
+    ///   - keychain: The keychain's file name or path; `nil` changes the default keychain.
+    ///   - oldPassword: The current password (`-o`).
+    ///   - newPassword: The new password (`-p`).
+    public func setKeychainPassword(_ keychain: String? = nil, oldPassword: String? = nil, newPassword: String? = nil) -> Self {
+        var values = ArgumentList(["set-keychain-password"])
+        values.option("-o", oldPassword)
+        values.option("-p", newPassword)
+        return select(values.arguments, operands: keychain.map { [$0] } ?? [], endsOptions: keychain != nil)
+    }
+
+    /// `security show-keychain-info [-- <keychain>]`: prints the keychain's lock settings.
+    ///
+    /// - Parameter keychain: The keychain's file name or path; `nil` reads the default keychain.
+    public func showKeychainInfo(_ keychain: String? = nil) -> Self {
+        select(["show-keychain-info"], operands: keychain.map { [$0] } ?? [], endsOptions: keychain != nil)
+    }
+
+    /// `security find-identity [-p <policy>]... [-s <string>] [-v] [-- <keychains>]`: lists
+    /// identities (a certificate with its private key) that satisfy the policies.
+    ///
+    /// - Parameters:
+    ///   - keychains: The keychains to search; an empty list searches the default search list.
+    ///   - policies: The policies to evaluate, one `-p` each; `security` uses `basic` when empty.
+    ///   - policyString: A policy-specific string such as a DNS host name or email address (`-s`).
+    ///   - validOnly: List valid identities only (`-v`).
+    public func findIdentity(
+        _ keychains: [String] = [],
+        policies: [SecurityIdentityPolicy] = [],
+        policyString: String? = nil,
+        validOnly: Bool = false
+    ) -> Self {
+        var values = ArgumentList(["find-identity"])
+        values.repeated("-p", policies.map(\.rawValue))
+        values.option("-s", policyString)
+        values.flag("-v", validOnly)
+        return select(values.arguments, operands: keychains, endsOptions: !keychains.isEmpty)
+    }
+
+    /// `security find-certificate [-a] [-c <name>] [-e <emailAddress>] [-m] [-p] [-Z] [-- <keychains>]`.
+    ///
+    /// - Parameters:
+    ///   - keychains: The keychains to search; an empty list searches the default search list.
+    ///   - name: Match a string in the certificate's name (`-c`).
+    ///   - emailAddress: Match the certificate's email address (`-e`).
+    ///   - all: Find every match, not just the first (`-a`).
+    ///   - showEmailAddresses: Print the certificate's email addresses (`-m`).
+    ///   - pem: Print the certificate in PEM format instead of its attributes (`-p`).
+    ///   - hashes: Print the certificate's SHA-256 and SHA-1 hashes (`-Z`).
+    public func findCertificate(
+        _ keychains: [String] = [],
+        name: String? = nil,
+        emailAddress: String? = nil,
+        all: Bool = false,
+        showEmailAddresses: Bool = false,
+        pem: Bool = false,
+        hashes: Bool = false
+    ) -> Self {
+        var values = ArgumentList(["find-certificate"])
+        values.flag("-a", all)
+        values.option("-c", name)
+        values.option("-e", emailAddress)
+        values.flag("-m", showEmailAddresses)
+        values.flag("-p", pem)
+        values.flag("-Z", hashes)
+        return select(values.arguments, operands: keychains, endsOptions: !keychains.isEmpty)
+    }
+
+    /// `security find-key [<criteria>] [-- <keychains>]`: lists the keys that match every criterion.
+    ///
+    /// - Parameters:
+    ///   - keychains: The keychains to search; an empty list searches the default search list.
+    ///   - matching: The criteria; none matches every key.
+    public func findKey(_ keychains: [String] = [], matching: [SecurityKeyMatch] = []) -> Self {
+        var values = ArgumentList(["find-key"])
+        for criterion in matching {
+            values.append(contentsOf: criterion.arguments)
+        }
+        return select(values.arguments, operands: keychains, endsOptions: !keychains.isEmpty)
+    }
+
+    /// `security find-generic-password [<criteria>] [-g | -w] [-- <keychains>]`.
+    ///
+    /// > Note: With `showPassword` set, the item's password is written to the command's output.
+    ///
+    /// - Parameters:
+    ///   - keychains: The keychains to search; an empty list searches the default search list.
+    ///   - matching: The criteria that pick the item.
+    ///   - showPassword: Also print the password; `nil` prints only the attributes.
+    public func findGenericPassword(
+        _ keychains: [String] = [],
+        matching: [SecurityGenericPasswordMatch] = [],
+        showPassword: SecurityPasswordDisplay? = nil
+    ) -> Self {
+        var values = ArgumentList(["find-generic-password"])
+        for criterion in matching {
+            values.append(contentsOf: criterion.arguments)
+        }
+        values.append(contentsOf: showPassword?.arguments ?? [])
+        return select(values.arguments, operands: keychains, endsOptions: !keychains.isEmpty)
+    }
+
+    /// `security find-internet-password [<criteria>] [-g | -w] [-- <keychains>]`.
+    ///
+    /// > Note: With `showPassword` set, the item's password is written to the command's output.
+    ///
+    /// - Parameters:
+    ///   - keychains: The keychains to search; an empty list searches the default search list.
+    ///   - matching: The criteria that pick the item.
+    ///   - showPassword: Also print the password; `nil` prints only the attributes.
+    public func findInternetPassword(
+        _ keychains: [String] = [],
+        matching: [SecurityInternetPasswordMatch] = [],
+        showPassword: SecurityPasswordDisplay? = nil
+    ) -> Self {
+        var values = ArgumentList(["find-internet-password"])
+        for criterion in matching {
+            values.append(contentsOf: criterion.arguments)
+        }
+        values.append(contentsOf: showPassword?.arguments ?? [])
+        return select(values.arguments, operands: keychains, endsOptions: !keychains.isEmpty)
+    }
+
+    /// **Mutating**: `security add-certificates [-k <keychain>] -- <paths>`: adds DER-encoded X.509
+    /// certificates, one per file.
+    ///
+    /// - Parameters:
+    ///   - paths: The certificate files.
+    ///   - keychain: The keychain to add them to (`-k`); `security` uses the default keychain when `nil`.
+    public func addCertificates(_ paths: [String], keychain: String? = nil) -> Self {
+        var values = ArgumentList(["add-certificates"])
+        values.option("-k", keychain)
+        return select(values.arguments, operands: paths, endsOptions: true)
+    }
+
+    /// **Mutating**: `security delete-certificate (-c <name> | -Z <hash>) [-t] [-- <keychains>]`.
+    ///
+    /// - Parameters:
+    ///   - certificate: The certificate, picked by common name or hash; it must match exactly one.
+    ///   - keychains: The keychains to search; an empty list searches the default search list.
+    ///   - deleteTrustSettings: Also delete the user trust settings for the certificate (`-t`).
+    public func deleteCertificate(
+        _ certificate: SecurityCertificateSelector,
+        keychains: [String] = [],
+        deleteTrustSettings: Bool = false
+    ) -> Self {
+        var values = ArgumentList(["delete-certificate"])
+        values.append(contentsOf: certificate.arguments)
+        values.flag("-t", deleteTrustSettings)
+        return select(values.arguments, operands: keychains, endsOptions: !keychains.isEmpty)
+    }
+
+    /// **Mutating**: `security delete-identity (-c <name> | -Z <hash>) [-t] [-- <keychains>]`:
+    /// deletes a certificate and its private key.
+    ///
+    /// - Parameters:
+    ///   - certificate: The identity's certificate, picked by common name or hash; it must match
+    ///     exactly one.
+    ///   - keychains: The keychains to search; an empty list searches the default search list.
+    ///   - deleteTrustSettings: Also delete the user trust settings for the certificate (`-t`).
+    public func deleteIdentity(
+        _ certificate: SecurityCertificateSelector,
+        keychains: [String] = [],
+        deleteTrustSettings: Bool = false
+    ) -> Self {
+        var values = ArgumentList(["delete-identity"])
+        values.append(contentsOf: certificate.arguments)
+        values.flag("-t", deleteTrustSettings)
+        return select(values.arguments, operands: keychains, endsOptions: !keychains.isEmpty)
+    }
+
+    /// `security export [<options>]`: writes keychain items in an external format.
+    ///
+    /// > Warning: `passphrase` is passed with `-P` and is visible in the process list. Leave it
+    /// > `nil` to let `security` ask for it in a GUI prompt.
+    ///
+    /// - Parameters:
+    ///   - keychain: The keychain to export from (`-k`); `security` uses the default keychain when `nil`.
+    ///   - type: The items to export (`-t`); `security` exports everything when `nil`.
+    ///   - format: The output format (`-f`); `security` picks one from the items when `nil`.
+    ///   - wrapped: Wrap private keys (`-w`).
+    ///   - pem: Apply PEM armour (`-p`).
+    ///   - passphrase: The wrapping passphrase (`-P`).
+    ///   - output: The file to write (`-o`); `security` writes to standard output when `nil`.
+    public func exportItems(
+        keychain: String? = nil,
+        type: SecurityExportType? = nil,
+        format: SecurityExportFormat? = nil,
+        wrapped: Bool = false,
+        pem: Bool = false,
+        passphrase: String? = nil,
+        output: String? = nil
+    ) -> Self {
+        var values = ArgumentList(["export"])
+        values.option("-k", keychain)
+        values.option("-t", type?.rawValue)
+        values.option("-f", format?.rawValue)
+        values.flag("-w", wrapped)
+        values.flag("-p", pem)
+        values.option("-P", passphrase)
+        values.option("-o", output)
+        return select(values.arguments)
+    }
+
+    /// `security cms -D [<options>]`: decodes a CMS message, such as a provisioning profile.
+    ///
+    /// - Parameters:
+    ///   - path: The message to decode (`-i`); `security` reads standard input when `nil`.
+    ///   - output: Where to write the content (`-o`); `security` writes to standard output when `nil`.
+    ///   - detachedContent: A detached content file (`-c`).
+    ///   - suppressContent: Do not write the content (`-n`).
+    ///   - headerLevel: Print email headers about the message at this level (`-h`).
+    ///   - keychain: The keychain to use (`-k`).
+    public func decodeCMS(
+        _ path: String? = nil,
+        output: String? = nil,
+        detachedContent: String? = nil,
+        suppressContent: Bool = false,
+        headerLevel: Int? = nil,
+        keychain: String? = nil
+    ) -> Self {
+        var values = ArgumentList(["cms", "-D"])
+        values.option("-i", path)
+        values.option("-o", output)
+        values.option("-c", detachedContent)
+        values.flag("-n", suppressContent)
+        values.option("-h", headerLevel)
+        values.option("-k", keychain)
+        return select(values.arguments)
+    }
+
+    /// `security verify-cert [<options>] [-- <url>]`: verifies certificates, or the TLS chain a
+    /// server presents at `url`.
+    ///
+    /// - Parameters:
+    ///   - options: The certificates, policy, and other options.
+    ///   - url: A URL to connect to and evaluate with the SSL policy; `security` ignores the
+    ///     certificate and policy options when one is given.
+    public func verifyCert(_ options: [SecurityVerifyCertOption] = [], url: String? = nil) -> Self {
+        var values = ArgumentList(["verify-cert"])
+        for option in options {
+            values.append(contentsOf: option.arguments)
+        }
+        return select(values.arguments, operands: url.map { [$0] } ?? [], endsOptions: url != nil)
+    }
+
+    /// **Mutating**: `security add-trusted-cert [-d] [<options>] [-- <path>]`: adds a certificate to
+    /// the user or admin trust settings.
+    ///
+    /// `security` asks for authentication in a dialog for the user domain, and needs root or admin
+    /// authentication for the admin domain.
+    ///
+    /// - Parameters:
+    ///   - path: The certificate file, DER or PEM; `nil` is valid only with
+    ///     ``SecurityTrustSettingsOption/settingsFileOut(_:)``.
+    ///   - admin: Change the admin trust settings instead of the user's (`-d`).
+    ///   - options: Trust constraints and settings files.
+    public func addTrustedCert(_ path: String? = nil, admin: Bool = false, options: [SecurityTrustSettingsOption] = []) -> Self {
+        var values = ArgumentList(["add-trusted-cert"])
+        values.flag("-d", admin)
+        for option in options {
+            values.append(contentsOf: option.arguments)
+        }
+        return select(values.arguments, operands: path.map { [$0] } ?? [], endsOptions: path != nil)
+    }
+
+    /// **Mutating**: `security remove-trusted-cert [-d] -- <path>`: removes a certificate from the
+    /// user or admin trust settings.
+    ///
+    /// - Parameters:
+    ///   - path: The certificate file, DER or PEM.
+    ///   - admin: Change the admin trust settings instead of the user's (`-d`).
+    public func removeTrustedCert(_ path: String, admin: Bool = false) -> Self {
+        var values = ArgumentList(["remove-trusted-cert"])
+        values.flag("-d", admin)
+        return select(values.arguments, operands: [path], endsOptions: true)
+    }
+
+    /// `security dump-trust-settings [-s | -d]`: prints the trust settings of a domain.
+    ///
+    /// - Parameter domain: The trust settings domain; `.user` is `security`'s default.
+    public func dumpTrustSettings(domain: SecurityTrustSettingsDomain = .user) -> Self {
+        select(["dump-trust-settings"] + domain.arguments)
+    }
+
+    /// `security error <codes>`: prints the description of each Security framework error code.
+    ///
+    /// - Parameter codes: The error codes, such as `-25300`.
+    public func error(_ codes: [Int]) -> Self {
+        select(["error"] + codes.map(String.init))
+    }
+
     // MARK: - Escape hatches
 
     /// Selects a `security` command this wrapper does not model. `arguments` replace the current
@@ -352,6 +724,10 @@ public struct SecurityCLI: RunnableCommandFamily {
     /// Builds the raw `security` command. Pure: launches nothing.
     public func command() -> Command {
         modified(spec) { built in
+            var global = ArgumentList()
+            global.flag("-q", isQuiet)
+            global.flag("-v", isVerbose)
+            built.globalArguments = global.arguments
             var arguments = ArgumentList(built.arguments)
             arguments.append(contentsOf: built.trailingArguments)
             if endsOptions {
