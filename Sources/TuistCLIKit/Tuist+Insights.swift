@@ -20,23 +20,17 @@ extension Tuist {
         return select(Operation(leading: args.arguments, tail: xcodebuildArguments))
     }
 
-    /// `tuist xcodebuild build-for-testing [--selective-testing | --no-selective-testing]
-    /// [<sharding>…] <xcodebuildArguments>…`: runs `xcodebuild build-for-testing` with Tuist's
-    /// insights, optionally planning test shards.
+    /// `tuist xcodebuild build-for-testing [<sharding>…] <xcodebuildArguments>…`: runs
+    /// `xcodebuild build-for-testing` with Tuist's insights, optionally planning test shards.
     ///
     /// - Parameters:
     ///   - xcodebuildArguments: The `xcodebuild` arguments.
-    ///   - selectiveTesting: Build only the tests whose inputs changed (`--selective-testing`) or
-    ///     every test (`--no-selective-testing`); `nil` keeps the tool's default. Tuist releases
-    ///     after 4.220 take the flag; 4.220 and earlier reject it.
     ///   - sharding: How to split the built tests into shards.
     public func xcodebuildBuildForTesting(
         xcodebuildArguments: [String],
-        selectiveTesting: Bool? = nil,
         sharding: TuistShardPlan? = nil
     ) -> Self {
         var args = ArgumentList(["xcodebuild", "build-for-testing"])
-        args.toggle("selective-testing", selectiveTesting)
         args.append(contentsOf: sharding?.arguments ?? [])
         return select(Operation(leading: args.arguments, tail: xcodebuildArguments))
     }
@@ -46,9 +40,6 @@ extension Tuist {
     ///
     /// - Parameters:
     ///   - xcodebuildArguments: The `xcodebuild` arguments.
-    ///   - selectiveTesting: Run only the tests whose inputs changed (`--selective-testing`) or
-    ///     every test (`--no-selective-testing`); `nil` keeps the tool's default. Tuist releases
-    ///     after 4.220 take the flag; 4.220 and earlier reject it.
     ///   - skipQuarantine: Run quarantined tests too (`--skip-quarantine`).
     ///   - shard: The shard of a plan to run.
     ///   - inspectMode: How test results are processed (`--inspect-mode`); `nil` keeps the tool's
@@ -61,7 +52,6 @@ extension Tuist {
     ///   - runReportPath: Where to save a JSON report of the run (`--run-report-path`).
     public func xcodebuildTest(
         xcodebuildArguments: [String],
-        selectiveTesting: Bool? = nil,
         skipQuarantine: Bool = false,
         shard: TuistShard? = nil,
         inspectMode: TuistTestProcessingMode? = nil,
@@ -71,7 +61,6 @@ extension Tuist {
         runReportPath: String? = nil
     ) -> Self {
         var args = ArgumentList(["xcodebuild", "test"])
-        args.toggle("selective-testing", selectiveTesting)
         args.flag("--skip-quarantine", skipQuarantine)
         args.append(contentsOf: shard?.arguments ?? [])
         args.option("--inspect-mode", inspectMode?.rawValue)

@@ -405,33 +405,23 @@ struct TuistInsightsTests {
                     @Sendable in
                     $0.xcodebuildBuildForTesting(
                         xcodebuildArguments: ["-scheme", "ExampleApp"],
-                        selectiveTesting: false,
                         sharding: TuistShardPlan(total: 3, granularity: .module)
                     )
                 },
                 [
-                    "xcodebuild", "build-for-testing", "--no-selective-testing", "--shard-total", "3", "--shard-granularity", "module",
-                    "-scheme", "ExampleApp",
+                    "xcodebuild", "build-for-testing", "--shard-total", "3", "--shard-granularity", "module", "-scheme", "ExampleApp",
                 ]
-            ),
-            (
-                { @Sendable in $0.xcodebuildBuildForTesting(xcodebuildArguments: ["-scheme", "ExampleApp"], selectiveTesting: true) },
-                ["xcodebuild", "build-for-testing", "--selective-testing", "-scheme", "ExampleApp"]
             ),
             (
                 { @Sendable in $0.xcodebuildTest(xcodebuildArguments: ["-scheme", "ExampleApp"]) },
                 ["xcodebuild", "test", "-scheme", "ExampleApp"]
             ),
-            (
-                { @Sendable in $0.xcodebuildTest(xcodebuildArguments: [], selectiveTesting: false) },
-                ["xcodebuild", "test", "--no-selective-testing"]
-            ),
+            ({ @Sendable in $0.xcodebuildTest(xcodebuildArguments: []) }, ["xcodebuild", "test"]),
             (
                 {
                     @Sendable in
                     $0.xcodebuildTest(
                         xcodebuildArguments: ["-scheme", "ExampleApp"],
-                        selectiveTesting: true,
                         skipQuarantine: true,
                         shard: TuistShard(index: 2, planID: "plan-1"),
                         inspectMode: .remote,
@@ -442,7 +432,7 @@ struct TuistInsightsTests {
                     )
                 },
                 [
-                    "xcodebuild", "test", "--selective-testing", "--skip-quarantine", "--shard-index", "2", "--shard-plan-id", "plan-1",
+                    "xcodebuild", "test", "--skip-quarantine", "--shard-index", "2", "--shard-plan-id", "plan-1",
                     "--inspect-mode",
                     "remote",
                     "--snapshots", "--snapshot-set", "ios-ipad", "--stress-new-tests", "report", "--run-report-path", "report.json",
