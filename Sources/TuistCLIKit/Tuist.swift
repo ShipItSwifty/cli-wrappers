@@ -2,80 +2,21 @@ import Foundation
 import SwiftyShell
 internal import WrapperSupport
 
-/// A platform accepted by Tuist's `--platform` option.
-public enum TuistPlatform: String, Sendable, Equatable, Hashable, CaseIterable {
-    /// iOS.
-    case iOS = "ios"
-    /// macOS.
-    case macOS = "macos"
-    /// tvOS.
-    case tvOS = "tvos"
-    /// watchOS.
-    case watchOS = "watchos"
-    /// visionOS.
-    case visionOS = "visionos"
-}
-
-/// An output format accepted by `tuist graph --format`.
-public enum TuistGraphFormat: String, Sendable, Equatable, Hashable, CaseIterable {
-    /// A Graphviz `dot` file.
-    case dot
-    /// JSON.
-    case json
-    /// A PNG image (the tool's default).
-    case png
-    /// An SVG image.
-    case svg
-}
-
-/// A category accepted by `tuist clean`.
-///
-/// The set grows with Tuist releases, so this is open: the static members are the categories Tuist
-/// documents, and ``init(_:)`` takes any other.
-public struct TuistCleanCategory: Sendable, Equatable, Hashable {
-    /// The category name passed to `tuist clean`.
-    public let rawValue: String
-
-    /// Creates a category from its `tuist clean` name.
-    public init(_ rawValue: String) {
-        self.rawValue = rawValue
-    }
-
-    /// `plugins`.
-    public static let plugins = Self("plugins")
-    /// `generatedAutomationProjects`.
-    public static let generatedAutomationProjects = Self("generatedAutomationProjects")
-    /// `projectDescriptionHelpers`.
-    public static let projectDescriptionHelpers = Self("projectDescriptionHelpers")
-    /// `manifests`.
-    public static let manifests = Self("manifests")
-    /// `editProjects`.
-    public static let editProjects = Self("editProjects")
-    /// `runs`.
-    public static let runs = Self("runs")
-    /// `binaries`.
-    public static let binaries = Self("binaries")
-    /// `selectiveTests`.
-    public static let selectiveTests = Self("selectiveTests")
-    /// `generationMetadata`.
-    public static let generationMetadata = Self("generationMetadata")
-    /// `cargo`.
-    public static let cargo = Self("cargo")
-    /// `dependencies`: the project's resolved external dependencies.
-    public static let dependencies = Self("dependencies")
-}
-
 /// A typed wrapper for the `tuist` CLI, which generates Xcode projects from Swift manifests.
 ///
 /// The options (``path(_:)``, ``configuration(_:)``, ``platform(_:)``, ``device(_:)``, ``os(_:)``,
-/// ``verbose(_:)``) stay configured when another subcommand is selected, in either call order, and
-/// render only for the subcommands that take them. Options that belong to one subcommand are
-/// parameters of its method.
+/// ``verbose(_:)``, ``quiet(_:)``) stay configured when another subcommand is selected, in either call
+/// order, and render only for the subcommands that take them. Options that belong to one subcommand
+/// are parameters of its method.
 ///
 /// ```swift
 /// try await Tuist(context: shell).path("ExampleApp").install().run()
 /// try await Tuist(context: shell).path("ExampleApp").generate(open: false).run()
+/// try await Tuist(context: shell).xcodebuildTest(arguments: ["-scheme", "ExampleApp"]).run()
 /// ```
+///
+/// Commands that manage Tuist accounts, organizations, projects, tokens, runners, sandboxes, or the
+/// server's build and test dashboards are not modelled; select them with ``custom(_:)``.
 public struct Tuist: RunnableCommandFamily {
     private var spec: CommandSpec
     private var operation: Operation?
@@ -85,6 +26,7 @@ public struct Tuist: RunnableCommandFamily {
     private var deviceName: String?
     private var osVersion: String?
     private var isVerbose = false
+    private var isQuiet = false
 
     /// The shell context used when running this command family.
     public var context: ShellContext { spec.config.context }
@@ -113,151 +55,310 @@ public struct Tuist: RunnableCommandFamily {
 
     // MARK: - Options
 
-    /// `--path <directory>`: the directory holding `Project.swift` or `Workspace.swift`; `nil`
-    /// removes it. Rendered for every subcommand but ``version()``.
+    /// `--path <directory>`: the directory holding `Project.swift`, `Workspace.swift`, or the plugin
+    /// definition; `nil` removes it. Rendered for the subcommands that take it, which is most of
+    /// them; not for ``version()``, the `xcodebuild` and `migration` subcommands, or ``setup(_:)``
+    /// and ``teardown(_:)`` for insights.
     public func path(_ directory: String?) -> Self {
         modified(self) { $0.projectPath = directory }
     }
 
-    /// `--configuration <name>`; `nil` removes it. Rendered for ``generate(open:binaryCache:focusTargets:)``,
-    /// ``build(scheme:clean:)``, and ``test(scheme:testPlan:)``.
+    /// `--configuration <name>`: the build configuration; `nil` removes it. Rendered for
+    /// ``generate(open:binaryCache:focusTargets:cacheProfile:destination:)``,
+    /// ``build(scheme:clean:)``, ``test(scheme:testPlan:options:xcodebuildArguments:)``,
+    /// ``runApp(_:arguments:generate:clean:rosetta:)``,
+    /// ``cacheWarm(targets:cacheProfile:destination:upload:generateOnly:)``,
+    /// ``hashCache(destination:)``, ``share(_:platforms:derivedDataPath:executable:icon:track:releaseNotes:json:)``,
+    /// and ``inspectBundle(_:platforms:derivedDataPath:tags:json:)``.
     public func configuration(_ name: String?) -> Self {
         modified(self) { $0.configurationName = name }
     }
 
     /// `--platform <platform>`; `nil` removes it. Rendered for ``build(scheme:clean:)``,
-    /// ``test(scheme:testPlan:)``, and ``graph(format:open:outputPath:)``.
+    /// ``test(scheme:testPlan:options:xcodebuildArguments:)``, and
+    /// ``graph(format:open:outputPath:targets:skipTestTargets:skipExternalDependencies:skipMacroSupportTargets:algorithm:)``.
     public func platform(_ platform: TuistPlatform?) -> Self {
         modified(self) { $0.platformValue = platform }
     }
 
-    /// `--device <name>`: the simulator or device to build or test on; `nil` removes it. Rendered
-    /// for ``build(scheme:clean:)`` and ``test(scheme:testPlan:)``.
+    /// `--device <name>`: the simulator or device to build, test, or run on; `nil` removes it.
+    /// Rendered for ``build(scheme:clean:)``, ``test(scheme:testPlan:options:xcodebuildArguments:)``,
+    /// and ``runApp(_:arguments:generate:clean:rosetta:)``.
     public func device(_ name: String?) -> Self {
         modified(self) { $0.deviceName = name }
     }
 
-    /// `--os <version>`: the OS version of the device to build or test on; `nil` removes it.
-    /// Rendered for ``build(scheme:clean:)`` and ``test(scheme:testPlan:)``.
+    /// `--os <version>`: the OS version of the device to build, test, or run on; `nil` removes it.
+    /// Rendered for ``build(scheme:clean:)``, ``test(scheme:testPlan:options:xcodebuildArguments:)``,
+    /// and ``runApp(_:arguments:generate:clean:rosetta:)``.
     public func os(_ version: String?) -> Self {
         modified(self) { $0.osVersion = version }
     }
 
-    /// `--verbose`: verbose logging. Rendered for every subcommand.
+    /// `--verbose`: verbose logging. A global flag, rendered for every subcommand.
     public func verbose(_ enabled: Bool = true) -> Self {
         modified(self) { $0.isVerbose = enabled }
     }
 
-    // MARK: - Operations
+    /// `--quiet`: only warnings and errors. A global flag, rendered for every subcommand.
+    public func quiet(_ enabled: Bool = true) -> Self {
+        modified(self) { $0.isQuiet = enabled }
+    }
 
-    /// **Mutating**: `tuist install [--update]`: resolves the external dependencies declared in
-    /// `Tuist/Package.swift`.
+    // MARK: - Dependencies and generation
+
+    /// **Mutating**: `tuist install [--update] [<swiftPackageArguments>…]`: resolves the external
+    /// dependencies declared in `Tuist/Package.swift`.
     ///
-    /// - Parameter update: Update the dependencies to their latest allowed versions (`--update`).
-    public func install(update: Bool = false) -> Self {
-        select(.install(update: update))
+    /// - Parameters:
+    ///   - update: Update the dependencies to their latest allowed versions (`--update`).
+    ///   - swiftPackageArguments: Arguments Tuist forwards to the underlying `swift package`
+    ///     invocation, such as `--replace-scm-with-registry`. Tuist forwards everything from the
+    ///     first of them on, so ``trailingArguments(_:)`` reach `swift package` too.
+    public func install(update: Bool = false, swiftPackageArguments: [String] = []) -> Self {
+        var args = ArgumentList(["install"])
+        args.flag("--update", update)
+        return select(Operation(leading: args.arguments, shared: [.path], tail: swiftPackageArguments))
     }
 
     /// **Mutating**: `tuist generate [--open | --no-open] [--binary-cache | --no-binary-cache]
-    /// [<focusTargets>…]`: generates the Xcode workspace.
+    /// [--cache-profile <profile>] [--destination <destination>] [<focusTargets>…]`: generates the
+    /// Xcode workspace.
     ///
     /// - Parameters:
     ///   - open: Open the generated project in Xcode (`--open`) or not (`--no-open`); `nil` keeps
     ///     the tool's default, which opens it outside CI.
     ///   - binaryCache: Use cached binaries (`--binary-cache`) or sources only
-    ///     (`--no-binary-cache`); `nil` keeps the tool's default.
+    ///     (`--no-binary-cache`); `nil` keeps the tool's default. Tuist deprecates
+    ///     `--no-binary-cache` in favour of `cacheProfile: .sourcesOnly`.
     ///   - focusTargets: Targets to focus on, by name or tag query; all targets when empty.
-    public func generate(open: Bool? = nil, binaryCache: Bool? = nil, focusTargets: [String] = []) -> Self {
-        select(.generate(open: open, binaryCache: binaryCache, focusTargets: focusTargets))
+    ///   - cacheProfile: The binary cache profile (`--cache-profile`); `nil` keeps the profile
+    ///     `Tuist.swift` configures.
+    ///   - destination: The destinations to generate (`--destination`); `nil` keeps the tool's
+    ///     default, every destination.
+    public func generate(
+        open: Bool? = nil,
+        binaryCache: Bool? = nil,
+        focusTargets: [String] = [],
+        cacheProfile: TuistCacheProfile? = nil,
+        destination: TuistCacheDestination? = nil
+    ) -> Self {
+        var args = ArgumentList(["generate"])
+        args.toggle("open", open)
+        args.toggle("binary-cache", binaryCache)
+        args.option("--cache-profile", cacheProfile?.rawValue)
+        args.option("--destination", destination?.rawValue)
+        return select(Operation(leading: args.arguments, shared: [.path, .configuration], tail: focusTargets))
     }
 
+    /// **Mutating**: `tuist edit [--permanent] [--only-current-directory]`: generates a project for
+    /// editing the manifests and opens it in Xcode. Without `permanent`, Tuist blocks until the
+    /// project is closed.
+    ///
+    /// - Parameters:
+    ///   - permanent: Create the project in the project directory and return without blocking
+    ///     (`--permanent`).
+    ///   - onlyCurrentDirectory: Include only the manifest in the current directory
+    ///     (`--only-current-directory`).
+    public func edit(permanent: Bool = false, onlyCurrentDirectory: Bool = false) -> Self {
+        var args = ArgumentList(["edit"])
+        args.flag("--permanent", permanent)
+        args.flag("--only-current-directory", onlyCurrentDirectory)
+        return select(Operation(leading: args.arguments, shared: [.path]))
+    }
+
+    /// `tuist dump [<manifest>]`: prints a manifest as JSON.
+    ///
+    /// - Parameter manifest: The manifest to print; `nil` keeps the tool's default, `project`.
+    public func dump(_ manifest: TuistManifest? = nil) -> Self {
+        select(Operation(leading: ["dump"], shared: [.path], tail: manifest.map { [$0.rawValue] } ?? []))
+    }
+
+    /// `tuist graph [--format <format>] [--open | --no-open] [--output-path <path>]
+    /// [--skip-test-targets] [--skip-external-dependencies] [--skip-macro-support-targets]
+    /// [--algorithm <algorithm>] [<targets>…]`: writes the project's dependency graph.
+    ///
+    /// - Parameters:
+    ///   - format: The output format (`--format`); `nil` keeps the tool's default, PNG.
+    ///   - open: Open the written file (`--open`) or not (`--no-open`); `nil` keeps the tool's
+    ///     default, which opens it.
+    ///   - outputPath: The directory the graph is written to (`--output-path`).
+    ///   - targets: Targets to show, with their dependencies; every target when empty.
+    ///   - skipTestTargets: Leave test targets out (`--skip-test-targets`).
+    ///   - skipExternalDependencies: Leave external dependencies out (`--skip-external-dependencies`).
+    ///   - skipMacroSupportTargets: Leave Swift macro support targets out
+    ///     (`--skip-macro-support-targets`).
+    ///   - algorithm: The Graphviz layout algorithm (`--algorithm`); `nil` keeps the tool's
+    ///     default, `dot`.
+    public func graph(
+        format: TuistGraphFormat? = nil,
+        open: Bool? = nil,
+        outputPath: String? = nil,
+        targets: [String] = [],
+        skipTestTargets: Bool = false,
+        skipExternalDependencies: Bool = false,
+        skipMacroSupportTargets: Bool = false,
+        algorithm: TuistGraphLayoutAlgorithm? = nil
+    ) -> Self {
+        var args = ArgumentList(["graph"])
+        args.option("--format", format?.rawValue)
+        args.toggle("open", open)
+        args.option("--output-path", outputPath)
+        args.flag("--skip-test-targets", skipTestTargets)
+        args.flag("--skip-external-dependencies", skipExternalDependencies)
+        args.flag("--skip-macro-support-targets", skipMacroSupportTargets)
+        args.option("--algorithm", algorithm?.rawValue)
+        return select(Operation(leading: args.arguments, shared: [.path, .platform], tail: targets))
+    }
+
+    /// **Mutating**: `tuist clean [--remote] [<categories>…]`: deletes cached artifacts; every
+    /// category when `categories` is empty.
+    ///
+    /// - Parameters:
+    ///   - categories: The categories to delete.
+    ///   - remote: Also clean the project's remote cache on the Tuist server (`--remote`), which
+    ///     needs an authenticated session.
+    public func clean(_ categories: [TuistCleanCategory] = [], remote: Bool = false) -> Self {
+        var args = ArgumentList(["clean"])
+        args.flag("--remote", remote)
+        return select(Operation(leading: args.arguments, shared: [.path], tail: categories.map(\.rawValue)))
+    }
+
+    // MARK: - Build, test, and run
+
     /// `tuist build [--clean] [<scheme>]`: builds the project.
+    ///
+    /// Tuist deprecates and hides `tuist build` in favour of `tuist xcodebuild build`
+    /// (``xcodebuildBuild(arguments:runReportPath:)``), so this method models no further flags.
     ///
     /// - Parameters:
     ///   - scheme: The scheme to build; every buildable scheme when `nil`.
     ///   - clean: Clean the project before building (`--clean`).
     public func build(scheme: String? = nil, clean: Bool = false) -> Self {
-        select(.build(scheme: scheme, clean: clean))
+        var args = ArgumentList(["build"])
+        args.flag("--clean", clean)
+        return select(
+            Operation(leading: args.arguments, shared: [.path, .configuration, .platform, .destination], tail: scheme.map { [$0] } ?? []))
     }
 
-    /// `tuist test [--test-plan <name>] [<scheme>]`: tests the project.
+    /// `tuist test [<scheme>] [--test-plan <name>] [<options>…] [-- <xcodebuildArguments>…]`: tests
+    /// the project.
+    ///
+    /// The scheme renders right after `test`, because `--test-targets`, `--skip-test-targets`,
+    /// `--filter-configurations`, and `--skip-configurations` take every value up to the next
+    /// option.
     ///
     /// - Parameters:
     ///   - scheme: The scheme to test; every testable target when `nil`.
     ///   - testPlan: The test plan to run (`--test-plan`).
-    public func test(scheme: String? = nil, testPlan: String? = nil) -> Self {
-        select(.test(scheme: scheme, testPlan: testPlan))
+    ///   - options: Test selection, caching, sharding, and reporting options.
+    ///   - xcodebuildArguments: Arguments passed through to `xcodebuild` after `--`, such as
+    ///     `-destination`. Tuist rejects `-scheme`, `-workspace`, and `-project` here.
+    public func test(
+        scheme: String? = nil,
+        testPlan: String? = nil,
+        options: TuistTestOptions = TuistTestOptions(),
+        xcodebuildArguments: [String] = []
+    ) -> Self {
+        var args = ArgumentList(["test"])
+        args.append(contentsOf: scheme.map { [$0] } ?? [])
+        args.option("--test-plan", testPlan)
+        args.append(contentsOf: options.arguments)
+        return select(
+            Operation(
+                leading: args.arguments,
+                shared: [.path, .configuration, .platform, .destination],
+                passthrough: xcodebuildArguments
+            )
+        )
     }
 
-    /// **Mutating**: `tuist clean [<categories>…]`: deletes cached artifacts; every category when
-    /// `categories` is empty.
-    public func clean(_ categories: [TuistCleanCategory] = []) -> Self {
-        select(.clean(categories))
-    }
-
-    /// `tuist graph [--format <format>] [--open | --no-open] [--output-path <path>]`: writes the
-    /// project's dependency graph.
+    /// `tuist run [--generate] [--clean] [--rosetta] <runnable> [-- <arguments>…]`: builds and runs
+    /// a scheme of a generated project, or downloads and runs a preview. Named `runApp` because
+    /// `run()` executes the command.
+    ///
+    /// Tuist forwards everything after `runnable` to the app, so ``trailingArguments(_:)`` reach
+    /// the app as well.
     ///
     /// - Parameters:
-    ///   - format: The output format (`--format`); `nil` keeps the tool's default, PNG.
-    ///   - open: Open the written file (`--open`) or not (`--no-open`); `nil` keeps the tool's
-    ///     default, which opens it in an interactive terminal outside CI.
-    ///   - outputPath: The directory the graph is written to (`--output-path`).
-    public func graph(format: TuistGraphFormat? = nil, open: Bool? = nil, outputPath: String? = nil) -> Self {
-        select(.graph(format: format, open: open, outputPath: outputPath))
+    ///   - runnable: A scheme, a preview URL, or an app name with a specifier (`ExampleApp@latest`).
+    ///   - arguments: Launch arguments for the app, passed after `--`.
+    ///   - generate: Generate the project before running (`--generate`).
+    ///   - clean: Clean the project before running (`--clean`).
+    ///   - rosetta: Run the simulator under Rosetta (`--rosetta`).
+    public func runApp(
+        _ runnable: String,
+        arguments: [String] = [],
+        generate: Bool = false,
+        clean: Bool = false,
+        rosetta: Bool = false
+    ) -> Self {
+        var args = ArgumentList(["run"])
+        args.flag("--generate", generate)
+        args.flag("--clean", clean)
+        args.flag("--rosetta", rosetta)
+        return select(
+            Operation(
+                leading: args.arguments,
+                shared: [.path, .configuration, .destination],
+                tail: [runnable],
+                passthrough: arguments
+            )
+        )
     }
 
     /// `tuist version`: prints the installed Tuist version.
     public func version() -> Self {
-        select(.version)
+        select(Operation(leading: ["version"]))
     }
 
     // MARK: - Escape hatches
 
     /// Selects a subcommand this wrapper does not model. `arguments` replace the current
-    /// subcommand; of the configured options only ``verbose(_:)`` renders after them.
+    /// subcommand; of the configured options only ``verbose(_:)`` and ``quiet(_:)`` render after
+    /// them.
     public func custom(_ arguments: [String]) -> Self {
-        select(.custom(arguments))
+        select(Operation(leading: arguments))
     }
 
     /// Sets raw arguments placed after the subcommand, its options, and its positionals, replacing
     /// earlier ones, for a flag this wrapper does not model. Selecting another subcommand drops them.
+    /// For subcommands that forward everything after their first positional (``runApp(_:arguments:generate:clean:rosetta:)``,
+    /// ``install(update:swiftPackageArguments:)``, the `xcodebuild` subcommands), these are forwarded too.
     public func trailingArguments(_ arguments: [String]) -> Self {
         modified(self) { $0.spec.trailingArguments = arguments }
     }
 
     /// Builds the raw `tuist` command. Pure: launches nothing.
     ///
-    /// Renders the subcommand, its own options, the configured options it takes, then its
-    /// positionals.
+    /// Renders the subcommand and its own options, the configured options it takes, the global
+    /// flags, its positionals, the trailing arguments, then `--` and any pass-through arguments.
     public func command() -> Command {
         modified(spec) { built in
-            guard let operation else {
-                built.arguments = flag("--verbose", isVerbose)
-                return
-            }
-            var args = ArgumentList(operation.leadingArguments)
-            let takes = operation.sharedOptions
-            if takes.contains(.path) {
+            let selected = operation ?? Operation(leading: [])
+            var args = ArgumentList(selected.leading)
+            if selected.shared.contains(.path) {
                 args.option("--path", projectPath)
             }
-            if takes.contains(.configuration) {
+            if selected.shared.contains(.configuration) {
                 args.option("--configuration", configurationName)
             }
-            if takes.contains(.platform) {
+            if selected.shared.contains(.platform) {
                 args.option("--platform", platformValue?.rawValue)
             }
-            if takes.contains(.destination) {
+            if selected.shared.contains(.destination) {
                 args.option("--device", deviceName)
                 args.option("--os", osVersion)
             }
             args.flag("--verbose", isVerbose)
-            args.append(contentsOf: operation.positionals)
+            args.flag("--quiet", isQuiet)
+            args.append(contentsOf: selected.tail)
             built.arguments = args.arguments
+            built.passthroughArguments = selected.passthrough
         }.command()
     }
 
-    private func select(_ value: Operation) -> Self {
+    func select(_ value: Operation) -> Self {
         modified(self) {
             $0.spec.select([])
             $0.operation = value
@@ -266,83 +367,24 @@ public struct Tuist: RunnableCommandFamily {
 }
 
 extension Tuist {
-    private enum SharedOption: Sendable {
+    /// A configured option that only some subcommands take.
+    enum SharedOption: Sendable {
         case path
         case configuration
         case platform
+        /// `--device` and `--os`.
         case destination
     }
 
-    private enum Operation: Sendable {
-        case install(update: Bool)
-        case generate(open: Bool?, binaryCache: Bool?, focusTargets: [String])
-        case build(scheme: String?, clean: Bool)
-        case test(scheme: String?, testPlan: String?)
-        case clean([TuistCleanCategory])
-        case graph(format: TuistGraphFormat?, open: Bool?, outputPath: String?)
-        case version
-        case custom([String])
-
-        /// The subcommand and its own options.
-        var leadingArguments: [String] {
-            var args = ArgumentList()
-            switch self {
-            case .install(let update):
-                args.append("install")
-                args.flag("--update", update)
-            case .generate(let open, let binaryCache, _):
-                args.append("generate")
-                args.toggle("open", open)
-                args.toggle("binary-cache", binaryCache)
-            case .build(_, let clean):
-                args.append("build")
-                args.flag("--clean", clean)
-            case .test(_, let testPlan):
-                args.append("test")
-                args.option("--test-plan", testPlan)
-            case .clean:
-                args.append("clean")
-            case .graph(let format, let open, let outputPath):
-                args.append("graph")
-                args.option("--format", format?.rawValue)
-                args.toggle("open", open)
-                args.option("--output-path", outputPath)
-            case .version:
-                args.append("version")
-            case .custom(let arguments):
-                args.append(contentsOf: arguments)
-            }
-            return args.arguments
-        }
-
+    /// The selected subcommand.
+    struct Operation: Sendable {
+        /// The subcommand, its own options, and any positional that must precede them.
+        var leading: [String]
         /// The configured options this subcommand accepts.
-        var sharedOptions: Set<SharedOption> {
-            switch self {
-            case .install, .clean:
-                [.path]
-            case .generate:
-                [.path, .configuration]
-            case .build, .test:
-                [.path, .configuration, .platform, .destination]
-            case .graph:
-                [.path, .platform]
-            case .version, .custom:
-                []
-            }
-        }
-
-        /// The positionals, rendered after every option.
-        var positionals: [String] {
-            switch self {
-            case .generate(_, _, let focusTargets):
-                focusTargets
-            case .build(let scheme, _), .test(let scheme, _):
-                scheme.map { [$0] } ?? []
-            case .clean(let categories):
-                categories.map(\.rawValue)
-            case .install, .graph, .version, .custom:
-                []
-            }
-        }
+        var shared: Set<SharedOption> = []
+        /// The positionals and forwarded arguments, rendered after every option.
+        var tail: [String] = []
+        /// Arguments rendered after a `--` separator.
+        var passthrough: [String] = []
     }
 }

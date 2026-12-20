@@ -5,9 +5,9 @@ internal import WrapperSupport
 /// A typed wrapper for CocoaPods' `pod`, which installs the pods an iOS host project depends on
 /// before `xcodebuild` builds the generated workspace.
 ///
-/// The options (``projectDirectory(_:)``, ``verbose(_:)``, ``noANSI(_:)``) stay configured when
-/// another subcommand is selected, in either call order, and render only for the subcommands that
-/// take them.
+/// The options (``projectDirectory(_:)``, ``verbose(_:)``, ``noANSI(_:)``, ``silent(_:)``,
+/// ``allowRoot(_:)``) stay configured when another subcommand is selected, in either call order,
+/// and render only for the subcommands that take them.
 ///
 /// ```swift
 /// try await Pod(context: shell, bundlerPath: "bundle")
@@ -15,12 +15,20 @@ internal import WrapperSupport
 ///     .install(deployment: true)
 ///     .run()
 /// ```
+///
+/// Covers the commands a default install ships, including those from the bundled
+/// `cocoapods-deintegrate`, `cocoapods-search`, `cocoapods-trunk`, and `cocoapods-plugins` gems.
+/// Interactive commands (`pod try`, `pod lib create`, `pod spec edit`, `pod ipc repl`,
+/// `pod plugins create` and `publish`), the no-op `pod setup`, and trunk session and ownership
+/// management are not modelled; select them with ``custom(_:)``.
 public struct Pod: RunnableCommandFamily {
     private var spec: CommandSpec
     private var operation: Operation?
     private var projectDirectoryPath: String?
     private var isVerbose = false
     private var disablesANSI = false
+    private var isSilent = false
+    private var allowsRoot = false
 
     /// The shell context used when running this command family.
     public var context: ShellContext { spec.config.context }
@@ -57,8 +65,10 @@ public struct Pod: RunnableCommandFamily {
     // MARK: - Options
 
     /// `--project-directory=<path>`: the directory holding the `Podfile`; `nil` removes it.
-    /// Rendered for ``install(repoUpdate:deployment:cleanInstall:)``, ``update(_:repoUpdate:)``,
-    /// ``outdated()``, and ``deintegrate()``.
+    /// Rendered for ``install(repoUpdate:deployment:cleanInstall:)``,
+    /// ``update(_:repoUpdate:sources:excludePods:cleanInstall:)``,
+    /// ``outdated(repoUpdate:ignorePrerelease:)``, ``deintegrate(xcodeproj:)``,
+    /// ``ipcPodfile(_:)``, and ``ipcPodfileJSON(_:)``.
     public func projectDirectory(_ path: String?) -> Self {
         modified(self) { $0.projectDirectoryPath = path }
     }
@@ -73,7 +83,19 @@ public struct Pod: RunnableCommandFamily {
         modified(self) { $0.disablesANSI = enabled }
     }
 
-    // MARK: - Operations
+    /// `--silent`: show nothing. Rendered for every subcommand but ``env()``,
+    /// ``search(_:regex:simple:stats:platforms:pager:)``, and the `plugins` subcommands, which
+    /// always print.
+    public func silent(_ enabled: Bool = true) -> Self {
+        modified(self) { $0.isSilent = enabled }
+    }
+
+    /// `--allow-root`: allow CocoaPods to run as root. Rendered for every subcommand.
+    public func allowRoot(_ enabled: Bool = true) -> Self {
+        modified(self) { $0.allowsRoot = enabled }
+    }
+
+    // MARK: - Project
 
     /// **Mutating**: `pod install [--repo-update] [--deployment] [--clean-install]`: installs the
     /// pods locked in `Podfile.lock`.
@@ -90,47 +112,123 @@ public struct Pod: RunnableCommandFamily {
         return select(Operation(arguments: args.arguments, takesProjectDirectory: true))
     }
 
-    /// **Mutating**: `pod update [<pods>…] [--no-repo-update]`: updates pods to their latest allowed
-    /// versions.
+    /// **Mutating**: `pod update [<pods>…] [--no-repo-update] [--sources=<urls>]
+    /// [--exclude-pods=<pods>] [--clean-install]`: updates pods to their latest allowed versions.
     ///
     /// - Parameters:
     ///   - pods: The pods to update; every pod when empty.
     ///   - repoUpdate: Update the spec repos first, the tool's default; `false` passes
     ///     `--no-repo-update`.
-    public func update(_ pods: [String] = [], repoUpdate: Bool = true) -> Self {
+    ///   - sources: Update the pods from these spec sources, by name or URL (`--sources`,
+    ///     comma-separated).
+    ///   - excludePods: Pods to leave out of the update (`--exclude-pods`, comma-separated).
+    ///   - cleanInstall: Ignore the cache and reinstall every pod (`--clean-install`).
+    public func update(
+        _ pods: [String] = [],
+        repoUpdate: Bool = true,
+        sources: [String] = [],
+        excludePods: [String] = [],
+        cleanInstall: Bool = false
+    ) -> Self {
         var args = ArgumentList(["update"])
         args.append(contentsOf: pods)
         args.flag("--no-repo-update", !repoUpdate)
+        args.equalsOption("--sources", commaJoined(sources))
+        args.equalsOption("--exclude-pods", commaJoined(excludePods))
+        args.flag("--clean-install", cleanInstall)
         return select(Operation(arguments: args.arguments, takesProjectDirectory: true))
     }
 
-    /// **Mutating**: `pod repo update`: updates every spec repo.
-    public func repoUpdate() -> Self {
-        select(Operation(arguments: ["repo", "update"], takesProjectDirectory: false))
+    /// `pod outdated [--no-repo-update] [--ignore-prerelease]`: lists pods that have newer versions.
+    ///
+    /// - Parameters:
+    ///   - repoUpdate: Update the spec repos first, the tool's default; `false` passes
+    ///     `--no-repo-update`.
+    ///   - ignorePrerelease: Do not count prerelease versions as updates (`--ignore-prerelease`).
+    public func outdated(repoUpdate: Bool = true, ignorePrerelease: Bool = false) -> Self {
+        var args = ArgumentList(["outdated"])
+        args.flag("--no-repo-update", !repoUpdate)
+        args.flag("--ignore-prerelease", ignorePrerelease)
+        return select(Operation(arguments: args.arguments, takesProjectDirectory: true))
     }
 
-    /// **Mutating**: `pod deintegrate`: removes CocoaPods from the Xcode project.
-    public func deintegrate() -> Self {
-        select(Operation(arguments: ["deintegrate"], takesProjectDirectory: true))
+    /// **Mutating**: `pod deintegrate [<xcodeproj>]`: removes CocoaPods from an Xcode project.
+    ///
+    /// - Parameter xcodeproj: The Xcode project; the only `.xcodeproj` in the current directory when
+    ///   `nil`.
+    public func deintegrate(xcodeproj: String? = nil) -> Self {
+        select(Operation(arguments: ["deintegrate"] + (xcodeproj.map { [$0] } ?? []), takesProjectDirectory: true))
     }
 
-    /// `pod outdated`: lists pods that have newer versions.
-    public func outdated() -> Self {
-        select(Operation(arguments: ["outdated"], takesProjectDirectory: true))
+    /// **Mutating**: `pod init [<xcodeproj>]`: writes a `Podfile` for the current directory.
+    ///
+    /// - Parameter xcodeproj: The Xcode project whose targets the `Podfile` lists; the only
+    ///   `.xcodeproj` in the current directory when `nil`.
+    public func initialize(xcodeproj: String? = nil) -> Self {
+        select(Operation(arguments: ["init"] + (xcodeproj.map { [$0] } ?? [])))
+    }
+
+    // MARK: - Environment and discovery
+
+    /// `pod env`: prints the CocoaPods environment, for bug reports.
+    public func env() -> Self {
+        select(Operation(arguments: ["env"], takesSilent: false))
+    }
+
+    /// `pod list [--update] [--stats]`: lists every pod in the spec repos.
+    ///
+    /// - Parameters:
+    ///   - update: Update the spec repos first (`--update`).
+    ///   - stats: Show extra stats, such as GitHub watchers and forks (`--stats`).
+    public func list(update: Bool = false, stats: Bool = false) -> Self {
+        var args = ArgumentList(["list"])
+        args.flag("--update", update)
+        args.flag("--stats", stats)
+        return select(Operation(arguments: args.arguments))
+    }
+
+    /// `pod search <query> [--regex] [--simple] [--stats] [--<platform>…] [--no-pager]`: searches
+    /// the spec repos for pods.
+    ///
+    /// Not modelled: `--web`, which opens a browser.
+    ///
+    /// - Parameters:
+    ///   - query: The search terms.
+    ///   - regex: Interpret `query` as a regular expression (`--regex`).
+    ///   - simple: Search by name only (`--simple`).
+    ///   - stats: Show extra stats, such as GitHub watchers and forks (`--stats`).
+    ///   - platforms: Only pods that support these platforms (`--ios`, `--osx`, `--tvos`,
+    ///     `--watchos`, `--visionos`).
+    ///   - pager: Pipe the results into a pager, the tool's default; `false` passes `--no-pager`.
+    public func search(
+        _ query: String,
+        regex: Bool = false,
+        simple: Bool = false,
+        stats: Bool = false,
+        platforms: [PodPlatform] = [],
+        pager: Bool = true
+    ) -> Self {
+        var args = ArgumentList(["search", query])
+        args.flag("--regex", regex)
+        args.flag("--simple", simple)
+        args.flag("--stats", stats)
+        args.append(contentsOf: platforms.map(\.searchFlag))
+        args.flag("--no-pager", !pager)
+        return select(Operation(arguments: args.arguments, takesSilent: false))
     }
 
     /// `pod --version`: prints the installed CocoaPods version.
     public func version() -> Self {
-        select(Operation(arguments: ["--version"], takesProjectDirectory: false))
+        select(Operation(arguments: ["--version"]))
     }
 
     // MARK: - Escape hatches
 
     /// Selects a subcommand this wrapper does not model. `arguments` replace the current
-    /// subcommand; of the configured options only ``verbose(_:)`` and ``noANSI(_:)`` render after
-    /// them.
+    /// subcommand; of the configured options only ``verbose(_:)``, ``noANSI(_:)``, ``silent(_:)``,
+    /// and ``allowRoot(_:)`` render after them.
     public func custom(_ arguments: [String]) -> Self {
-        select(Operation(arguments: arguments, takesProjectDirectory: false))
+        select(Operation(arguments: arguments))
     }
 
     /// Sets raw arguments placed after the subcommand and its options, replacing earlier ones, for
@@ -148,11 +246,13 @@ public struct Pod: RunnableCommandFamily {
             }
             args.flag("--verbose", isVerbose)
             args.flag("--no-ansi", disablesANSI)
+            args.flag("--silent", isSilent && operation?.takesSilent != false)
+            args.flag("--allow-root", allowsRoot)
             built.arguments = args.arguments
         }.command()
     }
 
-    private func select(_ value: Operation) -> Self {
+    func select(_ value: Operation) -> Self {
         modified(self) {
             $0.spec.select([])
             $0.operation = value
@@ -161,10 +261,18 @@ public struct Pod: RunnableCommandFamily {
 }
 
 extension Pod {
-    private struct Operation: Sendable {
+    /// The selected subcommand.
+    struct Operation: Sendable {
         /// The subcommand, its own options, and its positionals.
-        let arguments: [String]
+        var arguments: [String]
         /// Whether the subcommand accepts `--project-directory`.
-        let takesProjectDirectory: Bool
+        var takesProjectDirectory = false
+        /// Whether the subcommand accepts `--silent`.
+        var takesSilent = true
     }
+}
+
+/// `values` joined with commas, or `nil` when empty, for CocoaPods' comma-separated list options.
+func commaJoined(_ values: [String]) -> String? {
+    values.isEmpty ? nil : values.joined(separator: ",")
 }
