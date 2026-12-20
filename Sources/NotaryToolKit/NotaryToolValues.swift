@@ -1,6 +1,11 @@
+internal import WrapperSupport
+
 /// How `notarytool` authenticates with the notary service, for ``NotaryTool/credentials(_:)``.
+///
+/// Every value renders as one `--name=value` argument, because notarytool reads a separate value
+/// that starts with `-` as another flag.
 public enum NotaryCredentials: Sendable, Equatable, Hashable {
-    /// `--keychain-profile <profile> [--keychain <path>]`: credentials saved earlier with
+    /// `--keychain-profile=<profile> [--keychain=<path>]`: credentials saved earlier with
     /// ``NotaryTool/storeCredentials(_:source:storage:validate:)``. No secret reaches argv.
     ///
     /// - Parameters:
@@ -16,24 +21,28 @@ public enum NotaryCredentials: Sendable, Equatable, Hashable {
     public var arguments: [String] {
         switch self {
         case .keychainProfile(let profile, let keychain):
-            ["--keychain-profile", profile] + (keychain.map { ["--keychain", $0] } ?? [])
+            var values = ArgumentList()
+            values.equalsOption("--keychain-profile", profile)
+            values.equalsOption("--keychain", keychain)
+            return values.arguments
         case .source(let source):
-            source.arguments
+            return source.arguments
         }
     }
 }
 
-/// Credentials `notarytool` reads from its command line.
+/// Credentials `notarytool` reads from its command line, each value as one `--name=value` argument.
 public enum NotaryCredentialSource: Sendable, Equatable, Hashable {
-    /// `--key <path> --key-id <id> [--issuer <issuer>]`: an App Store Connect API key.
+    /// `--key=<path> --key-id=<id> [--issuer=<issuer>]`: an App Store Connect API key.
     ///
     /// - Parameters:
-    ///   - keyPath: The private key file (`.p8`).
-    ///   - keyID: The API key identifier.
-    ///   - issuer: The issuer identifier (a UUID). Team keys need it; individual keys must omit it.
-    case apiKey(keyPath: String, keyID: String, issuer: String?)
+    ///   - key: The private key file (`.p8`), as `--key` takes it.
+    ///   - keyID: The API key identifier (`--key-id`).
+    ///   - issuer: The issuer identifier, a UUID (`--issuer`). Team keys need it; individual keys
+    ///     must omit it.
+    case apiKey(key: String, keyID: String, issuer: String?)
 
-    /// `--apple-id <apple-id> --team-id <team> [--password <password>]`: an Apple ID with an
+    /// `--apple-id=<apple-id> --team-id=<team> [--password=<password>]`: an Apple ID with an
     /// app-specific password.
     ///
     /// A password passed here is visible to other local users in the process list. With `nil`,
@@ -48,18 +57,24 @@ public enum NotaryCredentialSource: Sendable, Equatable, Hashable {
 
     /// The arguments this source renders.
     public var arguments: [String] {
+        var values = ArgumentList()
         switch self {
-        case .apiKey(let keyPath, let keyID, let issuer):
-            ["--key", keyPath, "--key-id", keyID] + (issuer.map { ["--issuer", $0] } ?? [])
+        case .apiKey(let key, let keyID, let issuer):
+            values.equalsOption("--key", key)
+            values.equalsOption("--key-id", keyID)
+            values.equalsOption("--issuer", issuer)
         case .appleID(let appleID, let teamID, let password):
-            ["--apple-id", appleID, "--team-id", teamID] + (password.map { ["--password", $0] } ?? [])
+            values.equalsOption("--apple-id", appleID)
+            values.equalsOption("--team-id", teamID)
+            values.equalsOption("--password", password)
         }
+        return values.arguments
     }
 }
 
 /// Where `notarytool store-credentials` saves a profile.
 public enum NotaryKeychainStorage: Sendable, Equatable, Hashable {
-    /// `--keychain <path>`: a specific keychain file. notarytool prompts to unlock it when it is
+    /// `--keychain=<path>`: a specific keychain file. notarytool prompts to unlock it when it is
     /// locked.
     case keychain(path: String)
     /// `--sync`: the iCloud Keychain, so the profile syncs across devices; the "Local Items"
@@ -69,7 +84,7 @@ public enum NotaryKeychainStorage: Sendable, Equatable, Hashable {
     /// The arguments this storage renders.
     public var arguments: [String] {
         switch self {
-        case .keychain(let path): ["--keychain", path]
+        case .keychain(let path): ["--keychain=\(path)"]
         case .iCloudSync: ["--sync"]
         }
     }
@@ -97,10 +112,10 @@ public struct NotaryWait: Sendable, Equatable, Hashable {
     /// `--wait`: poll until processing is complete.
     public static let untilDone = Self(["--wait"])
 
-    /// `--wait --timeout <duration>`: poll until processing is complete or `duration` passes. The
+    /// `--wait --timeout=<duration>`: poll until processing is complete or `duration` passes. The
     /// service keeps processing after the timeout.
     public static func timeout(_ duration: NotaryDuration) -> Self {
-        Self(["--wait", "--timeout", duration.argumentValue])
+        Self(["--wait", "--timeout=\(duration.argumentValue)"])
     }
 }
 
