@@ -151,7 +151,9 @@ extension Adb {
     /// **Mutating**: `adb shell am force-stop [--user <id>] <package>` — Completely stop the app,
     /// cancelling its alarms and jobs.
     ///
-    /// - Parameter user: Pass `--user` with a user id, `all`, or `current`.
+    /// - Parameters:
+    ///   - package: The app to stop.
+    ///   - user: Pass `--user` with a user id, `all`, or `current`.
     public func amForceStop(package: String, user: String? = nil) -> Self {
         shellOperation(["am", "force-stop"] + option("--user", user) + [package])
     }
@@ -159,7 +161,9 @@ extension Adb {
     /// **Mutating**: `adb shell am stop-app [--user <id>] <package>` — Stop the app and its
     /// services, keeping its alarms and jobs.
     ///
-    /// - Parameter user: Pass `--user` with a user id, `all`, or `current`.
+    /// - Parameters:
+    ///   - package: The app to stop.
+    ///   - user: Pass `--user` with a user id, `all`, or `current`.
     public func amStopApp(package: String, user: String? = nil) -> Self {
         shellOperation(["am", "stop-app"] + option("--user", user) + [package])
     }
@@ -167,7 +171,9 @@ extension Adb {
     /// **Mutating**: `adb shell am kill [--user <id>] <package>` — Kill the app's background
     /// processes.
     ///
-    /// - Parameter user: Pass `--user` with a user id, `all`, or `current`.
+    /// - Parameters:
+    ///   - package: The app whose background processes to kill.
+    ///   - user: Pass `--user` with a user id, `all`, or `current`.
     public func amKill(package: String, user: String? = nil) -> Self {
         shellOperation(["am", "kill"] + option("--user", user) + [package])
     }
@@ -179,7 +185,9 @@ extension Adb {
 
     /// **Mutating**: `adb shell am crash [--user <id>] <process>` — Induce a VM crash.
     ///
-    /// - Parameter process: A package name or pid.
+    /// - Parameters:
+    ///   - process: A package name or pid.
+    ///   - user: Pass `--user <id>`.
     public func amCrash(process: String, user: String? = nil) -> Self {
         shellOperation(["am", "crash"] + option("--user", user) + [process])
     }
@@ -192,7 +200,10 @@ extension Adb {
     /// **Mutating**: `adb shell am send-trim-memory [--user <id>] <process> <level>` — Send a
     /// memory trim event.
     ///
-    /// - Parameter process: A process name or pid.
+    /// - Parameters:
+    ///   - process: A process name or pid.
+    ///   - level: The trim level.
+    ///   - user: Pass `--user <id>`.
     public func amSendTrimMemory(process: String, level: AdbTrimMemoryLevel, user: String? = nil) -> Self {
         shellOperation(["am", "send-trim-memory"] + option("--user", user) + [process, level.rawValue])
     }
@@ -203,6 +214,7 @@ extension Adb {
     /// debugging.
     ///
     /// - Parameters:
+    ///   - package: The app to debug.
     ///   - waitForDebugger: Pass `-w` to wait for a debugger when the app starts.
     ///   - persistent: Pass `--persistent` to keep the setting across launches.
     public func amSetDebugApp(package: String, waitForDebugger: Bool = false, persistent: Bool = false) -> Self {
@@ -326,7 +338,9 @@ extension Adb {
     /// **Mutating**: `adb shell am make-uid-idle [--user <id>] <package>` — Make the app's uid idle
     /// now if it is in the background and waiting to become idle.
     ///
-    /// - Parameter user: Pass `--user` with a user id, `all`, or `current`.
+    /// - Parameters:
+    ///   - package: The app whose uid to make idle.
+    ///   - user: Pass `--user` with a user id, `all`, or `current`.
     public func amMakeUIDIdle(package: String, user: String? = nil) -> Self {
         shellOperation(["am", "make-uid-idle"] + option("--user", user) + [package])
     }
@@ -354,6 +368,7 @@ extension Adb {
     ///
     /// - Parameters:
     ///   - change: The change id or name.
+    ///   - package: The app.
     ///   - noKill: Pass `--no-kill` so the app is not killed to apply the change.
     public func amCompatEnable(change: String, package: String, noKill: Bool = false) -> Self {
         shellOperation(["am", "compat", "enable"] + flag("--no-kill", noKill) + [change, package])
@@ -364,6 +379,7 @@ extension Adb {
     ///
     /// - Parameters:
     ///   - change: The change id or name.
+    ///   - package: The app.
     ///   - noKill: Pass `--no-kill` so the app is not killed to apply the change.
     public func amCompatDisable(change: String, package: String, noKill: Bool = false) -> Self {
         shellOperation(["am", "compat", "disable"] + flag("--no-kill", noKill) + [change, package])
@@ -390,7 +406,9 @@ extension Adb {
     /// **Mutating**: `adb shell am compat reset-all [--no-kill] <package>` — Remove every
     /// compatibility change override for the app.
     ///
-    /// - Parameter noKill: Pass `--no-kill` so the app is not killed to apply the reset.
+    /// - Parameters:
+    ///   - package: The app.
+    ///   - noKill: Pass `--no-kill` so the app is not killed to apply the reset.
     public func amCompatResetAll(package: String, noKill: Bool = false) -> Self {
         shellOperation(["am", "compat", "reset-all"] + flag("--no-kill", noKill) + [package])
     }

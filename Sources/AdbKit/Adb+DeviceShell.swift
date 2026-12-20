@@ -41,7 +41,10 @@ extension Adb {
 
     /// `adb shell settings get [--user <id>] <namespace> <key>` — Read a setting.
     ///
-    /// - Parameter user: Pass `--user` with a user id or `current`.
+    /// - Parameters:
+    ///   - namespace: The settings namespace.
+    ///   - key: The setting.
+    ///   - user: Pass `--user` with a user id or `current`.
     public func settingsGet(_ namespace: AdbSettingsNamespace, key: String, user: String? = nil) -> Self {
         shellOperation(["settings", "get"] + option("--user", user) + [namespace.rawValue, key])
     }
@@ -159,6 +162,8 @@ extension Adb {
     /// **Mutating**: `adb shell input [<source>] [-d <display>] tap <x> <y>`.
     ///
     /// - Parameters:
+    ///   - x: The horizontal position, in pixels.
+    ///   - y: The vertical position, in pixels.
     ///   - source: The input source; `nil` leaves `input`'s default, `touchscreen`.
     ///   - display: Pass `-d` to target a display.
     public func inputTap(x: Int, y: Int, source: AdbInputSource? = nil, display: Int? = nil) -> Self {
@@ -168,6 +173,10 @@ extension Adb {
     /// **Mutating**: `adb shell input [<source>] [-d <display>] swipe <x1> <y1> <x2> <y2> [<duration>]`.
     ///
     /// - Parameters:
+    ///   - fromX: The start's horizontal position, in pixels.
+    ///   - fromY: The start's vertical position, in pixels.
+    ///   - toX: The end's horizontal position, in pixels.
+    ///   - toY: The end's vertical position, in pixels.
     ///   - durationMilliseconds: How long the swipe takes.
     ///   - source: The input source; `nil` leaves `input`'s default, `touchscreen`.
     ///   - display: Pass `-d` to target a display.
@@ -188,6 +197,10 @@ extension Adb {
     /// **Mutating**: `adb shell input [<source>] [-d <display>] draganddrop <x1> <y1> <x2> <y2> [<duration>]`.
     ///
     /// - Parameters:
+    ///   - fromX: The start's horizontal position, in pixels.
+    ///   - fromY: The start's vertical position, in pixels.
+    ///   - toX: The end's horizontal position, in pixels.
+    ///   - toY: The end's vertical position, in pixels.
     ///   - durationMilliseconds: How long the drag takes.
     ///   - source: The input source; `nil` leaves `input`'s default, `touchscreen`.
     ///   - display: Pass `-d` to target a display.
@@ -218,6 +231,8 @@ extension Adb {
     /// **Mutating**: `adb shell input [<source>] [-d <display>] roll <dx> <dy>` — A trackball roll.
     ///
     /// - Parameters:
+    ///   - dx: The horizontal movement.
+    ///   - dy: The vertical movement.
     ///   - source: The input source; `nil` leaves `input`'s default, `trackball`.
     ///   - display: Pass `-d` to target a display.
     public func inputRoll(dx: Int, dy: Int, source: AdbInputSource? = nil, display: Int? = nil) -> Self {
@@ -228,6 +243,9 @@ extension Adb {
     /// motion event, e.g. to hold a touch down across commands.
     ///
     /// - Parameters:
+    ///   - action: The motion event action.
+    ///   - x: The horizontal position, in pixels.
+    ///   - y: The vertical position, in pixels.
     ///   - source: The input source; `nil` leaves `input`'s default, `touchscreen`.
     ///   - display: Pass `-d` to target a display.
     public func inputMotionEvent(

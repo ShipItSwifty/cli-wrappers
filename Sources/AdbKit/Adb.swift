@@ -477,8 +477,14 @@ public struct Adb: RunnableCommandFamily {
     /// - Parameters:
     ///   - paths: The base APK and its splits.
     ///   - partial: Pass `-p` for a partial install: new splits on top of the installed package.
-    ///   - Other parameters: As in
-    ///     ``install(path:replace:allowTestPackages:allowDowngrade:grantAllPermissions:instant:abi:streaming:)``.
+    ///   - replace: Pass `-r` to replace an existing installation.
+    ///   - allowTestPackages: Pass `-t` to allow `android:testOnly` APKs.
+    ///   - allowDowngrade: Pass `-d` to allow a version code downgrade (debuggable packages only).
+    ///   - grantAllPermissions: Pass `-g` to grant every runtime permission listed in the manifest.
+    ///   - instant: Pass `--instant` to install as an ephemeral (instant) app.
+    ///   - abi: Pass `--abi` to override the platform's default ABI.
+    ///   - streaming: `true` passes `--streaming`, `false` passes `--no-streaming`; `nil` leaves
+    ///     `adb`'s choice.
     public func installMultiple(
         paths: [String],
         replace: Bool = false,
@@ -505,8 +511,14 @@ public struct Adb: RunnableCommandFamily {
     /// - Parameters:
     ///   - paths: The packages' APKs.
     ///   - partial: Pass `-p` for a partial install.
-    ///   - Other parameters: As in
-    ///     ``install(path:replace:allowTestPackages:allowDowngrade:grantAllPermissions:instant:abi:streaming:)``.
+    ///   - replace: Pass `-r` to replace an existing installation.
+    ///   - allowTestPackages: Pass `-t` to allow `android:testOnly` APKs.
+    ///   - allowDowngrade: Pass `-d` to allow a version code downgrade (debuggable packages only).
+    ///   - grantAllPermissions: Pass `-g` to grant every runtime permission listed in the manifest.
+    ///   - instant: Pass `--instant` to install as an ephemeral (instant) app.
+    ///   - abi: Pass `--abi` to override the platform's default ABI.
+    ///   - streaming: `true` passes `--streaming`, `false` passes `--no-streaming`; `nil` leaves
+    ///     `adb`'s choice.
     public func installMultiPackage(
         paths: [String],
         replace: Bool = false,
@@ -529,7 +541,9 @@ public struct Adb: RunnableCommandFamily {
 
     /// **Mutating**: `adb uninstall [-k] <package>` — Uninstall the given package.
     ///
-    /// - Parameter keepData: Pass `-k` to keep the app's data and cache directories.
+    /// - Parameters:
+    ///   - package: The package to remove.
+    ///   - keepData: Pass `-k` to keep the app's data and cache directories.
     public func uninstall(package: String, keepData: Bool = false) -> Self {
         operation(["uninstall"] + flag("-k", keepData) + [package])
     }

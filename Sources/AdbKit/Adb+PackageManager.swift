@@ -215,6 +215,7 @@ extension Adb {
     /// data and cache.
     ///
     /// - Parameters:
+    ///   - package: The package to clear.
     ///   - user: Pass `--user <id>` to clear one user's data.
     ///   - cacheOnly: Pass `--cache-only` to clear only the cache.
     public func pmClear(package: String, user: String? = nil, cacheOnly: Bool = false) -> Self {
@@ -235,7 +236,9 @@ extension Adb {
     /// **Mutating**: `adb shell pm set-home-activity [--user <id>] <component>` — Set the default
     /// home activity (launcher).
     ///
-    /// - Parameter component: A package or `package/class`; only the package matters.
+    /// - Parameters:
+    ///   - component: A package or `package/class`; only the package matters.
+    ///   - user: Pass `--user <id>`.
     public func pmSetHomeActivity(component: String, user: String? = nil) -> Self {
         shellOperation(["pm", "set-home-activity"] + option("--user", user) + [component])
     }
@@ -373,7 +376,9 @@ extension Adb {
     /// `adb shell pm get-app-links [--user <id>] [<package>]` — Print the domain verification state
     /// of a package, or of every package when `package` is `nil`.
     ///
-    /// - Parameter user: Pass `--user <id>` to include that user's selections.
+    /// - Parameters:
+    ///   - package: The package to print.
+    ///   - user: Pass `--user <id>` to include that user's selections.
     public func pmGetAppLinks(package: String? = nil, user: String? = nil) -> Self {
         shellOperation(["pm", "get-app-links"] + option("--user", user) + (package.map { [$0] } ?? []))
     }
@@ -381,7 +386,9 @@ extension Adb {
     /// **Mutating**: `adb shell pm reset-app-links [--user <id>] [<package>]` — Reset the domain
     /// verification state of a package, or of every package when `package` is `nil` or `all`.
     ///
-    /// - Parameter user: Pass `--user <id>` to reset that user's selections instead.
+    /// - Parameters:
+    ///   - package: The package to reset, or `all`.
+    ///   - user: Pass `--user <id>` to reset that user's selections instead.
     public func pmResetAppLinks(package: String? = nil, user: String? = nil) -> Self {
         shellOperation(["pm", "reset-app-links"] + option("--user", user) + (package.map { [$0] } ?? []))
     }
@@ -389,7 +396,9 @@ extension Adb {
     /// **Mutating**: `adb shell pm verify-app-links [--re-verify] [<package>]` — Request domain
     /// verification for a package, or for every package when `package` is `nil`.
     ///
-    /// - Parameter reVerify: Pass `--re-verify` to send the request even if a response is recorded.
+    /// - Parameters:
+    ///   - package: The package to verify.
+    ///   - reVerify: Pass `--re-verify` to send the request even if a response is recorded.
     public func pmVerifyAppLinks(package: String? = nil, reVerify: Bool = false) -> Self {
         shellOperation(["pm", "verify-app-links"] + flag("--re-verify", reVerify) + (package.map { [$0] } ?? []))
     }
