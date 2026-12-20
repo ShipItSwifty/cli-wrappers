@@ -5,7 +5,7 @@ import Testing
 
 @Suite("XcodeMCPEntitlementTools")
 struct XcodeMCPEntitlementToolsTests {
-    private static func arguments(_ call: some XcodeMCPToolCall) throws -> JSONValue {
+    private static func arguments(_ call: some XcodeMCPToolCall) throws -> MCPJSONValue {
         .object(try call.arguments())
     }
 
@@ -19,12 +19,12 @@ struct XcodeMCPEntitlementToolsTests {
             (.stringArray(["a", "b"]), ["entitlementValueType": "stringArray", "entitlementValueItems": ["a", "b"]]),
             (.stringArray([]), ["entitlementValueType": "stringArray", "entitlementValueItems": []]),
             (.dictionary(json: #"{"k":1}"#), ["entitlementValueType": "dictionary", "entitlementDictionaryItems": #"{"k":1}"#]),
-        ] as [(XcodeMCPTools.AddEntitlement.Value, [String: JSONValue])]
+        ] as [(XcodeMCPTools.AddEntitlement.Value, [String: MCPJSONValue])]
     )
-    func addEntitlement(value: XcodeMCPTools.AddEntitlement.Value, expected: [String: JSONValue]) throws {
+    func addEntitlement(value: XcodeMCPTools.AddEntitlement.Value, expected: [String: MCPJSONValue]) throws {
         let call = XcodeMCPTools.AddEntitlement(
             scope: .tab("windowtab1"), targetName: "ExampleApp", entitlementKey: "com.apple.security.application-groups", value: value)
-        let base: [String: JSONValue] = [
+        let base: [String: MCPJSONValue] = [
             "tabIdentifier": "windowtab1", "targetName": "ExampleApp", "entitlementKey": "com.apple.security.application-groups",
         ]
         #expect(try Self.arguments(call) == .object(base.merging(expected) { _, new in new }))
@@ -40,13 +40,13 @@ struct XcodeMCPEntitlementToolsTests {
             (.stringArray(["fetch"]), ["infoPlistValueType": "stringArray", "infoPlistValueItems": ["fetch"]]),
             (.dictionary(json: "{}"), ["infoPlistValueType": "dictionary", "infoPlistDictionaryItems": "{}"]),
             (.dictionaryArray(json: "[{}]"), ["infoPlistValueType": "dictionaryArray", "infoPlistDictionaryItems": "[{}]"]),
-        ] as [(XcodeMCPTools.AddInfoPlist.Value, [String: JSONValue])]
+        ] as [(XcodeMCPTools.AddInfoPlist.Value, [String: MCPJSONValue])]
     )
-    func addInfoPlist(value: XcodeMCPTools.AddInfoPlist.Value, expected: [String: JSONValue]) throws {
+    func addInfoPlist(value: XcodeMCPTools.AddInfoPlist.Value, expected: [String: MCPJSONValue]) throws {
         let call = XcodeMCPTools.AddInfoPlist(
             scope: .workspace("ws-1"), targetName: "ExampleApp", infoPlistKey: "NSCameraUsageDescription", value: value,
             projectPath: "/tmp/ExampleApp/ExampleApp.xcodeproj")
-        let base: [String: JSONValue] = [
+        let base: [String: MCPJSONValue] = [
             "workspaceIdentifier": "ws-1", "targetName": "ExampleApp", "infoPlistKey": "NSCameraUsageDescription",
             "projectPath": "/tmp/ExampleApp/ExampleApp.xcodeproj",
         ]

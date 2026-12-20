@@ -180,7 +180,7 @@ extension XcodeMCPTools {
         /// The structured result of `GetTargetBuildSettings`.
         public struct Output: Sendable, Hashable, Decodable {
             /// `buildSettings`: the settings, as sent.
-            public var buildSettings: [JSONValue]
+            public var buildSettings: [MCPJSONValue]
             /// `notFound`: requested settings the target does not define.
             public var notFound: [String]
             /// `targetName`.

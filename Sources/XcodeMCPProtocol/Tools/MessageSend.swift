@@ -19,10 +19,10 @@ extension XcodeMCPTools {
         /// `message`: the message name, as a dot path such as `messages.list`.
         public var message: String
         /// `params`: the message's parameters.
-        public var params: [String: JSONValue]?
+        public var params: [String: MCPJSONValue]?
 
         /// Creates an `XcodeMessageSend` call; `nil` fields are omitted.
-        public init(workspaceIdentifier: String, message: String, params: [String: JSONValue]? = nil) {
+        public init(workspaceIdentifier: String, message: String, params: [String: MCPJSONValue]? = nil) {
             self.workspaceIdentifier = workspaceIdentifier
             self.message = message
             self.params = params
@@ -47,7 +47,7 @@ extension XcodeMCPTools {
             /// `error`: why the message failed.
             public var error: String?
             /// `response`: the response, as sent.
-            public var response: JSONValue?
+            public var response: MCPJSONValue?
         }
     }
 }

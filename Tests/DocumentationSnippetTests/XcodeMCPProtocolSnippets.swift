@@ -16,9 +16,9 @@ enum XcodeMCPProtocolSnippets {
         _ = line
     }
 
-    /// A sample in `Sources/XcodeMCPProtocol/JSONValue.swift`.
+    /// A sample in `Sources/XcodeMCPProtocol/MCPJSONValue.swift`.
     static func jsonValueSample1() {
-        let arguments: JSONValue = ["sourceFilePath": "/tmp/ExampleApp/ContentView.swift", "timeout": 30]
+        let arguments: MCPJSONValue = ["sourceFilePath": "/tmp/ExampleApp/ContentView.swift", "timeout": 30]
         let path = arguments["sourceFilePath"]
         _ = path
     }

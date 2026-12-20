@@ -667,9 +667,9 @@ extension XcodeMCPTools {
             /// `selection`: the selected text and its ranges.
             public struct Selection: Sendable, Hashable, Decodable {
                 /// `characterRange`: the selection's character range, as sent.
-                public var characterRange: JSONValue
+                public var characterRange: MCPJSONValue
                 /// `lineRange`: the selection's line range, as sent.
-                public var lineRange: JSONValue
+                public var lineRange: MCPJSONValue
                 /// `text`.
                 public var text: String
             }

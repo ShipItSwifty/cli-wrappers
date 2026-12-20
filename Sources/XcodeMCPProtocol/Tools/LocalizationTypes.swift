@@ -28,7 +28,7 @@ extension XcodeMCPTools {
         /// `severity`, as sent.
         public var severity: String
         /// `suggestedFixes`, as sent.
-        public var suggestedFixes: [JSONValue]?
+        public var suggestedFixes: [MCPJSONValue]?
     }
 }
 

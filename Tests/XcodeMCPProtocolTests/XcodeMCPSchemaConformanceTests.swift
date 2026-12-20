@@ -26,8 +26,8 @@ struct XcodeMCPSchemaConformanceTests {
     /// One typed tool: a sample with every optional field set, and a decoder for its output.
     struct Entry: Sendable, CustomTestStringConvertible {
         let name: XcodeMCPToolName
-        let sample: @Sendable (XcodeMCPScope) throws -> [String: JSONValue]
-        let decodeOutput: @Sendable (JSONValue) throws -> Void
+        let sample: @Sendable (XcodeMCPScope) throws -> [String: MCPJSONValue]
+        let decodeOutput: @Sendable (MCPJSONValue) throws -> Void
 
         var testDescription: String { name.rawValue }
 
@@ -114,7 +114,7 @@ struct XcodeMCPSchemaConformanceTests {
     static func loadTools() throws -> [MCPTool] {
         let path = try #require(XcodeMCPToolsListCapture.path)
         let data = try Data(contentsOf: URL(fileURLWithPath: path))
-        if let value = try? JSONDecoder().decode(JSONValue.self, from: data), let list = try listResult(in: value) {
+        if let value = try? JSONDecoder().decode(MCPJSONValue.self, from: data), let list = try listResult(in: value) {
             return list.tools
         }
         for line in data.split(separator: 0x0A) where !line.isEmpty {
@@ -126,7 +126,7 @@ struct XcodeMCPSchemaConformanceTests {
         return []
     }
 
-    private static func listResult(in value: JSONValue) throws -> MCPListToolsResult? {
+    private static func listResult(in value: MCPJSONValue) throws -> MCPListToolsResult? {
         if value["tools"] != nil {
             return try value.decode(MCPListToolsResult.self)
         }
@@ -147,14 +147,14 @@ struct XcodeMCPSchemaConformanceTests {
         return .tab("windowtab1")
     }
 
-    private static func objectKeys(_ value: JSONValue) -> [String]? {
+    private static func objectKeys(_ value: MCPJSONValue) -> [String]? {
         guard case .object(let members) = value else {
             return nil
         }
         return Array(members.keys)
     }
 
-    private static func strings(_ value: JSONValue?) -> [String] {
+    private static func strings(_ value: MCPJSONValue?) -> [String] {
         guard case .array(let items)? = value else {
             return []
         }
@@ -169,7 +169,7 @@ struct XcodeMCPSchemaConformanceTests {
     // MARK: - Synthesizing instances
 
     /// A value that satisfies `schema`: only required object keys, or every key.
-    static func instance(of schema: JSONValue, allKeys: Bool) -> JSONValue {
+    static func instance(of schema: MCPJSONValue, allKeys: Bool) -> MCPJSONValue {
         for combinator in ["anyOf", "oneOf", "allOf"] {
             if case .array(let options)? = schema[combinator], let first = options.first {
                 return instance(of: first, allKeys: allKeys)
@@ -198,7 +198,7 @@ struct XcodeMCPSchemaConformanceTests {
             return [:]
         }
         let required = Set(strings(schema["required"]))
-        var members: [String: JSONValue] = [:]
+        var members: [String: MCPJSONValue] = [:]
         for (key, property) in properties where allKeys || required.contains(key) {
             members[key] = instance(of: property, allKeys: allKeys)
         }
@@ -210,7 +210,7 @@ struct XcodeMCPSchemaConformanceTests {
 struct XcodeMCPSchemaInstanceTests {
     @Test("Instances follow types, required keys, enums, and nullable types")
     func instances() {
-        let schema: JSONValue = [
+        let schema: MCPJSONValue = [
             "type": "object",
             "required": ["name", "count"],
             "properties": [
@@ -234,7 +234,7 @@ struct XcodeMCPSchemaInstanceTests {
 
     @Test("Synthesized RenderPreview output instances decode")
     func renderPreviewInstance() throws {
-        let schema: JSONValue = [
+        let schema: MCPJSONValue = [
             "type": "object", "required": ["errors"],
             "properties": [
                 "errors": [

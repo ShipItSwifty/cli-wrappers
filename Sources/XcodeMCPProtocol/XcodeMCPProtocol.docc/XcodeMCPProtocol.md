@@ -67,7 +67,7 @@ Any tool, typed here or not, can be called by name with
 
 ### Decoding rules
 
-``JSONValue`` decodes `null`, `Bool`, `Int`, `Double`, `String`, array, and object in that order.
+``MCPJSONValue`` decodes `null`, `Bool`, `Int`, `Double`, `String`, array, and object in that order.
 ``JSONRPCMessage/decode(line:)`` classifies a message by its members: an `id` and a `method` make a
 request, a `method` alone a notification, and a `result` or `error` a response. A tool result with
 `isError: true` throws ``MCPToolExecutionError``; a JSON-RPC error response throws ``JSONRPCError``.
@@ -76,7 +76,7 @@ request, a `method` alone a notification, and a `result` or `error` a response. 
 
 ### JSON and JSON-RPC
 
-- ``JSONValue``
+- ``MCPJSONValue``
 - ``JSONRPCID``
 - ``JSONRPCRequest``
 - ``JSONRPCNotification``

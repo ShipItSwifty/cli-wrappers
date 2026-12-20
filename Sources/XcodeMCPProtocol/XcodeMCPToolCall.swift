@@ -77,8 +77,8 @@ extension XcodeMCPToolCall {
     /// The call's arguments as a JSON object.
     ///
     /// - Throws: `EncodingError` when the call does not encode to a JSON object.
-    public func arguments() throws -> [String: JSONValue] {
-        guard case .object(let members) = try JSONValue(encoding: self) else {
+    public func arguments() throws -> [String: MCPJSONValue] {
+        guard case .object(let members) = try MCPJSONValue(encoding: self) else {
             throw EncodingError.invalidValue(
                 self, EncodingError.Context(codingPath: [], debugDescription: "Tool arguments must encode to a JSON object."))
         }
