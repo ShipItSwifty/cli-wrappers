@@ -29,7 +29,7 @@ import XcrunKit
 /// ```swift
 /// let output = try await DeviceCtl(context: shell)
 ///     .jsonOutput("-")
-///     .launch(bundleID: "com.example.app", device: udid, terminateExisting: true)
+///     .launch(device: udid, bundleID: "com.example.app", terminateExisting: true)
 ///     .run()
 /// ```
 ///
@@ -43,6 +43,10 @@ import XcrunKit
 /// and then, after a `--` that ends devicectl's options, the operation's positionals (an app path,
 /// a bundle identifier and the app's arguments, a URL, profile paths). The `--` keeps a positional
 /// that starts with a dash from being read as an option.
+///
+/// Every option value is attached to its option as one `--name=value` argument
+/// (`--device=<device>`, `--latitude=-33.8`, `--name=-Lab`): devicectl reads a separate value that
+/// starts with a dash as the next option and rejects the command with "Missing value".
 ///
 /// Operations that never end on their own (`--console`, `observe`, `monitor`, `sync-with-host`,
 /// `screenrecording` without a duration, `appResize start`) are still plain argv; the caller decides
@@ -89,7 +93,7 @@ public struct DeviceCtl: RunnableCommandFamily {
 
     // MARK: - Output options
 
-    /// `--json-output <path>`: writes the machine-readable result to `path`; `-` writes it to stdout.
+    /// `--json-output=<path>`: writes the machine-readable result to `path`; `-` writes it to stdout.
     /// `nil` removes it.
     ///
     /// A failed command still writes its JSON, including an `error` object with the CoreDevice
@@ -99,7 +103,7 @@ public struct DeviceCtl: RunnableCommandFamily {
         modified(self) { $0.jsonOutputPath = path }
     }
 
-    /// `--timeout <seconds>`: fails the command once it runs longer than `seconds`. `nil` removes it.
+    /// `--timeout=<seconds>`: fails the command once it runs longer than `seconds`. `nil` removes it.
     ///
     /// Named apart from SwiftyShell's `timeout(_:)`, which limits how long the process may run on the
     /// host side.
@@ -122,7 +126,7 @@ public struct DeviceCtl: RunnableCommandFamily {
         modified(self) { $0.omitDeprecatedFields = enabled }
     }
 
-    /// `--log-output <path>`: writes everything otherwise sent to stdout and stderr to `path`. `nil`
+    /// `--log-output=<path>`: writes everything otherwise sent to stdout and stderr to `path`. `nil`
     /// removes it.
     public func logOutput(_ path: String?) -> Self {
         modified(self) { $0.logOutputPath = path }
@@ -150,12 +154,12 @@ public struct DeviceCtl: RunnableCommandFamily {
     public func command() -> Command {
         modified(spec) { built in
             var arguments = ArgumentList(built.arguments)
-            arguments.option("--json-output", jsonOutputPath)
-            arguments.option("--timeout", timeoutSeconds)
+            arguments.attach("--json-output", jsonOutputPath)
+            arguments.attach("--timeout", timeoutSeconds)
             arguments.flag("--quiet", quietEnabled)
             arguments.flag("--verbose", verboseEnabled)
             arguments.flag("--omit-deprecated-fields-in-json", omitDeprecatedFields)
-            arguments.option("--log-output", logOutputPath)
+            arguments.attach("--log-output", logOutputPath)
             arguments.append(contentsOf: built.trailingArguments)
             if !positionals.isEmpty {
                 arguments.append("--")
@@ -177,10 +181,10 @@ public struct DeviceCtl: RunnableCommandFamily {
         }
     }
 
-    /// Selects an operation on one device: `<path> --device <device> <options> [-- <positionals>]`.
+    /// Selects an operation on one device: `<path> --device=<device> <options> [-- <positionals>]`.
     func deviceOperation(_ path: [String], device: String, _ options: [String] = [], positionals: [String] = []) -> Self {
         var arguments = ArgumentList(path)
-        arguments.option("--device", device)
+        arguments.attach("--device", device)
         arguments.append(contentsOf: options)
         return select(arguments.arguments, positionals: positionals)
     }

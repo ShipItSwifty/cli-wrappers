@@ -133,10 +133,18 @@ struct SimctlTests {
             ({ @Sendable in $0.push(device: "U", bundleID: "b", path: "-") }, ["push", "U", "b", "-"]),
             ({ @Sendable in $0.notifyPost(device: "U", notification: "n") }, ["notify_post", "U", "n"]),
             (
-                { @Sendable in $0.privacy(device: "U", action: .grant, service: .photos, bundleID: "b") },
+                { @Sendable in $0.privacy(device: "U", action: .grant(bundleID: "b"), service: .photos) },
                 ["privacy", "U", "grant", "photos", "b"]
             ),
-            ({ @Sendable in $0.privacy(device: "U", action: .reset, service: .all) }, ["privacy", "U", "reset", "all"]),
+            (
+                { @Sendable in $0.privacy(device: "U", action: .revoke(bundleID: "b"), service: .location) },
+                ["privacy", "U", "revoke", "location", "b"]
+            ),
+            (
+                { @Sendable in $0.privacy(device: "U", action: .reset(bundleID: "b"), service: .contacts) },
+                ["privacy", "U", "reset", "contacts", "b"]
+            ),
+            ({ @Sendable in $0.privacy(device: "U", action: .reset(), service: .all) }, ["privacy", "U", "reset", "all"]),
             ({ @Sendable in $0.statusBar(device: "U", .clear) }, ["status_bar", "U", "clear"]),
             ({ @Sendable in $0.ui(device: "U", .appearance(.dark)) }, ["ui", "U", "appearance", "dark"]),
             ({ @Sendable in $0.location(device: "U", .list) }, ["location", "U", "list"]),
@@ -225,6 +233,33 @@ struct SimctlTests {
         #expect(Self.argv(boot.trailingArguments(["--a"]).trailingArguments(["--b", "c"])) == ["simctl", "boot", "U", "--b", "c"])
         #expect(Self.argv(boot.trailingArguments(["--a"]).trailingArguments([])) == ["simctl", "boot", "U"])
         #expect(Self.argv(Self.simctl().deviceSet("/s").custom(["x"]).trailingArguments(["y"])) == ["simctl", "--set", "/s", "x", "y"])
+    }
+
+    @Test("Trailing arguments reach simctl, not the launched app or spawned executable")
+    func trailingArgumentsBeforeAppArguments() {
+        #expect(
+            Self.argv(Self.simctl().launch(device: "U", bundleID: "b", arguments: ["-x"]).trailingArguments(["--stdout=/o"])) == [
+                "simctl", "launch", "--stdout=/o", "U", "b", "-x",
+            ])
+        #expect(
+            Self.argv(
+                Self.simctl().launch(device: "U", bundleID: "b", arguments: ["-x"], terminateRunning: true)
+                    .trailingArguments(["--future-flag"])) == [
+                    "simctl", "launch", "--terminate-running-process", "--future-flag", "U", "b", "-x",
+                ])
+        #expect(
+            Self.argv(
+                Self.simctl().command(.spawnProcess(device: "U", executable: "log", arguments: ["show"])).trailingArguments(["--standalone"]
+                ))
+                == ["simctl", "spawn", "--standalone", "U", "log", "show"])
+        #expect(
+            Self.argv(Self.simctl().launch(device: "U", bundleID: "b", arguments: ["-x"]).trailingArguments(["--a"]).boot(device: "V")) == [
+                "simctl", "boot", "V",
+            ])
+        #expect(
+            SimctlCommand.launch(device: "U", bundleID: "b", arguments: ["-x"], terminateRunning: true).arguments == [
+                "launch", "--terminate-running-process", "U", "b", "-x",
+            ])
     }
 
     @Test("Empty lists add nothing")
@@ -351,7 +386,12 @@ struct SimctlValueTests {
     func rawValues() {
         #expect(SimctlListTarget.allCases.map(\.rawValue) == ["devices", "devicetypes", "runtimes", "pairs"])
         #expect(SimctlArchitecture.allCases.map(\.rawValue) == ["arm64", "x86_64"])
-        #expect(SimctlPrivacyAction.allCases.map(\.rawValue) == ["grant", "revoke", "reset"])
+        #expect(
+            [SimctlPrivacyAction.grant(bundleID: "b"), .revoke(bundleID: "b"), .reset()].map(\.name) == ["grant", "revoke", "reset"])
+        #expect(
+            [SimctlPrivacyAction.grant(bundleID: "a"), .revoke(bundleID: "b"), .reset(bundleID: "c"), .reset()].map(\.bundleID) == [
+                "a", "b", "c", nil,
+            ])
         #expect(
             [
                 SimctlPrivacyService.all, .calendar, .contactsLimited, .contacts, .location, .locationAlways, .photosAdd, .photos,

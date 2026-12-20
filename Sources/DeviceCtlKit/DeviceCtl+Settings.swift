@@ -9,11 +9,11 @@ extension DeviceCtl {
     /// display options. Fields left `nil` are not changed.
     ///
     /// ```swift
-    /// let darkMode = DeviceCtl(context: shell).appearance(DeviceCtlAppearanceSettings(mode: .dark), device: udid)
+    /// let darkMode = DeviceCtl(context: shell).appearance(device: udid, DeviceCtlAppearanceSettings(mode: .dark))
     /// ```
     ///
     /// **Mutating**.
-    public func appearance(_ settings: DeviceCtlAppearanceSettings, device: String) -> Self {
+    public func appearance(device: String, _ settings: DeviceCtlAppearanceSettings) -> Self {
         deviceOperation(["device", "settings", "appearance"], device: device, settings.arguments)
     }
 
@@ -23,21 +23,21 @@ extension DeviceCtl {
     ///
     /// - Parameters:
     ///   - device: The device's identifier, ECID, serial number, UDID, name, or DNS name.
-    ///   - output: `systemDefault`, or an identifier from ``listAudioDevices()`` (`--output-device`).
-    ///   - input: `systemDefault`, or an identifier from ``listAudioDevices()`` (`--input-device`).
+    ///   - outputDevice: `systemDefault`, or an identifier from ``listAudioDevices()`` (`--output-device`).
+    ///   - inputDevice: `systemDefault`, or an identifier from ``listAudioDevices()`` (`--input-device`).
     ///   - volume: 0 to 100 (`--volume`).
-    public func audio(device: String, output: String? = nil, input: String? = nil, volume: Int? = nil) -> Self {
+    public func audio(device: String, outputDevice: String? = nil, inputDevice: String? = nil, volume: Int? = nil) -> Self {
         var values = ArgumentList()
-        values.option("--output-device", output)
-        values.option("--input-device", input)
-        values.option("--volume", volume)
+        values.attach("--output-device", outputDevice)
+        values.attach("--input-device", inputDevice)
+        values.attach("--volume", volume)
         return deviceOperation(["device", "settings", "audio"], device: device, values.arguments)
     }
 
     /// `device settings biometrics`. ``DeviceCtlBiometricsAction/query`` only reports enrolment.
     ///
     /// **Mutating** unless `action` is ``DeviceCtlBiometricsAction/query``.
-    public func biometrics(_ action: DeviceCtlBiometricsAction = .query, device: String) -> Self {
+    public func biometrics(device: String, _ action: DeviceCtlBiometricsAction = .query) -> Self {
         deviceOperation(["device", "settings", "biometrics"], device: device, action.arguments)
     }
 
@@ -46,21 +46,21 @@ extension DeviceCtl {
     /// **Mutating**.
     ///
     /// - Parameters:
-    ///   - action: Whether to show or hide StandBy.
     ///   - device: The device's identifier, ECID, serial number, UDID, name, or DNS name.
+    ///   - action: Whether to show or hide StandBy.
     ///   - duration: Seconds to hold StandBy before dismissing it (`--duration`). Without it
     ///     the command returns at once, and StandBy persists only on devices that sustain it without
     ///     a client.
-    public func standby(_ action: DeviceCtlStandbyAction, device: String, duration: Double? = nil) -> Self {
+    public func standby(device: String, _ action: DeviceCtlStandbyAction, duration: Double? = nil) -> Self {
         var values = ArgumentList(["--\(action.rawValue)"])
-        values.option("--duration", duration)
+        values.attach("--duration", duration)
         return deviceOperation(["device", "settings", "standby"], device: device, values.arguments)
     }
 
     /// `device settings voiceover --enable|--disable`: enables or disables VoiceOver.
     ///
     /// **Mutating**.
-    public func voiceOver(enabled: Bool, device: String) -> Self {
+    public func voiceOver(device: String, enabled: Bool) -> Self {
         deviceOperation(["device", "settings", "voiceover"], device: device, [enabled ? "--enable" : "--disable"])
     }
 
@@ -78,18 +78,18 @@ extension DeviceCtl {
         deviceOperation(["device", "orientation", "get"], device: device)
     }
 
-    /// `device orientation set --device <device> -- <orientation>`.
+    /// `device orientation set --device=<device> -- <orientation>`.
     ///
     /// **Mutating**.
-    public func setOrientation(_ orientation: DeviceCtlOrientation, device: String) -> Self {
+    public func setOrientation(device: String, _ orientation: DeviceCtlOrientation) -> Self {
         deviceOperation(["device", "orientation", "set"], device: device, positionals: [orientation.rawValue])
     }
 
-    /// `device orientation rotate --device <device> -- <direction>`: rotates relative to the current
+    /// `device orientation rotate --device=<device> -- <direction>`: rotates relative to the current
     /// orientation.
     ///
     /// **Mutating**.
-    public func rotate(_ direction: DeviceCtlRotationDirection, device: String) -> Self {
+    public func rotate(device: String, _ direction: DeviceCtlRotationDirection) -> Self {
         deviceOperation(["device", "orientation", "rotate"], device: device, positionals: [direction.rawValue])
     }
 
@@ -109,8 +109,8 @@ extension DeviceCtl {
     ///   - preferredSize: `<width>x<height>`, e.g. `800x600` (`--preferred-size`).
     ///   - cornerRadius: devicectl defaults to 0 (`--corner-radius`).
     public func setAppResize(device: String, preferredSize: String, cornerRadius: Double? = nil) -> Self {
-        var values = ArgumentList(["--preferred-size", preferredSize])
-        values.option("--corner-radius", cornerRadius)
+        var values = ArgumentList(["--preferred-size=\(preferredSize)"])
+        values.attach("--corner-radius", cornerRadius)
         return deviceOperation(["device", "appResize", "set"], device: device, values.arguments)
     }
 
@@ -125,8 +125,8 @@ extension DeviceCtl {
     ///   - cornerRadius: devicectl defaults to 0 (`--corner-radius`).
     public func startAppResize(device: String, preferredSize: String? = nil, cornerRadius: Double? = nil) -> Self {
         var values = ArgumentList()
-        values.option("--preferred-size", preferredSize)
-        values.option("--corner-radius", cornerRadius)
+        values.attach("--preferred-size", preferredSize)
+        values.attach("--corner-radius", cornerRadius)
         return deviceOperation(["device", "appResize", "start"], device: device, values.arguments)
     }
 
@@ -143,16 +143,16 @@ extension DeviceCtl {
     ///     (`--wait-for-device`).
     public func reboot(device: String, style: DeviceCtlRebootStyle? = nil, waitForDevice: Bool = false) -> Self {
         var values = ArgumentList()
-        values.option("--style", style?.rawValue)
+        values.attach("--style", style?.rawValue)
         values.flag("--wait-for-device", waitForDevice)
         return deviceOperation(["device", "reboot"], device: device, values.arguments)
     }
 
-    /// `device rename --device <device> --name <name>`.
+    /// `device rename --device=<device> --name=<name>`.
     ///
     /// **Mutating**.
     public func rename(device: String, name: String) -> Self {
-        deviceOperation(["device", "rename"], device: device, ["--name", name])
+        deviceOperation(["device", "rename"], device: device, ["--name=\(name)"])
     }
 
     /// `device sysdiagnose`: gathers a sysdiagnose. devicectl rejects `--json-output -` here.
@@ -164,7 +164,7 @@ extension DeviceCtl {
     ///   - dryRunOnly: Ask sysdiagnose not to collect anything, for testing (`--dry-run-only`).
     public func sysdiagnose(device: String, destination: String? = nil, gatherFullLogs: Bool = false, dryRunOnly: Bool = false) -> Self {
         var values = ArgumentList()
-        values.option("--destination", destination)
+        values.attach("--destination", destination)
         values.flag("--gather-full-logs", gatherFullLogs)
         values.flag("--dry-run-only", dryRunOnly)
         return deviceOperation(["device", "sysdiagnose"], device: device, values.arguments)

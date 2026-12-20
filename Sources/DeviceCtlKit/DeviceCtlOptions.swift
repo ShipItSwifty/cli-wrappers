@@ -23,7 +23,7 @@ public struct DeviceCtlColumnOptions: Sendable, Equatable, Hashable {
     /// The arguments these options render.
     public var arguments: [String] {
         var values = ArgumentList()
-        values.repeated("--columns", columns)
+        values.attachEach("--columns", columns)
         values.flag("--hide-default-columns", hideDefaultColumns)
         values.flag("--hide-headers", hideHeaders)
         return values.arguments
@@ -59,9 +59,9 @@ public struct DeviceCtlFilterOptions: Sendable, Equatable, Hashable {
     /// The arguments these options render.
     public var arguments: [String] {
         var values = ArgumentList()
-        values.option("--search", search)
-        values.option("--filter", filter)
-        values.option("--sort-by", sortBy)
+        values.attach("--search", search)
+        values.attach("--filter", filter)
+        values.attach("--sort-by", sortBy)
         values.append(contentsOf: columns.arguments)
         return values.arguments
     }
@@ -106,8 +106,8 @@ public struct DeviceCtlFileDomain: Sendable, Equatable, Hashable {
 
     /// The arguments this domain renders.
     public var arguments: [String] {
-        var values = ArgumentList(["--domain-type", kind.rawValue])
-        values.option("--domain-identifier", identifier)
+        var values = ArgumentList(["--domain-type=\(kind.rawValue)"])
+        values.attach("--domain-identifier", identifier)
         return values.arguments
     }
 }
@@ -129,8 +129,8 @@ public struct DeviceCtlCopyOptions: Sendable, Equatable, Hashable {
     /// The arguments these options render.
     public var arguments: [String] {
         var values = ArgumentList()
-        values.option("--user", user)
-        values.trueFalse("--remove-existing-content", removeExistingContent)
+        values.attach("--user", user)
+        values.attachTrueFalse("--remove-existing-content", removeExistingContent)
         return values.arguments
     }
 }
@@ -189,7 +189,7 @@ public struct DeviceCtlAppListOptions: Sendable, Equatable, Hashable {
     }
 }
 
-/// The launch options beyond those ``DeviceCtl/launch(bundleID:device:terminateExisting:console:startStopped:environment:payloadURL:options:arguments:)``
+/// The launch options beyond those ``DeviceCtl/launch(device:bundleID:terminateExisting:console:startStopped:environment:payloadURL:options:arguments:)``
 /// takes directly. `nil` and `false` leave devicectl's default.
 public struct DeviceCtlLaunchOptions: Sendable, Equatable, Hashable {
     /// The user id or name to run as (`--user`).
@@ -242,12 +242,12 @@ public struct DeviceCtlLaunchOptions: Sendable, Equatable, Hashable {
     /// The arguments these options render.
     public var arguments: [String] {
         var values = ArgumentList()
-        values.option("--user", user)
-        values.option("--working-directory", workingDirectory)
-        values.option("--arch", architecture)
+        values.attach("--user", user)
+        values.attach("--working-directory", workingDirectory)
+        values.attach("--arch", architecture)
         values.toggle("activate", activate)
-        values.option("--display", display)
-        values.option("--launch-persistent-identifier", launchPersistentIdentifier)
+        values.attach("--display", display)
+        values.attach("--launch-persistent-identifier", launchPersistentIdentifier)
         values.append(contentsOf: sanitizer?.arguments ?? [])
         values.flag("--ubsan-enabled", ubsanEnabled)
         values.flag("--background-content-fetching-enabled", backgroundContentFetchingEnabled)
@@ -293,7 +293,7 @@ public struct DeviceCtlOpenURLOptions: Sendable, Equatable, Hashable {
         var values = ArgumentList()
         values.toggle("activate", activate)
         values.flag("--terminate-existing", terminateExisting)
-        values.option("--display", display)
+        values.attach("--display", display)
         return values.arguments
     }
 }
@@ -308,77 +308,94 @@ public enum DeviceCtlAppReference: Sendable, Equatable, Hashable {
     /// The arguments this reference renders.
     public var arguments: [String] {
         switch self {
-        case .bundleID(let bundleID): ["--app-bundle-id", bundleID]
-        case .path(let path): ["--app-path", path]
+        case .bundleID(let bundleID): ["--app-bundle-id=\(bundleID)"]
+        case .path(let path): ["--app-path=\(path)"]
         }
     }
 }
 
-/// A signal for `device process signal --signal`: the Darwin signals `man signal` lists, all of
-/// which devicectl accepts by name.
-public enum DeviceCtlSignal: String, Sendable, Equatable, Hashable, CaseIterable {
-    /// Terminal line hangup.
-    case sighup = "SIGHUP"
-    /// Interrupt program.
-    case sigint = "SIGINT"
-    /// Quit program.
-    case sigquit = "SIGQUIT"
-    /// Illegal instruction.
-    case sigill = "SIGILL"
-    /// Trace trap.
-    case sigtrap = "SIGTRAP"
-    /// Abort program.
-    case sigabrt = "SIGABRT"
-    /// Emulate instruction executed.
-    case sigemt = "SIGEMT"
-    /// Floating-point exception.
-    case sigfpe = "SIGFPE"
-    /// Kill program; cannot be caught or ignored.
-    case sigkill = "SIGKILL"
-    /// Bus error.
-    case sigbus = "SIGBUS"
-    /// Segmentation violation.
-    case sigsegv = "SIGSEGV"
-    /// Non-existent system call invoked.
-    case sigsys = "SIGSYS"
-    /// Write on a pipe with no reader.
-    case sigpipe = "SIGPIPE"
-    /// Real-time timer expired.
-    case sigalrm = "SIGALRM"
-    /// Software termination signal.
-    case sigterm = "SIGTERM"
-    /// Urgent condition present on socket.
-    case sigurg = "SIGURG"
-    /// Stop; cannot be caught or ignored.
-    case sigstop = "SIGSTOP"
-    /// Stop signal generated from keyboard.
-    case sigtstp = "SIGTSTP"
-    /// Continue after stop.
-    case sigcont = "SIGCONT"
-    /// Child status has changed.
-    case sigchld = "SIGCHLD"
-    /// Background read attempted from control terminal.
-    case sigttin = "SIGTTIN"
-    /// Background write attempted to control terminal.
-    case sigttou = "SIGTTOU"
-    /// I/O is possible on a descriptor.
-    case sigio = "SIGIO"
-    /// CPU time limit exceeded.
-    case sigxcpu = "SIGXCPU"
-    /// File size limit exceeded.
-    case sigxfsz = "SIGXFSZ"
-    /// Virtual time alarm.
-    case sigvtalrm = "SIGVTALRM"
-    /// Profiling timer alarm.
-    case sigprof = "SIGPROF"
-    /// Window size change.
-    case sigwinch = "SIGWINCH"
-    /// Status request from keyboard.
-    case siginfo = "SIGINFO"
-    /// User defined signal 1.
-    case sigusr1 = "SIGUSR1"
-    /// User defined signal 2.
-    case sigusr2 = "SIGUSR2"
+/// A signal for `device process signal --signal`: a Darwin signal name from `man signal`, or a
+/// signal number.
+///
+/// devicectl accepts a name with its `SIG` prefix (`SIGKILL`) or a number (`9`), and rejects a name
+/// without the prefix (`KILL`). The static members are the 31 signals `man signal` lists; use
+/// ``init(number:)`` for a number, or ``init(_:)`` for another name.
+public struct DeviceCtlSignal: Sendable, Equatable, Hashable {
+    /// The value passed to `--signal`, such as `SIGTERM` or `9`.
+    public let rawValue: String
+
+    /// Creates a signal from a name or number the static members do not model.
+    public init(_ rawValue: String) {
+        self.rawValue = rawValue
+    }
+
+    /// Creates a signal from its number, such as `9` for `SIGKILL`.
+    public init(number: Int32) {
+        self.rawValue = String(number)
+    }
+
+    /// `SIGHUP`: terminal line hangup.
+    public static let sighup = Self("SIGHUP")
+    /// `SIGINT`: interrupt program.
+    public static let sigint = Self("SIGINT")
+    /// `SIGQUIT`: quit program.
+    public static let sigquit = Self("SIGQUIT")
+    /// `SIGILL`: illegal instruction.
+    public static let sigill = Self("SIGILL")
+    /// `SIGTRAP`: trace trap.
+    public static let sigtrap = Self("SIGTRAP")
+    /// `SIGABRT`: abort program.
+    public static let sigabrt = Self("SIGABRT")
+    /// `SIGEMT`: emulate instruction executed.
+    public static let sigemt = Self("SIGEMT")
+    /// `SIGFPE`: floating-point exception.
+    public static let sigfpe = Self("SIGFPE")
+    /// `SIGKILL`: kill program; cannot be caught or ignored.
+    public static let sigkill = Self("SIGKILL")
+    /// `SIGBUS`: bus error.
+    public static let sigbus = Self("SIGBUS")
+    /// `SIGSEGV`: segmentation violation.
+    public static let sigsegv = Self("SIGSEGV")
+    /// `SIGSYS`: non-existent system call invoked.
+    public static let sigsys = Self("SIGSYS")
+    /// `SIGPIPE`: write on a pipe with no reader.
+    public static let sigpipe = Self("SIGPIPE")
+    /// `SIGALRM`: real-time timer expired.
+    public static let sigalrm = Self("SIGALRM")
+    /// `SIGTERM`: software termination signal.
+    public static let sigterm = Self("SIGTERM")
+    /// `SIGURG`: urgent condition present on socket.
+    public static let sigurg = Self("SIGURG")
+    /// `SIGSTOP`: stop; cannot be caught or ignored.
+    public static let sigstop = Self("SIGSTOP")
+    /// `SIGTSTP`: stop signal generated from keyboard.
+    public static let sigtstp = Self("SIGTSTP")
+    /// `SIGCONT`: continue after stop.
+    public static let sigcont = Self("SIGCONT")
+    /// `SIGCHLD`: child status has changed.
+    public static let sigchld = Self("SIGCHLD")
+    /// `SIGTTIN`: background read attempted from control terminal.
+    public static let sigttin = Self("SIGTTIN")
+    /// `SIGTTOU`: background write attempted to control terminal.
+    public static let sigttou = Self("SIGTTOU")
+    /// `SIGIO`: I/O is possible on a descriptor.
+    public static let sigio = Self("SIGIO")
+    /// `SIGXCPU`: CPU time limit exceeded.
+    public static let sigxcpu = Self("SIGXCPU")
+    /// `SIGXFSZ`: file size limit exceeded.
+    public static let sigxfsz = Self("SIGXFSZ")
+    /// `SIGVTALRM`: virtual time alarm.
+    public static let sigvtalrm = Self("SIGVTALRM")
+    /// `SIGPROF`: profiling timer alarm.
+    public static let sigprof = Self("SIGPROF")
+    /// `SIGWINCH`: window size change.
+    public static let sigwinch = Self("SIGWINCH")
+    /// `SIGINFO`: status request from keyboard.
+    public static let siginfo = Self("SIGINFO")
+    /// `SIGUSR1`: user defined signal 1.
+    public static let sigusr1 = Self("SIGUSR1")
+    /// `SIGUSR2`: user defined signal 2.
+    public static let sigusr2 = Self("SIGUSR2")
 }
 
 // MARK: - Capture
@@ -521,18 +538,18 @@ public struct DeviceCtlAppearanceSettings: Sendable, Equatable, Hashable {
     /// The arguments these settings render.
     public var arguments: [String] {
         var values = ArgumentList()
-        values.option("--mode", mode?.rawValue)
-        values.option("--look-and-feel", lookAndFeel?.rawValue)
-        values.option("--text-size", textSize?.rawValue)
-        values.onOff("--larger-accessibility-sizes", largerAccessibilitySizes)
-        values.onOff("--increase-contrast", increaseContrast)
-        values.onOff("--reduce-motion", reduceMotion)
-        values.onOff("--reduce-transparency", reduceTransparency)
-        values.onOff("--show-borders", showBorders)
-        values.option("--liquid-glass-opacity", liquidGlassOpacity)
-        values.onOff("--color-filter", colorFilter)
-        values.option("--color-filter-type", colorFilterType?.rawValue)
-        values.option("--color-filter-intensity", colorFilterIntensity)
+        values.attach("--mode", mode?.rawValue)
+        values.attach("--look-and-feel", lookAndFeel?.rawValue)
+        values.attach("--text-size", textSize?.rawValue)
+        values.attachOnOff("--larger-accessibility-sizes", largerAccessibilitySizes)
+        values.attachOnOff("--increase-contrast", increaseContrast)
+        values.attachOnOff("--reduce-motion", reduceMotion)
+        values.attachOnOff("--reduce-transparency", reduceTransparency)
+        values.attachOnOff("--show-borders", showBorders)
+        values.attach("--liquid-glass-opacity", liquidGlassOpacity)
+        values.attachOnOff("--color-filter", colorFilter)
+        values.attach("--color-filter-type", colorFilterType?.rawValue)
+        values.attach("--color-filter-intensity", colorFilterIntensity)
         return values.arguments
     }
 }
@@ -610,9 +627,9 @@ public enum DeviceCtlRebootStyle: String, Sendable, Equatable, Hashable, CaseIte
 public enum DeviceCtlLocationRoute: Sendable, Equatable, Hashable {
     /// How often the simulated location updates (`--mode`).
     public enum Pacing: Sendable, Equatable, Hashable {
-        /// After travelling this many meters (`--mode distance --distance <meters>`).
+        /// After travelling this many meters (`--mode=distance --distance=<meters>`).
         case distance(meters: Double)
-        /// After this many seconds (`--mode interval --interval <seconds>`).
+        /// After this many seconds (`--mode=interval --interval=<seconds>`).
         case interval(seconds: Double)
     }
 
@@ -642,20 +659,19 @@ public enum DeviceCtlLocationRoute: Sendable, Equatable, Hashable {
     public var arguments: [String] {
         switch self {
         case .file(let path):
-            return ["--route-file", path]
+            return ["--route-file=\(path)"]
         case .waypoints(let waypoints, let pacing, let speed):
             var values = ArgumentList()
             switch pacing {
             case .distance(let meters):
-                values.option("--mode", "distance")
-                values.option("--distance", meters)
+                values.attach("--mode", "distance")
+                values.attach("--distance", meters)
             case .interval(let seconds):
-                values.option("--mode", "interval")
-                values.option("--interval", seconds)
+                values.attach("--mode", "interval")
+                values.attach("--interval", seconds)
             }
-            values.option("--speed", speed)
-            values.append("--waypoints")
-            values.append(contentsOf: waypoints.map(\.argument))
+            values.attach("--speed", speed)
+            values.attachEach("--waypoints", waypoints.map(\.argument))
             return values.arguments
         }
     }
@@ -765,14 +781,14 @@ public struct DeviceCtlStatusBarOverride: Sendable, Equatable, Hashable {
     /// The arguments this override renders.
     public var arguments: [String] {
         var values = ArgumentList()
-        values.option("--time", time)
-        values.option("--data-network", dataNetwork?.rawValue)
-        values.option("--wifi-mode", wifiMode?.rawValue)
-        values.option("--wifi-strength", wifiStrength)
-        values.option("--cellular-mode", cellularMode?.rawValue)
-        values.option("--cellular-strength", cellularStrength)
-        values.option("--battery-state", batteryState?.rawValue)
-        values.option("--battery-level", batteryLevel)
+        values.attach("--time", time)
+        values.attach("--data-network", dataNetwork?.rawValue)
+        values.attach("--wifi-mode", wifiMode?.rawValue)
+        values.attach("--wifi-strength", wifiStrength)
+        values.attach("--cellular-mode", cellularMode?.rawValue)
+        values.attach("--cellular-strength", cellularStrength)
+        values.attach("--battery-state", batteryState?.rawValue)
+        values.attach("--battery-level", batteryLevel)
         values.flag("--battery-failing-to-charge", batteryFailingToCharge)
         return values.arguments
     }
@@ -835,10 +851,10 @@ public struct DeviceCtlPasteboardTransfer: Sendable, Equatable, Hashable {
     /// The arguments these options render.
     public var arguments: [String] {
         var values = ArgumentList()
-        values.option("--data-policy", dataPolicy?.rawValue)
-        values.option("--data-threshold-bytes", dataThresholdBytes)
-        values.option("--device-pasteboard", devicePasteboard)
-        values.option("--host-pasteboard", hostPasteboard)
+        values.attach("--data-policy", dataPolicy?.rawValue)
+        values.attach("--data-threshold-bytes", dataThresholdBytes)
+        values.attach("--device-pasteboard", devicePasteboard)
+        values.attach("--host-pasteboard", hostPasteboard)
         return values.arguments
     }
 }
@@ -883,13 +899,13 @@ public struct DeviceCtlPasteboardSync: Sendable, Equatable, Hashable {
     /// The arguments these options render.
     public var arguments: [String] {
         var values = ArgumentList()
-        values.option("--session-timeout", sessionTimeout)
-        values.option("--device-pasteboard", devicePasteboard)
-        values.option("--host-pasteboard", hostPasteboard)
-        values.option("--data-policy", dataPolicy?.rawValue)
-        values.option("--data-policy-from-device", dataPolicyFromDevice?.rawValue)
-        values.option("--data-policy-to-device", dataPolicyToDevice?.rawValue)
-        values.option("--data-threshold-bytes", dataThresholdBytes)
+        values.attach("--session-timeout", sessionTimeout)
+        values.attach("--device-pasteboard", devicePasteboard)
+        values.attach("--host-pasteboard", hostPasteboard)
+        values.attach("--data-policy", dataPolicy?.rawValue)
+        values.attach("--data-policy-from-device", dataPolicyFromDevice?.rawValue)
+        values.attach("--data-policy-to-device", dataPolicyToDevice?.rawValue)
+        values.attach("--data-threshold-bytes", dataThresholdBytes)
         return values.arguments
     }
 }

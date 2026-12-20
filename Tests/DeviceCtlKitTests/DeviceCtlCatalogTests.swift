@@ -42,12 +42,12 @@ private let catalog: [CatalogEntry] = {
         entry(
             "device copy from",
             xcrunDeviceCtl().copyFromDevice(
-                source: "a", device: d, domain: domain, destination: "/tmp/x", options: .init(user: "mobile", removeExistingContent: false))
+                device: d, source: "a", domain: domain, destination: "/tmp/x", options: .init(user: "mobile", removeExistingContent: false))
         ),
         entry(
             "device copy to",
             xcrunDeviceCtl().copyToDevice(
-                sources: ["/tmp/a", "/tmp/b"], device: d, domain: domain, destination: "x",
+                device: d, sources: ["/tmp/a", "/tmp/b"], domain: domain, destination: "x",
                 options: .init(user: "mobile", removeExistingContent: true))),
         entry(
             "device info appIcon",
@@ -83,12 +83,12 @@ private let catalog: [CatalogEntry] = {
         entry(
             "device install app",
             xcrunDeviceCtl().install(
-                path: "/tmp/-A.app", device: d, columns: .init(columns: ["*"], hideDefaultColumns: true, hideHeaders: true))),
-        entry("device notification observe", xcrunDeviceCtl().observeNotifications(["a", "b"], device: d, sessionTimeout: 5)),
-        entry("device notification post", xcrunDeviceCtl().postNotifications(["a", "b"], device: d)),
+                device: d, path: "/tmp/-A.app", columns: .init(columns: ["*"], hideDefaultColumns: true, hideHeaders: true))),
+        entry("device notification observe", xcrunDeviceCtl().observeNotifications(device: d, names: ["a", "b"], sessionTimeout: 5)),
+        entry("device notification post", xcrunDeviceCtl().postNotifications(device: d, names: ["a", "b"])),
         entry("device orientation get", xcrunDeviceCtl().orientation(device: d)),
-        entry("device orientation rotate", xcrunDeviceCtl().rotate(.left, device: d)),
-        entry("device orientation set", xcrunDeviceCtl().setOrientation(.portraitUpsideDown, device: d)),
+        entry("device orientation rotate", xcrunDeviceCtl().rotate(device: d, .left)),
+        entry("device orientation set", xcrunDeviceCtl().setOrientation(device: d, .portraitUpsideDown)),
         entry("device pairings list", xcrunDeviceCtl().listPairings(device: d, filter: .init(search: "s"))),
         entry("device pairings pair", xcrunDeviceCtl().pairWatches(phone: d, watches: [d, d])),
         entry("device pairings set-active", xcrunDeviceCtl().setActivePairing(phone: d, watch: d)),
@@ -119,29 +119,31 @@ private let catalog: [CatalogEntry] = {
             xcrunDeviceCtl().pasteboardTransferToDevice(
                 device: d,
                 options: .init(dataPolicy: .thresholdData, dataThresholdBytes: 8, devicePasteboard: "general", hostPasteboard: "general"))),
-        entry("device process awaitTermination", xcrunDeviceCtl().awaitTermination(pid: 1, device: d)),
+        entry("device process awaitTermination", xcrunDeviceCtl().awaitTermination(device: d, pid: 1)),
         entry(
             "device process launch",
             xcrunDeviceCtl().launch(
-                bundleID: "com.example.app", device: d, terminateExisting: true, console: true, startStopped: true, environment: ["K": "V"],
+                device: d, bundleID: "com.example.app", terminateExisting: true, console: true, startStopped: true, environment: ["K": "V"],
                 payloadURL: "app://x",
                 options: .init(
                     user: "501", workingDirectory: "/tmp", architecture: "arm64", activate: false, display: "U", sanitizer: .asan,
-                    ubsanEnabled: true, backgroundContentFetchingEnabled: true),
-                arguments: ["-v", "--timeout", "x"])),
+                    ubsanEnabled: true, backgroundContentFetchingEnabled: true), arguments: ["-v", "--timeout", "x"])),
         entry(
             "device process openURL",
-            xcrunDeviceCtl().openURL("exampleapp://x", device: d, options: .init(activate: false, terminateExisting: true, display: "U"))),
-        entry("device process resume", xcrunDeviceCtl().resume(pid: 1, device: d)),
-        entry("device process sendMemoryWarning", xcrunDeviceCtl().sendMemoryWarning(pid: 1, device: d)),
-        entry("device process signal", xcrunDeviceCtl().signal(.sigusr1, pid: 1, device: d)),
-        entry("device process suspend", xcrunDeviceCtl().suspend(pid: 1, device: d)),
-        entry("device process terminate", xcrunDeviceCtl().terminate(pid: 1, device: d, kill: true, wait: true, waitTimeout: 5)),
+            xcrunDeviceCtl().openURL(
+                device: d, url: "exampleapp://x", options: .init(activate: false, terminateExisting: true, display: "U"))),
+        entry("device process resume", xcrunDeviceCtl().resume(device: d, pid: 1)),
+        entry("device process sendMemoryWarning", xcrunDeviceCtl().sendMemoryWarning(device: d, pid: 1)),
+        entry("device process signal", xcrunDeviceCtl().signal(device: d, pid: 1, signal: .sigusr1)),
+        entry("device process suspend", xcrunDeviceCtl().suspend(device: d, pid: 1)),
+        entry("device process terminate", xcrunDeviceCtl().terminate(device: d, pid: 1, kill: true, wait: true, waitTimeout: 5)),
         entry(
             "device profile install",
-            xcrunDeviceCtl().installProfiles(["/tmp/a.mobileprovision"], device: d, type: .provisioning, replaceExisting: false)),
+            xcrunDeviceCtl().installProfiles(device: d, paths: ["/tmp/a.mobileprovision"], type: .provisioning, replaceExisting: false)),
         entry("device profile list", xcrunDeviceCtl().listProfiles(device: d, type: .configuration, filter: .init(search: "s"))),
-        entry("device profile remove", xcrunDeviceCtl().removeProfiles(["U"], device: d, type: .provisioning, forceRemoval: true)),
+        entry(
+            "device profile remove", xcrunDeviceCtl().removeProfiles(device: d, identifiers: ["U"], type: .provisioning, forceRemoval: true)
+        ),
         entry(
             "device profile validate",
             xcrunDeviceCtl().validateProfiles(["/tmp/devicectl-grammar-check-missing.mobileprovision"], type: .provisioning),
@@ -151,39 +153,44 @@ private let catalog: [CatalogEntry] = {
         entry(
             "device settings appearance",
             xcrunDeviceCtl().appearance(
+                device: d,
                 .init(
                     mode: .dark, lookAndFeel: .tinted, textSize: .accessibilityExtraLarge, largerAccessibilitySizes: true,
                     increaseContrast: true,
                     reduceMotion: true, reduceTransparency: true, showBorders: true, liquidGlassOpacity: 0.5, colorFilter: true,
-                    colorFilterType: .tritanopia, colorFilterIntensity: 0.5), device: d)),
-        entry("device settings audio", xcrunDeviceCtl().audio(device: d, output: "systemDefault", input: "systemDefault", volume: 10)),
-        entry("device settings biometrics", xcrunDeviceCtl().biometrics(.enable, device: d)),
+                    colorFilterType: .tritanopia, colorFilterIntensity: 0.5))),
+        entry(
+            "device settings audio",
+            xcrunDeviceCtl().audio(device: d, outputDevice: "systemDefault", inputDevice: "systemDefault", volume: 10)),
+        entry("device settings biometrics", xcrunDeviceCtl().biometrics(device: d, .enable)),
         entry("device settings reset", xcrunDeviceCtl().resetDevice(device: d)),
-        entry("device settings standby", xcrunDeviceCtl().standby(.show, device: d, duration: 1)),
-        entry("device settings voiceover", xcrunDeviceCtl().voiceOver(enabled: true, device: d)),
-        entry("device simulate biometrics", xcrunDeviceCtl().simulateBiometrics(.failure, device: d)),
+        entry("device settings standby", xcrunDeviceCtl().standby(device: d, .show, duration: 1)),
+        entry("device settings voiceover", xcrunDeviceCtl().voiceOver(device: d, enabled: true)),
+        entry("device simulate biometrics", xcrunDeviceCtl().simulateBiometrics(device: d, .failure)),
         entry("device simulate location clear", xcrunDeviceCtl().clearSimulatedLocation(device: d)),
-        entry("device simulate location coordinate", xcrunDeviceCtl().simulateLocation(latitude: -33.86, longitude: -122.03, device: d)),
+        entry("device simulate location coordinate", xcrunDeviceCtl().simulateLocation(device: d, latitude: -33.86, longitude: -122.03)),
         entry("device simulate location list", xcrunDeviceCtl().listLocationScenarios(device: d)),
         entry(
             "device simulate location route",
             xcrunDeviceCtl().simulateLocationRoute(
+                device: d,
                 .waypoints(
-                    [.init(latitude: -33.8, longitude: 151.2), .init(latitude: 3, longitude: -4)], pacing: .interval(seconds: 2), speed: 5),
-                device: d)),
+                    [.init(latitude: -33.8, longitude: 151.2), .init(latitude: 3, longitude: -4)], pacing: .interval(seconds: 2), speed: 5))
+        ),
         entry("device simulate shake", xcrunDeviceCtl().simulateShake(device: d)),
-        entry("device simulate location scenario", xcrunDeviceCtl().simulateLocationScenario("City Run", device: d)),
+        entry("device simulate location scenario", xcrunDeviceCtl().simulateLocationScenario(device: d, scenario: "City Run")),
         entry("device simulate statusBar clear", xcrunDeviceCtl().clearStatusBar(device: d)),
         entry(
             "device simulate statusBar override",
             xcrunDeviceCtl().overrideStatusBar(
+                device: d,
                 .init(
                     time: "9:41", dataNetwork: .fiveGUWB, wifiMode: .active, wifiStrength: 3, cellularMode: .active, cellularStrength: 5,
-                    batteryState: .charging, batteryLevel: 80, batteryFailingToCharge: true), device: d)),
-        entry("device simulate statusBar preset", xcrunDeviceCtl().applyStatusBarPreset(.noService, device: d)),
+                    batteryState: .charging, batteryLevel: 80, batteryFailingToCharge: true))),
+        entry("device simulate statusBar preset", xcrunDeviceCtl().applyStatusBarPreset(device: d, .noService)),
         entry("device simulate statusBar show", xcrunDeviceCtl().showStatusBar(device: d)),
         entry("device sysdiagnose", xcrunDeviceCtl().sysdiagnose(device: d, destination: "/tmp/x", gatherFullLogs: true, dryRunOnly: true)),
-        entry("device uninstall app", xcrunDeviceCtl().uninstall(bundleID: "com.example.app", device: d)),
+        entry("device uninstall app", xcrunDeviceCtl().uninstall(device: d, bundleID: "com.example.app")),
         entry("list audioDevices", xcrunDeviceCtl().listAudioDevices(), resolvesDevice: false),
         entry(
             "list devices",
@@ -207,7 +214,8 @@ private let catalog: [CatalogEntry] = {
         entry(
             "diagnose",
             xcrunDeviceCtl().diagnose(
-                finder: false, keepTempDirectory: true, archiveDestination: "/tmp/x.zip", archive: false, includeHostSysdiagnose: false),
+                devices: [d, d], finder: false, keepTempDirectory: true, archiveDestination: "/tmp/x.zip", archive: false,
+                includeHostSysdiagnose: false),
             resolvesDevice: false),
     ]
 }()

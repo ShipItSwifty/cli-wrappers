@@ -5,16 +5,20 @@ internal import WrapperSupport
 extension DeviceCtl {
     // MARK: - Location
 
-    /// `device simulate location coordinate`. The simulation lasts until cleared.
-    ///
-    /// The coordinates use the `--name=value` form: devicectl reads a separate `-122.03` as an
-    /// unknown option, so every western or southern coordinate would be rejected otherwise.
+    /// `device simulate location coordinate --device=<device> --latitude=<latitude> --longitude=<longitude>`.
+    /// The simulation lasts until cleared.
     ///
     /// **Mutating**.
-    public func simulateLocation(latitude: Double, longitude: Double, device: String) -> Self {
-        deviceOperation(
-            ["device", "simulate", "location", "coordinate"], device: device,
-            ["--latitude=\(fixedNotation(latitude))", "--longitude=\(fixedNotation(longitude))"])
+    ///
+    /// - Parameters:
+    ///   - device: The device's identifier, ECID, serial number, UDID, name, or DNS name.
+    ///   - latitude: Decimal degrees; negative in the southern hemisphere.
+    ///   - longitude: Decimal degrees; negative west of Greenwich.
+    public func simulateLocation(device: String, latitude: Double, longitude: Double) -> Self {
+        var values = ArgumentList()
+        values.attach("--latitude", latitude)
+        values.attach("--longitude", longitude)
+        return deviceOperation(["device", "simulate", "location", "coordinate"], device: device, values.arguments)
     }
 
     /// `device simulate location clear`.
@@ -32,20 +36,20 @@ extension DeviceCtl {
     /// `device simulate location route`: moves the device along waypoints.
     ///
     /// **Mutating**.
-    public func simulateLocationRoute(_ route: DeviceCtlLocationRoute, device: String) -> Self {
+    public func simulateLocationRoute(device: String, _ route: DeviceCtlLocationRoute) -> Self {
         deviceOperation(["device", "simulate", "location", "route"], device: device, route.arguments)
     }
 
-    /// `device simulate location scenario --device <device> -- <nameOrFile>`.
+    /// `device simulate location scenario --device=<device> -- <scenario>`.
     ///
     /// **Mutating**.
     ///
     /// - Parameters:
-    ///   - nameOrFile: A scenario from ``listLocationScenarios(device:)``, or the path of a
-    ///     scenario file inside the simulator runtime.
     ///   - device: The device's identifier, ECID, serial number, UDID, name, or DNS name.
-    public func simulateLocationScenario(_ nameOrFile: String, device: String) -> Self {
-        deviceOperation(["device", "simulate", "location", "scenario"], device: device, positionals: [nameOrFile])
+    ///   - scenario: A scenario name from ``listLocationScenarios(device:)``, or the path of a
+    ///     scenario file inside the simulator runtime.
+    public func simulateLocationScenario(device: String, scenario: String) -> Self {
+        deviceOperation(["device", "simulate", "location", "scenario"], device: device, positionals: [scenario])
     }
 
     // MARK: - Status bar
@@ -53,14 +57,14 @@ extension DeviceCtl {
     /// `device simulate statusBar override`. Overrides are cosmetic.
     ///
     /// **Mutating**.
-    public func overrideStatusBar(_ override: DeviceCtlStatusBarOverride, device: String) -> Self {
+    public func overrideStatusBar(device: String, _ override: DeviceCtlStatusBarOverride) -> Self {
         deviceOperation(["device", "simulate", "statusBar", "override"], device: device, override.arguments)
     }
 
-    /// `device simulate statusBar preset --device <device> -- <preset>`.
+    /// `device simulate statusBar preset --device=<device> -- <preset>`.
     ///
     /// **Mutating**.
-    public func applyStatusBarPreset(_ preset: DeviceCtlStatusBarPreset, device: String) -> Self {
+    public func applyStatusBarPreset(device: String, _ preset: DeviceCtlStatusBarPreset) -> Self {
         deviceOperation(["device", "simulate", "statusBar", "preset"], device: device, positionals: [preset.rawValue])
     }
 
@@ -79,10 +83,10 @@ extension DeviceCtl {
     // MARK: - Biometrics and motion
 
     /// `device simulate biometrics --success|--failure`: presents a match or a failure for every
-    /// supported biometric type. Biometrics must be enrolled; see ``biometrics(_:device:)``.
+    /// supported biometric type. Biometrics must be enrolled; see ``biometrics(device:_:)``.
     ///
     /// **Mutating**.
-    public func simulateBiometrics(_ outcome: DeviceCtlBiometricOutcome, device: String) -> Self {
+    public func simulateBiometrics(device: String, _ outcome: DeviceCtlBiometricOutcome) -> Self {
         deviceOperation(["device", "simulate", "biometrics"], device: device, ["--\(outcome.rawValue)"])
     }
 

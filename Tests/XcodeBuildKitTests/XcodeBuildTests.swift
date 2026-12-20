@@ -395,6 +395,100 @@ struct XcodeBuildTests {
             xcodebuild().downloadPlatform(.iOS).importPlatform(path: "/tmp/r.dmg").command().arguments == ["-importPlatform", "/tmp/r.dmg"])
     }
 
+    @Test func exportArchiveLeavesOutTheContainerSchemeAndBuildSettings() {
+        let arguments = xcodebuild()
+            .workspace("W")
+            .option(.scheme("S"))
+            .buildSetting("A", "1")
+            .exportArchive(archivePath: "A.xcarchive", exportOptionsPlist: "E.plist")
+            .command()
+            .arguments
+        #expect(arguments == ["-exportArchive", "-archivePath", "A.xcarchive", "-exportOptionsPlist", "E.plist"])
+    }
+
+    @Test func exportArchiveKeepsItsProvisioningAndAuthenticationOptions() {
+        let arguments = xcodebuild()
+            .project("App.xcodeproj")
+            .options([
+                .scheme("App"), .allowProvisioningUpdates, .configuration("Release"), .allowProvisioningDeviceRegistration,
+                .authenticationKeyPath("/k.p8"), .authenticationKeyID("KEY"), .authenticationKeyIssuerID("ISSUER"), .quiet,
+            ])
+            .exportArchive(archivePath: "A.xcarchive", exportPath: "out", exportOptionsPlist: "E.plist")
+            .command()
+            .arguments
+        #expect(
+            arguments == [
+                "-exportArchive", "-archivePath", "A.xcarchive", "-exportPath", "out", "-exportOptionsPlist", "E.plist",
+                "-allowProvisioningUpdates", "-allowProvisioningDeviceRegistration", "-authenticationKeyPath", "/k.p8",
+                "-authenticationKeyID", "KEY", "-authenticationKeyIssuerID", "ISSUER",
+            ])
+    }
+
+    @Test(
+        "Standalone usage forms render only the options they take",
+        arguments: [
+            ({ @Sendable in $0.version() }, ["-version"]),
+            ({ @Sendable in $0.option(.sdk("iphonesimulator")).version(json: true) }, ["-version", "-sdk", "iphonesimulator", "-json"]),
+            (
+                { @Sendable in $0.option(.toolchain("swift")).option(.sdk("iphoneos")).findExecutable("clang") },
+                ["-find-executable", "clang", "-toolchain", "swift", "-sdk", "iphoneos"]
+            ),
+            ({ @Sendable in $0.option(.sdk("macosx")).findLibrary("libz.tbd") }, ["-find-library", "libz.tbd", "-sdk", "macosx"]),
+            ({ @Sendable in $0.showSDKs(json: true) }, ["-showsdks", "-json"]),
+            ({ @Sendable in $0.usage() }, ["-usage"]),
+            ({ @Sendable in $0.help() }, ["-help"]),
+            (
+                { @Sendable in $0.createXCFramework(inputs: [.framework(path: "A.framework")], output: "A.xcframework") },
+                ["-create-xcframework", "-framework", "A.framework", "-output", "A.xcframework"]
+            ),
+            (
+                { @Sendable in $0.exportNotarizedApp(archivePath: "A.xcarchive", exportPath: "out") },
+                ["-exportNotarizedApp", "-archivePath", "A.xcarchive", "-exportPath", "out"]
+            ),
+            ({ @Sendable in $0.license() }, ["-license"]),
+            ({ @Sendable in $0.checkFirstLaunchStatus() }, ["-checkFirstLaunchStatus"]),
+            ({ @Sendable in $0.runFirstLaunch() }, ["-runFirstLaunch"]),
+            ({ @Sendable in $0.downloadPlatform(.iOS) }, ["-downloadPlatform", "iOS"]),
+            ({ @Sendable in $0.downloadAllPlatforms() }, ["-downloadAllPlatforms"]),
+            ({ @Sendable in $0.importPlatform(path: "r.dmg") }, ["-importPlatform", "r.dmg"]),
+            ({ @Sendable in $0.downloadComponent(.metalToolchain) }, ["-downloadComponent", "metaltoolchain"]),
+            (
+                { @Sendable in $0.importComponent(.metalToolchain, importPath: "m.bundle") },
+                ["-importComponent", "metaltoolchain", "-importPath", "m.bundle"]
+            ),
+            ({ @Sendable in $0.deleteComponent(.metalToolchain) }, ["-deleteComponent", "metaltoolchain"]),
+            ({ @Sendable in $0.showComponent(.deviceSupport) }, ["-showComponent", "devicesupport"]),
+            (
+                { @Sendable in $0.prepareDeviceSupport(platform: .iOS, osVersion: "26.2") },
+                ["-prepareDeviceSupport", "-platform", "iOS", "-osVersion", "26.2"]
+            ),
+        ] as [(@Sendable (XcodeBuild) -> XcodeBuild, [String])]
+    )
+    func standaloneForms(build: @Sendable (XcodeBuild) -> XcodeBuild, expected: [String]) {
+        let configured = xcodebuild()
+            .workspace("App.xcworkspace")
+            .options([.scheme("App"), .configuration("Release"), .destination(.generic(platform: .iOS)), .quiet])
+            .buildSetting("CODE_SIGNING_ALLOWED", "NO")
+        #expect(build(configured).command().arguments == expected)
+    }
+
+    @Test func configurationLeftOutOfAStandaloneFormRendersForTheNextOperation() {
+        let configured = xcodebuild().workspace("W").option(.scheme("S")).buildSetting("A", "1")
+        let exported = configured.exportArchive(archivePath: "A.xcarchive", exportOptionsPlist: "E.plist")
+        #expect(exported.build().command().arguments == ["-workspace", "W", "-scheme", "S", "A=1", "build"])
+        #expect(exported.trailingArguments(["-extra"]).command().arguments.last == "-extra")
+    }
+
+    @Test func formsThatReadTheProjectKeepTheContainerAndBuildSettings() {
+        #expect(
+            xcodebuild().project("A.xcodeproj").buildSetting("A", "1").exportLocalizations(localizationPath: "loc").command().arguments
+                == ["-exportLocalizations", "-localizationPath", "loc", "-project", "A.xcodeproj", "A=1"])
+        #expect(
+            xcodebuild().workspace("W").option(.scheme("S")).resolvePackageDependencies().command().arguments == [
+                "-workspace", "W", "-scheme", "S", "-resolvePackageDependencies",
+            ])
+    }
+
     @Test func platformAndComponentValuesMatchTheHelp() {
         #expect(
             [XcodeBuildPlatform.iOS, .watchOS, .tvOS, .visionOS, .macOS].map(\.rawValue) == ["iOS", "watchOS", "tvOS", "visionOS", "macOS"])
@@ -649,6 +743,6 @@ struct XcodeBuildOptionTests {
         #expect(XcodeBuildOption.configuration("-Odd").arguments == ["-configuration", "-Odd"])
         #expect(XcodeBuildOption.sdk().arguments == ["-sdk"])
         #expect(XcodeBuildOption.sdk("iphonesimulator").arguments == ["-sdk", "iphonesimulator"])
-        #expect(XcodeBuildOption.destination(.generic(platform: "iOS")).arguments == ["-destination", "generic/platform=iOS"])
+        #expect(XcodeBuildOption.destination(.generic(platform: .iOS)).arguments == ["-destination", "generic/platform=iOS"])
     }
 }
