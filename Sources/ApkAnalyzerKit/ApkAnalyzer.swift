@@ -28,9 +28,11 @@ public enum ApkManifestQuery: String, Sendable, Equatable, Hashable, CaseIterabl
 /// `apkanalyzer` is a Java program: it needs a JDK, found through `JAVA_HOME` or `PATH` in the
 /// shell context's environment.
 ///
-/// Every operation renders `apkanalyzer [--human-readable] <subject> <verb> [options] <apk>`. The
-/// global ``humanReadable(_:)`` option persists across operations; selecting an operation replaces
-/// the previous one together with its ``trailingArguments(_:)``, which go before the APK.
+/// Every operation renders `apkanalyzer [--human-readable] <subject> <verb> [options] [--] <apk>`,
+/// with `--` before the APKs when one of their paths starts with `-`, so `apkanalyzer` does not
+/// read it as an option. The global ``humanReadable(_:)`` option persists across operations;
+/// selecting an operation replaces the previous one together with its ``trailingArguments(_:)``,
+/// which go before the APK.
 ///
 /// ```swift
 /// let output = try await ApkAnalyzer(context: shell)
@@ -347,6 +349,7 @@ public struct ApkAnalyzer: RunnableCommandFamily {
             built.globalArguments = flag("--human-readable", isHumanReadable)
             var arguments = ArgumentList(built.arguments)
             arguments.append(contentsOf: built.trailingArguments)
+            arguments.flag("--", paths.contains { $0.hasPrefix("-") })
             arguments.append(contentsOf: paths)
             built.arguments = arguments.arguments
             built.trailingArguments = []

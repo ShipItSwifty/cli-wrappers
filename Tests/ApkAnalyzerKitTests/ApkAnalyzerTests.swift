@@ -148,11 +148,19 @@ struct ApkAnalyzerTests {
             ])
     }
 
-    @Test("Paths with spaces or a leading dash stay one argument")
+    @Test("A path with spaces stays one argument and leading-dash paths follow --")
     func pathValues() {
         #expect(
             Self.analyzer().apkSummary("/tmp/Example App/app.apk").command().arguments == ["apk", "summary", "/tmp/Example App/app.apk"])
-        #expect(Self.analyzer().apkSummary("-app.apk").command().arguments == ["apk", "summary", "-app.apk"])
+        #expect(Self.analyzer().apkSummary("-app.apk").command().arguments == ["apk", "summary", "--", "-app.apk"])
+        #expect(
+            Self.analyzer().humanReadable().apkCompare("old.apk", "-new.apk", differentOnly: true).command().arguments == [
+                "--human-readable", "apk", "compare", "--different-only", "--", "old.apk", "-new.apk",
+            ])
+        #expect(
+            Self.analyzer().filesCat("-app.apk", file: "-x.xml").trailingArguments(["--y"]).command().arguments == [
+                "files", "cat", "--file", "-x.xml", "--y", "--", "-app.apk",
+            ])
     }
 
     @Test("Selecting another operation drops the previous one, its APKs, and its trailing arguments")

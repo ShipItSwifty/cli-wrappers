@@ -8,10 +8,11 @@ internal import WrapperSupport
 /// `apksigner` ships in `build-tools/<version>/` and is a Java program: it needs a JDK, found
 /// through `JAVA_HOME` or `PATH` in the shell context's environment.
 ///
-/// `sign` and `verify` render `apksigner <command> [-v] [options] <apk>`: the APK is always last,
-/// after the operation's options and ``trailingArguments(_:)``, because `apksigner` reads options
-/// only up to the first non-option argument. ``verbose(_:)`` persists across operations and
-/// reaches only `sign` and `verify`.
+/// `sign` and `verify` render `apksigner <command> [-v] [options] [--] <apk>`: the APK is always
+/// last, after the operation's options and ``trailingArguments(_:)``, because `apksigner` reads
+/// options only up to the first non-option argument. When the APK's path starts with `-`, `--`
+/// goes before it so `apksigner` does not read it as an option. ``verbose(_:)`` persists across
+/// operations and reaches only `sign` and `verify`.
 ///
 /// ```swift
 /// let signed = try await ApkSigner(context: shell, buildToolsVersion: "37.0.0")
@@ -173,6 +174,7 @@ public struct ApkSigner: RunnableCommandFamily {
             arguments.append(contentsOf: selection.options)
             arguments.append(contentsOf: built.trailingArguments)
             if let path = selection.path {
+                arguments.flag("--", path.hasPrefix("-"))
                 arguments.append(path)
             }
             built.arguments = arguments.arguments

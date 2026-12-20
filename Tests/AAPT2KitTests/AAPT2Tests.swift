@@ -72,13 +72,14 @@ struct AAPT2Tests {
         #expect(Self.aapt2().version().command().arguments == ["version"])
     }
 
-    @Test("Paths with spaces or a leading dash stay one argument")
+    @Test("Paths with spaces stay one argument and a leading-dash path is passed unchanged, since aapt2 has no --")
     func pathValues() {
         #expect(
             Self.aapt2().dump(.badging(), path: "/tmp/Example App/app.apk").command().arguments == [
                 "dump", "badging", "/tmp/Example App/app.apk",
             ])
         #expect(Self.aapt2().dump(.packageName, path: "-app.apk").command().arguments == ["dump", "packagename", "-app.apk"])
+        #expect(Self.aapt2().dump(.packageName, path: "./-app.apk").command().arguments == ["dump", "packagename", "./-app.apk"])
     }
 
     @Test("Selecting another operation drops the previous one, its file, and its trailing arguments")

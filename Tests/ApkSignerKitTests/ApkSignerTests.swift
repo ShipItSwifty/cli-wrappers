@@ -154,10 +154,18 @@ struct ApkSignerTests {
         #expect(option.arguments == expected)
     }
 
-    @Test("Paths with spaces or a leading dash stay one argument")
+    @Test("A path with spaces stays one argument and a leading-dash path follows --")
     func pathValues() {
         #expect(Self.signer().verify("/tmp/Example App/app.apk").command().arguments == ["verify", "/tmp/Example App/app.apk"])
-        #expect(Self.signer().verify("-app.apk").command().arguments == ["verify", "-app.apk"])
+        #expect(Self.signer().verify("-app.apk").command().arguments == ["verify", "--", "-app.apk"])
+        #expect(
+            Self.signer().verbose().verify("-app.apk", warningsAsErrors: true).trailingArguments(["--in", "x"]).command().arguments == [
+                "verify", "-v", "-Werr", "--in", "x", "--", "-app.apk",
+            ])
+        #expect(
+            Self.signer().sign("-app.apk", signer: Self.keyStore).command().arguments == [
+                "sign", "--ks", "release.jks", "--", "-app.apk",
+            ])
     }
 
     @Test("Selecting another operation drops the previous one, its APK, and its trailing arguments")
