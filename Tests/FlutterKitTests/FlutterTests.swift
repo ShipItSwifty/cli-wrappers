@@ -214,7 +214,7 @@ struct FlutterTests {
     }
 
     @Test(
-        "A launcher prefix runs flutter through a version manager and survives operation changes",
+        "A launcher runs flutter through a version manager and survives operation changes",
         arguments: [
             (["fvm"], "flutter", "fvm", ["flutter", "analyze"]),
             (["mise", "exec", "--"], "flutter", "mise", ["exec", "--", "flutter", "analyze"]),
@@ -222,12 +222,20 @@ struct FlutterTests {
             ([], "flutter", "flutter", ["analyze"]),
         ] as [([String], String, String, [String])]
     )
-    func launcherPrefix(prefix: [String], executablePath: String, executable: String, expected: [String]) {
-        let flutter = Flutter(context: ShellContext(environment: [:]), executablePath: executablePath, prefix: prefix)
+    func launcher(launcher: [String], executablePath: String, executable: String, expected: [String]) {
+        let flutter = Flutter(context: ShellContext(environment: [:]), executablePath: executablePath, launcher: launcher)
         let command = flutter.clean().trailingArguments(["--scheme", "Runner"]).analyze().command()
         #expect(command.executableName == executable)
         #expect(command.arguments == expected)
         #expect(flutter.custom(["precache"]).command().arguments == Array(expected.dropLast()) + ["precache"])
+    }
+
+    @Test("SwiftyShell's executable override replaces the launcher, not flutter")
+    func executableOverrideReplacesLauncher() {
+        let command = Flutter(context: ShellContext(environment: [:]), launcher: ["fvm"]).executable("/opt/bin/fvm").analyze().command()
+        #expect(command.executableName == "fvm")
+        #expect(command.executableOverride == "/opt/bin/fvm")
+        #expect(command.arguments == ["flutter", "analyze"])
     }
 
     @Test("Configuration and output destinations reach the command")

@@ -21,7 +21,7 @@ internal import WrapperSupport
 /// let events = try await Flutter(context: shell).test(machine: true).run()
 ///
 /// // fvm flutter pub get
-/// let pinned = try await Flutter(context: shell, prefix: ["fvm"]).pubGet().run()
+/// let pinned = try await Flutter(context: shell, launcher: ["fvm"]).pubGet().run()
 /// ```
 public struct Flutter: RunnableCommandFamily {
     private var spec: CommandSpec
@@ -38,14 +38,17 @@ public struct Flutter: RunnableCommandFamily {
     /// - Parameters:
     ///   - context: The shell context that runs the command.
     ///   - executablePath: The `flutter` executable, resolved through `PATH` when it has no slash.
-    ///   - prefix: A launcher command placed in front of `executablePath`, for a version manager
-    ///     that hosts Flutter. Its first element is the program that runs:
-    ///     `Flutter(prefix: ["fvm"])` runs `fvm flutter …`, and
-    ///     `Flutter(prefix: ["mise", "exec", "--"])` runs `mise exec -- flutter …`. Empty, the
-    ///     default, runs `executablePath` itself.
-    public init(context: ShellContext = ShellContext(), executablePath: String = "flutter", prefix: [String] = []) {
-        if let launcher = prefix.first {
-            self.spec = CommandSpec(executable: launcher, prefix: Array(prefix.dropFirst()) + [executablePath], context: context)
+    ///     With a `launcher`, it is the first argument the launcher receives.
+    ///   - launcher: A command placed in front of `executablePath`, for a version manager that
+    ///     hosts Flutter. Its first element is the program that runs:
+    ///     `Flutter(launcher: ["fvm"])` runs `fvm flutter …`, and
+    ///     `Flutter(launcher: ["mise", "exec", "--"])` runs `mise exec -- flutter …`. Empty, the
+    ///     default, runs `executablePath` itself. SwiftyShell's `.executable(_:)` replaces the
+    ///     program that runs, which is the launcher's first element (`fvm`) when there is one, not
+    ///     `flutter`.
+    public init(context: ShellContext = ShellContext(), executablePath: String = "flutter", launcher: [String] = []) {
+        if let program = launcher.first {
+            self.spec = CommandSpec(executable: program, prefix: Array(launcher.dropFirst()) + [executablePath], context: context)
         } else {
             self.spec = CommandSpec(executable: executablePath, context: context)
         }
@@ -1050,7 +1053,7 @@ public struct Flutter: RunnableCommandFamily {
     // MARK: - Escape hatches
 
     /// Selects an operation this wrapper does not model. `arguments` replace the current operation;
-    /// the launcher `prefix` and the global options are kept.
+    /// the launcher and the global options are kept.
     public func custom(_ arguments: [String]) -> Self {
         operation(arguments)
     }
@@ -1063,7 +1066,8 @@ public struct Flutter: RunnableCommandFamily {
 
     /// Builds the raw `flutter` command. Pure: launches nothing.
     ///
-    /// Renders the launcher prefix, the global options, the operation, then the trailing arguments.
+    /// Renders the launcher, the `flutter` executable after it, the global options, the operation,
+    /// then the trailing arguments.
     public func command() -> Command {
         var globals = ArgumentList()
         globals.flag("--verbose", isVerbose)
