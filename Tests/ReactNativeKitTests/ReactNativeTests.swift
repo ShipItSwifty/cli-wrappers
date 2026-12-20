@@ -99,7 +99,8 @@ struct ReactNativeTests {
         arguments: [
             (ReactNativeIOSDevice.simulator("iPhone 16 (18.2)"), ["--simulator", "iPhone 16 (18.2)"]),
             (.udid("00008110-000A1B2C3D4E5F60"), ["--udid", "00008110-000A1B2C3D4E5F60"]),
-            (.device("Example iPhone"), ["--device", "Example iPhone"]),
+            (.device("Example iPhone"), ["--device=Example iPhone"]),
+            (.device("-odd device"), ["--device=-odd device"]),
             (.firstPhysicalDevice, ["--device"]),
         ] as [(ReactNativeIOSDevice, [String])]
     )
@@ -140,7 +141,7 @@ struct ReactNativeTests {
                 onlyPods: true
             ).command().arguments == [
                 "react-native", "build-ios", "--mode", "Release", "--scheme", "ExampleApp", "--device", "--target", "ExampleTarget",
-                "--destination", "arch=arm64", "--xcconfig", "Config/Release.xcconfig", "--buildFolder", "build dir", "--extra-params",
+                "--destination", "arch=arm64", "--xcconfig=Config/Release.xcconfig", "--buildFolder", "build dir", "--extra-params",
                 "-quiet -allowProvisioningUpdates", "--force-pods", "--only-pods",
             ])
         #expect(
@@ -160,7 +161,7 @@ struct ReactNativeTests {
             ).command().arguments == [
                 "react-native", "run-ios", "--mode", "Debug", "--simulator", "iPhone 16", "--no-packager", "--port", "8082", "--terminal",
                 "iTerm", "--binary-path", "build/ExampleApp.app", "--target", "ExampleTarget", "--destination", "arch=arm64",
-                "--xcconfig", "a.xcconfig", "--buildFolder", "build", "--extra-params", "-quiet", "--force-pods",
+                "--xcconfig=a.xcconfig", "--buildFolder", "build", "--extra-params", "-quiet", "--force-pods",
             ])
         #expect(
             Self.reactNative().runIOS(device: .firstPhysicalDevice, onlyPods: true).command().arguments == [
@@ -412,6 +413,10 @@ struct ReactNativeTests {
         #expect(
             Self.reactNative().runAndroid(device: "-odd device").command().arguments == [
                 "react-native", "run-android", "--device", "-odd device",
+            ])
+        #expect(
+            Self.reactNative().buildIOS(xcconfig: "-odd.xcconfig").command().arguments == [
+                "react-native", "build-ios", "--xcconfig=-odd.xcconfig",
             ])
     }
 
