@@ -5,10 +5,23 @@ internal import WrapperSupport
 /// A typed wrapper for the Android SDK's `sdkmanager`, which installs and updates SDK packages
 /// (platforms, build tools, system images, the emulator).
 ///
-/// Installing and accepting licenses mutate the machine; callers decide when that is allowed.
+/// Common options (``sdkRoot(_:)``, ``channel(_:)``) persist when an
+/// operation is selected and render before it; `sdkmanager` reads its arguments in any order, and
+/// rendering the options first keeps the package list last. ``version()`` takes no options, so they
+/// are left out of it. Installing and accepting licenses mutate the machine; callers decide when
+/// that is allowed.
+///
+/// ```swift
+/// try await SDKManager(context: shell)
+///     .channel(.stable)
+///     .install(["platform-tools", "system-images;android-35;google_apis;arm64-v8a"])
+///     .run()
+/// ```
 public struct SDKManager: RunnableCommandFamily {
     private var spec: CommandSpec
-    private var options: [String] = []
+    private var sdkRootPath: String?
+    private var channelID: SDKManagerChannel?
+    private var acceptsOptions = true
 
     /// Candidate locations under the SDK root, newest layout first.
     public static let sdkRelativePaths = ["cmdline-tools/latest/bin/sdkmanager", "tools/bin/sdkmanager"]
@@ -16,81 +29,162 @@ public struct SDKManager: RunnableCommandFamily {
     /// The shell context used when running this command family.
     public var context: ShellContext { spec.config.context }
 
-    /// - Parameter executablePath: Explicit path. When `nil`, uses the SDK named by
-    ///   `ANDROID_HOME` / `ANDROID_SDK_ROOT`, else `sdkmanager` on `PATH`.
-    public init(context: ShellContext = .init(), executablePath: String? = nil) {
-        let executable =
-            executablePath
-            ?? AndroidSDK.executable(Self.sdkRelativePaths, fallback: "sdkmanager", environment: context.environment)
-        self.spec = CommandSpec(executable: executable, context: context)
+    /// Creates an `sdkmanager` command family bound to a shell context.
+    ///
+    /// - Parameters:
+    ///   - context: The shell context that supplies the executor, environment, and search paths
+    ///     used at runtime.
+    ///   - executablePath: The `sdkmanager` executable. The bare name `sdkmanager` (the default) is
+    ///     looked up under ``sdkRelativePaths`` in `ANDROID_HOME` or `ANDROID_SDK_ROOT` from the
+    ///     shell context's environment and otherwise left to `PATH`; any other value is used
+    ///     unchanged.
+    public init(context: ShellContext = ShellContext(), executablePath: String = "sdkmanager") {
+        self.spec = CommandSpec(
+            executable: Self.resolveExecutable(executablePath, environment: context.environment),
+            context: context
+        )
     }
 
+    /// Resolves the SDK's `sdkmanager` from `ANDROID_HOME` / `ANDROID_SDK_ROOT` when
+    /// `executablePath` is the bare tool name, falling back to `sdkmanager` on `PATH`.
+    static func resolveExecutable(
+        _ executablePath: String = "sdkmanager",
+        environment: [String: String],
+        fileExists: (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) }
+    ) -> String {
+        AndroidSDK.resolve(
+            executablePath,
+            tool: "sdkmanager",
+            relativePaths: sdkRelativePaths,
+            environment: environment,
+            fileExists: fileExists
+        )
+    }
+
+    /// Returns a new value with updated shared tool configuration.
     public func updatingConfiguration(_ update: (ToolConfiguration) -> ToolConfiguration) -> Self {
         modified(self) { $0.spec.config = update($0.spec.config) }
     }
 
+    /// Redirects stdout for the built `sdkmanager` command.
     public func settingStdoutDestination(_ destination: OutputDestination) -> Self {
         modified(self) { $0.spec.stdout = destination }
     }
 
+    /// Redirects stderr for the built `sdkmanager` command.
     public func settingStderrDestination(_ destination: OutputDestination) -> Self {
         modified(self) { $0.spec.stderr = destination }
     }
 
     // MARK: - Options
 
-    /// `--sdk_root=<path>`.
-    public func sdkRoot(_ path: String) -> Self {
-        modified(self) { $0.options += ["--sdk_root=\(path)"] }
+    /// `--sdk_root=<path>`: use this SDK root instead of the SDK containing the tool; `nil` removes it.
+    public func sdkRoot(_ path: String?) -> Self {
+        modified(self) { $0.sdkRootPath = path }
     }
 
-    /// `--channel=<n>`: 0 stable, 1 beta, 2 dev, 3 canary.
-    public func channel(_ value: Int) -> Self {
-        modified(self) { $0.options += ["--channel=\(value)"] }
-    }
-
-    /// `--include_obsolete`.
-    public func includeObsolete() -> Self {
-        modified(self) { $0.options += ["--include_obsolete"] }
+    /// `--channel=<id>`: include packages from channels up to this one; `nil` removes it.
+    public func channel(_ channel: SDKManagerChannel?) -> Self {
+        modified(self) { $0.channelID = channel }
     }
 
     // MARK: - Operations
 
-    /// `--list`; `installedOnly` uses `--list_installed`.
-    public func list(installedOnly: Bool = false) -> Self {
-        operation([installedOnly ? "--list_installed" : "--list"])
+    /// `sdkmanager --list [--include_obsolete]` or `--list_installed` — List packages.
+    ///
+    /// - Parameters:
+    ///   - installedOnly: Pass `--list_installed` to list only installed packages instead of
+    ///     installed and available ones.
+    ///   - includeObsolete: Pass `--include_obsolete` to list obsolete packages too.
+    public func list(installedOnly: Bool = false, includeObsolete: Bool = false) -> Self {
+        operation([installedOnly ? "--list_installed" : "--list"] + flag("--include_obsolete", includeObsolete))
     }
 
-    /// **Mutating**: Installs packages such as `platform-tools` or `system-images;android-35;google_apis;arm64-v8a`.
-    public func install(_ packages: [String]) -> Self {
-        operation(packages)
+    /// **Mutating**: `sdkmanager [--package_file=<file>]... <package>...` — Install or update
+    /// packages.
+    ///
+    /// - Parameters:
+    ///   - packages: SDK-style package paths, e.g. `platform-tools` or
+    ///     `system-images;android-35;google_apis;arm64-v8a`.
+    ///   - packageFiles: Files listing one package path per line, one `--package_file=<file>` each.
+    public func install(_ packages: [String], packageFiles: [String] = []) -> Self {
+        operation(packageFiles.map { "--package_file=\($0)" } + packages)
     }
 
-    /// **Mutating**: `--uninstall <packages>`.
-    public func uninstall(_ packages: [String]) -> Self {
-        operation(["--uninstall"] + packages)
+    /// **Mutating**: `sdkmanager --uninstall [--package_file=<file>]... <package>...` — Uninstall
+    /// packages.
+    ///
+    /// - Parameters:
+    ///   - packages: SDK-style package paths.
+    ///   - packageFiles: Files listing one package path per line, one `--package_file=<file>` each.
+    public func uninstall(_ packages: [String], packageFiles: [String] = []) -> Self {
+        operation(["--uninstall"] + packageFiles.map { "--package_file=\($0)" } + packages)
     }
 
-    /// **Mutating**: `--update`: updates every installed package.
-    public func updateAll() -> Self {
-        operation(["--update"])
+    /// **Mutating**: `sdkmanager --update [--include_obsolete]` — Update every installed package.
+    ///
+    /// - Parameter includeObsolete: Pass `--include_obsolete` to update obsolete packages too.
+    public func updateAll(includeObsolete: Bool = false) -> Self {
+        operation(["--update"] + flag("--include_obsolete", includeObsolete))
     }
 
-    /// **Mutating**: `--licenses`: prompts for every unaccepted license. Feed `y` lines on stdin to accept them.
+    /// **Mutating**: `sdkmanager --licenses` — Prompt for every unaccepted license. Feed `y` lines
+    /// on stdin to accept them.
     public func licenses() -> Self {
         operation(["--licenses"])
     }
 
-    /// `--version`.
+    /// `sdkmanager --version` — Report the tool version. Common options are not passed to it.
     public func version() -> Self {
-        operation(["--version"])
+        modified(operation(["--version"])) { $0.acceptsOptions = false }
     }
 
+    /// Selects an operation this wrapper does not model. `arguments` replace the current operation;
+    /// configured options are kept.
+    public func custom(_ arguments: [String]) -> Self {
+        operation(arguments)
+    }
+
+    /// Sets raw arguments placed after the selected operation's own, replacing earlier ones, for a
+    /// flag this wrapper does not model. Selecting another operation drops them.
+    public func trailingArguments(_ arguments: [String]) -> Self {
+        modified(self) { $0.spec.trailingArguments = arguments }
+    }
+
+    /// Builds the raw `sdkmanager` command, common options first. Pure: launches nothing.
     public func command() -> Command {
-        modified(spec) { $0.arguments += options }.command()
+        guard acceptsOptions else { return spec.command() }
+        var options = ArgumentList()
+        options.equalsOption("--sdk_root", sdkRootPath)
+        options.equalsOption("--channel", channelID?.rawValue)
+        return modified(spec) { $0.globalArguments = options.arguments }.command()
     }
 
     private func operation(_ values: [String]) -> Self {
-        modified(self) { $0.spec.arguments = values }
+        modified(self) {
+            $0.spec.select(values)
+            $0.acceptsOptions = true
+        }
     }
+}
+
+/// A package channel for ``SDKManager/channel(_:)``. `sdkmanager` includes packages from every
+/// channel up to the one named.
+public struct SDKManagerChannel: Sendable, Equatable, Hashable {
+    /// The channel id passed to `--channel`.
+    public let rawValue: Int
+
+    /// Creates a channel from an id the members below do not model.
+    public init(_ rawValue: Int) {
+        self.rawValue = rawValue
+    }
+
+    /// `0`: stable.
+    public static let stable = Self(0)
+    /// `1`: beta.
+    public static let beta = Self(1)
+    /// `2`: dev.
+    public static let dev = Self(2)
+    /// `3`: canary.
+    public static let canary = Self(3)
 }
