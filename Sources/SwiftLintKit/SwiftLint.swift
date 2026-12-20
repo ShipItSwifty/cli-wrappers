@@ -8,8 +8,11 @@ internal import WrapperSupport
 /// or ``analyze(_:compilerLogPath:compileCommands:)``. Options stay configured when another
 /// subcommand is selected, in either call order, and render after `lint` or `analyze` (and after
 /// the arguments of ``custom(_:)``), never for the other subcommands. Options only one subcommand
-/// takes are parameters of its method. The paths of `lint` and `analyze` render last, after a
-/// `--`, so a path that starts with `-` stays a path. Paths, `--config` files and the default
+/// takes are parameters of its method. Every option value is attached to its option as one
+/// `--name=value` argument (`--config=<path>`), because `swiftlint` reads a separate value that
+/// starts with a dash as the next option. The paths of `lint` and `analyze`, and the baseline file
+/// of `baseline report` and `baseline compare`, render last, after a `--`, so a path that starts
+/// with `-` stays a path. Paths, `--config` files and the default
 /// `.swiftlint.yml` resolve against the process working directory, so set that
 /// (`workingDirectory(_:)` from `CommandFamily`) to lint another directory.
 ///
@@ -94,7 +97,7 @@ public struct SwiftLint: RunnableCommandFamily {
         var args = ArgumentList()
         args.flag("--use-stdin", useStdin)
         args.flag("--silence-deprecation-warnings", silenceDeprecationWarnings)
-        args.option("--cache-path", cachePath)
+        args.equalsOption("--cache-path", cachePath)
         args.flag("--no-cache", noCache)
         args.flag("--enable-all-rules", enableAllRules)
         args.flag("--disable-sourcekit", disableSourceKit)
@@ -115,13 +118,13 @@ public struct SwiftLint: RunnableCommandFamily {
     ///     (`--compile-commands`).
     public func analyze(_ paths: [String] = [], compilerLogPath: String? = nil, compileCommands: String? = nil) -> Self {
         var args = ArgumentList()
-        args.option("--compiler-log-path", compilerLogPath)
-        args.option("--compile-commands", compileCommands)
+        args.equalsOption("--compiler-log-path", compilerLogPath)
+        args.equalsOption("--compile-commands", compileCommands)
         return select(.lintOrAnalyze(subcommand: "analyze", ownOptions: args.arguments, paths: paths))
     }
 
-    /// `swiftlint baseline report <baseline> [--reporter <reporter>] [--output <output>]`: reports
-    /// the violations stored in a baseline file. Takes none of the configured options.
+    /// `swiftlint baseline report [--reporter <reporter>] [--output <output>] -- <baseline>`:
+    /// reports the violations stored in a baseline file. Takes none of the configured options.
     ///
     /// - Parameters:
     ///   - path: The baseline file.
@@ -129,15 +132,15 @@ public struct SwiftLint: RunnableCommandFamily {
     ///     overview.
     ///   - output: Write the report to this file instead of stdout (`--output`).
     public func baselineReport(_ path: String, reporter: SwiftLintReporter? = nil, output: String? = nil) -> Self {
-        var args = ArgumentList(["baseline", "report", path])
-        args.option("--reporter", reporter?.rawValue)
-        args.option("--output", output)
-        return select(.plain(args.arguments))
+        var args = ArgumentList(["baseline", "report"])
+        args.equalsOption("--reporter", reporter?.rawValue)
+        args.equalsOption("--output", output)
+        return select(.plain(args.arguments, path: path))
     }
 
-    /// `swiftlint baseline compare <baseline> --other-baseline <other> [--reporter <reporter>]
-    /// [--output <output>]`: reports the violations in `otherBaseline` that `path` does not have.
-    /// Takes none of the configured options.
+    /// `swiftlint baseline compare --other-baseline <other> [--reporter <reporter>]
+    /// [--output <output>] -- <baseline>`: reports the violations in `otherBaseline` that `path`
+    /// does not have. Takes none of the configured options.
     ///
     /// - Parameters:
     ///   - path: The original baseline file.
@@ -150,11 +153,11 @@ public struct SwiftLint: RunnableCommandFamily {
         reporter: SwiftLintReporter? = nil,
         output: String? = nil
     ) -> Self {
-        var args = ArgumentList(["baseline", "compare", path])
-        args.option("--other-baseline", otherBaseline)
-        args.option("--reporter", reporter?.rawValue)
-        args.option("--output", output)
-        return select(.plain(args.arguments))
+        var args = ArgumentList(["baseline", "compare"])
+        args.equalsOption("--other-baseline", otherBaseline)
+        args.equalsOption("--reporter", reporter?.rawValue)
+        args.equalsOption("--output", output)
+        return select(.plain(args.arguments, path: path))
     }
 
     /// `swiftlint docs [<rule-id>]`: opens the SwiftLint documentation, or one rule's page, in the
@@ -182,8 +185,8 @@ public struct SwiftLint: RunnableCommandFamily {
         correctable: Bool = false
     ) -> Self {
         var args = ArgumentList(["generate-docs"])
-        args.option("--path", path)
-        args.option("--config", config)
+        args.equalsOption("--path", path)
+        args.equalsOption("--config", config)
         args.append(contentsOf: enablement?.arguments ?? [])
         args.flag("--correctable", correctable)
         return select(.plain(args.arguments))
@@ -216,7 +219,7 @@ public struct SwiftLint: RunnableCommandFamily {
         defaultConfig: Bool = false
     ) -> Self {
         var args = ArgumentList(["rules"])
-        args.option("--config", config)
+        args.equalsOption("--config", config)
         args.append(contentsOf: enablement?.arguments ?? [])
         args.flag("--correctable", correctable)
         args.flag("--verbose", verbose)
@@ -255,8 +258,9 @@ public struct SwiftLint: RunnableCommandFamily {
     }
 
     /// Sets raw arguments placed after the subcommand and its options, and before the `--` that
-    /// precedes the paths of `lint` and `analyze`, replacing earlier ones, for a flag this wrapper
-    /// does not model. Selecting another subcommand drops them.
+    /// precedes the paths of `lint` and `analyze` and the baseline file of `baseline report` and
+    /// `baseline compare`, replacing earlier ones, for a flag this wrapper does not model.
+    /// Selecting another subcommand drops them.
     public func trailingArguments(_ arguments: [String]) -> Self {
         modified(self) { $0.spec.trailingArguments = arguments }
     }
@@ -271,8 +275,9 @@ public struct SwiftLint: RunnableCommandFamily {
                 args.append(contentsOf: options.flatMap(\.arguments))
                 args.append(contentsOf: ownOptions)
                 built.passthroughArguments = paths
-            case .plain(let arguments):
+            case .plain(let arguments, let path):
                 args.append(contentsOf: arguments)
+                built.passthroughArguments = path.map { [$0] } ?? []
             case .custom(let arguments):
                 args.append(contentsOf: arguments)
                 args.append(contentsOf: options.flatMap(\.arguments))
@@ -296,8 +301,9 @@ extension SwiftLint {
         /// `lint` or `analyze`: takes the configured options, then its own options, then `--` and
         /// the paths.
         case lintOrAnalyze(subcommand: String, ownOptions: [String], paths: [String])
-        /// A subcommand that takes none of the configured options, with its own arguments.
-        case plain([String])
+        /// A subcommand that takes none of the configured options, with its own arguments, then `--`
+        /// and the file it acts on, if any.
+        case plain([String], path: String? = nil)
         case custom([String])
     }
 }

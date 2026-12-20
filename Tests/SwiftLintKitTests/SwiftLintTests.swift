@@ -34,34 +34,34 @@ struct SwiftLintTests {
                         disableSourceKit: true, silenceDeprecationWarnings: true)
                 },
                 [
-                    "lint", "--use-stdin", "--silence-deprecation-warnings", "--cache-path", "/tmp/lint cache", "--no-cache",
+                    "lint", "--use-stdin", "--silence-deprecation-warnings", "--cache-path=/tmp/lint cache", "--no-cache",
                     "--enable-all-rules", "--disable-sourcekit", "--", "Sources",
                 ]
             ),
             ({ @Sendable in $0.analyze() }, ["analyze"]),
             (
                 { @Sendable in $0.analyze(["Sources"], compilerLogPath: "build.log", compileCommands: "compile_commands.json") },
-                ["analyze", "--compiler-log-path", "build.log", "--compile-commands", "compile_commands.json", "--", "Sources"]
+                ["analyze", "--compiler-log-path=build.log", "--compile-commands=compile_commands.json", "--", "Sources"]
             ),
-            ({ @Sendable in $0.baselineReport("baseline.json") }, ["baseline", "report", "baseline.json"]),
+            ({ @Sendable in $0.baselineReport("baseline.json") }, ["baseline", "report", "--", "baseline.json"]),
             (
                 { @Sendable in $0.baselineReport("-base line.json", reporter: .summary, output: "out.txt") },
-                ["baseline", "report", "-base line.json", "--reporter", "summary", "--output", "out.txt"]
+                ["baseline", "report", "--reporter=summary", "--output=out.txt", "--", "-base line.json"]
             ),
             (
                 { @Sendable in $0.baselineCompare("old.json", otherBaseline: "new.json") },
-                ["baseline", "compare", "old.json", "--other-baseline", "new.json"]
+                ["baseline", "compare", "--other-baseline=new.json", "--", "old.json"]
             ),
             (
                 { @Sendable in $0.baselineCompare("old.json", otherBaseline: "new.json", reporter: .json, output: "diff.json") },
-                ["baseline", "compare", "old.json", "--other-baseline", "new.json", "--reporter", "json", "--output", "diff.json"]
+                ["baseline", "compare", "--other-baseline=new.json", "--reporter=json", "--output=diff.json", "--", "old.json"]
             ),
             ({ @Sendable in $0.docs() }, ["docs"]),
             ({ @Sendable in $0.docs("line_length") }, ["docs", "line_length"]),
             ({ @Sendable in $0.generateDocs() }, ["generate-docs"]),
             (
                 { @Sendable in $0.generateDocs(path: "docs/rules", config: ".swiftlint.yml", enablement: .disabled, correctable: true) },
-                ["generate-docs", "--path", "docs/rules", "--config", ".swiftlint.yml", "--disabled", "--correctable"]
+                ["generate-docs", "--path=docs/rules", "--config=.swiftlint.yml", "--disabled", "--correctable"]
             ),
             ({ @Sendable in $0.reporters() }, ["reporters"]),
             ({ @Sendable in $0.rules() }, ["rules"]),
@@ -72,7 +72,7 @@ struct SwiftLintTests {
                         defaultConfig: true)
                 },
                 [
-                    "rules", "--config", ".swiftlint.yml", "--enabled", "--correctable", "--verbose", "--config-only", "--default-config",
+                    "rules", "--config=.swiftlint.yml", "--enabled", "--correctable", "--verbose", "--config-only", "--default-config",
                     "line_length",
                 ]
             ),
@@ -91,7 +91,7 @@ struct SwiftLintTests {
     @Test(
         "Each option factory renders its flag",
         arguments: [
-            (SwiftLintOption.config(".swiftlint.yml"), ["--config", ".swiftlint.yml"]),
+            (SwiftLintOption.config(".swiftlint.yml"), ["--config=.swiftlint.yml"]),
             (.strict, ["--strict"]),
             (.lenient, ["--lenient"]),
             (.quiet, ["--quiet"]),
@@ -99,18 +99,18 @@ struct SwiftLintTests {
             (.fix(format: true), ["--fix", "--format"]),
             (.useAlternativeExcluding, ["--use-alternative-excluding"]),
             (.benchmark, ["--benchmark"]),
-            (.baseline("baseline.json"), ["--baseline", "baseline.json"]),
-            (.writeBaseline("new baseline.json"), ["--write-baseline", "new baseline.json"]),
+            (.baseline("baseline.json"), ["--baseline=baseline.json"]),
+            (.writeBaseline("new baseline.json"), ["--write-baseline=new baseline.json"]),
             (.progress, ["--progress"]),
             (.checkForUpdates, ["--check-for-updates"]),
-            (.onlyRule("line_length"), ["--only-rule", "line_length"]),
+            (.onlyRule("line_length"), ["--only-rule=line_length"]),
             (.forceExclude, ["--force-exclude"]),
             (.useScriptInputFiles, ["--use-script-input-files"]),
             (.useScriptInputFileLists, ["--use-script-input-file-lists"]),
-            (.reporter(.githubActionsLogging), ["--reporter", "github-actions-logging"]),
-            (.reporter(SwiftLintReporter("future")), ["--reporter", "future"]),
-            (.output("build/swift lint.json"), ["--output", "build/swift lint.json"]),
-            (.workingDirectory("App"), ["--working-directory", "App"]),
+            (.reporter(.githubActionsLogging), ["--reporter=github-actions-logging"]),
+            (.reporter(SwiftLintReporter("future")), ["--reporter=future"]),
+            (.output("build/swift lint.json"), ["--output=build/swift lint.json"]),
+            (.workingDirectory("App"), ["--working-directory=App"]),
             (SwiftLintOption("--future-flag", "value"), ["--future-flag", "value"]),
             (SwiftLintOption("--future-switch"), ["--future-switch"]),
         ] as [(SwiftLintOption, [String])]
@@ -133,7 +133,7 @@ struct SwiftLintTests {
             .arguments
         #expect(
             arguments == [
-                "lint", "--config", ".swiftlint.yml", "--config", "Tests/.swiftlint.yml", "--strict", "--quiet", "--", "Sources", "Tests",
+                "lint", "--config=.swiftlint.yml", "--config=Tests/.swiftlint.yml", "--strict", "--quiet", "--", "Sources", "Tests",
             ])
     }
 
@@ -147,10 +147,10 @@ struct SwiftLintTests {
         #expect(configured.version().lint().command().arguments == ["lint", "--strict"])
         #expect(configured.custom(["future"]).command().arguments == ["future", "--strict"])
         #expect(configured.command().arguments == ["--strict"])
-        #expect(configured.baselineReport("b.json").command().arguments == ["baseline", "report", "b.json"])
+        #expect(configured.baselineReport("b.json").command().arguments == ["baseline", "report", "--", "b.json"])
         #expect(
             configured.baselineCompare("a.json", otherBaseline: "b.json").command().arguments == [
-                "baseline", "compare", "a.json", "--other-baseline", "b.json",
+                "baseline", "compare", "--other-baseline=b.json", "--", "a.json",
             ])
         #expect(configured.docs().command().arguments == ["docs"])
         #expect(configured.generateDocs().command().arguments == ["generate-docs"])
@@ -164,15 +164,15 @@ struct SwiftLintTests {
         let configured = Self.swiftlint().options([.config(".swiftlint.yml"), .fix()])
         #expect(
             configured.lint(["Sources"], noCache: true).command().arguments == [
-                "lint", "--config", ".swiftlint.yml", "--fix", "--no-cache", "--", "Sources",
+                "lint", "--config=.swiftlint.yml", "--fix", "--no-cache", "--", "Sources",
             ])
         #expect(
             configured.analyze(["Sources"], compilerLogPath: "build.log").command().arguments == [
-                "analyze", "--config", ".swiftlint.yml", "--fix", "--compiler-log-path", "build.log", "--", "Sources",
+                "analyze", "--config=.swiftlint.yml", "--fix", "--compiler-log-path=build.log", "--", "Sources",
             ])
-        #expect(configured.lint(noCache: true).analyze().command().arguments == ["analyze", "--config", ".swiftlint.yml", "--fix"])
+        #expect(configured.lint(noCache: true).analyze().command().arguments == ["analyze", "--config=.swiftlint.yml", "--fix"])
         #expect(
-            configured.analyze(compileCommands: "cc.json").lint().command().arguments == ["lint", "--config", ".swiftlint.yml", "--fix"])
+            configured.analyze(compileCommands: "cc.json").lint().command().arguments == ["lint", "--config=.swiftlint.yml", "--fix"])
     }
 
     @Test("A new subcommand drops the previous paths and trailing arguments")
@@ -199,6 +199,27 @@ struct SwiftLintTests {
         #expect(
             Self.swiftlint().rules("line_length").trailingArguments(["--future"]).command().arguments == [
                 "rules", "line_length", "--future",
+            ])
+        #expect(
+            Self.swiftlint().baselineReport("b.json").trailingArguments(["--future"]).command().arguments == [
+                "baseline", "report", "--future", "--", "b.json",
+            ])
+    }
+
+    @Test("Values that start with a dash stay attached to their option")
+    func dashLeadingValues() {
+        let arguments = Self.swiftlint()
+            .options([.config("-lint.yml"), .onlyRule("-rule"), .output("-out.txt")])
+            .lint(["-a.swift"], cachePath: "-cache")
+            .command()
+            .arguments
+        #expect(
+            arguments == [
+                "lint", "--config=-lint.yml", "--only-rule=-rule", "--output=-out.txt", "--cache-path=-cache", "--", "-a.swift",
+            ])
+        #expect(
+            Self.swiftlint().generateDocs(path: "-docs", config: "-lint.yml").command().arguments == [
+                "generate-docs", "--path=-docs", "--config=-lint.yml",
             ])
     }
 

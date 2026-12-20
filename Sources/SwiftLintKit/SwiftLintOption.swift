@@ -14,7 +14,7 @@ public struct SwiftLintOption: Sendable, Equatable, Hashable {
 
     /// `--config <path>`: a configuration file; add it several times for a parent-child chain.
     public static func config(_ path: String) -> Self {
-        Self("--config", path)
+        Self("--config=\(path)")
     }
 
     /// **Mutating**: `--fix [--format]`: correct violations where possible, rewriting the files.
@@ -46,12 +46,12 @@ public struct SwiftLintOption: Sendable, Equatable, Hashable {
 
     /// `--baseline <path>`: filter out the violations recorded in this baseline file.
     public static func baseline(_ path: String) -> Self {
-        Self("--baseline", path)
+        Self("--baseline=\(path)")
     }
 
     /// `--write-baseline <path>`: save the detected violations to this file as a new baseline.
     public static func writeBaseline(_ path: String) -> Self {
-        Self("--write-baseline", path)
+        Self("--write-baseline=\(path)")
     }
 
     /// `--progress`: show a live progress bar instead of a line per file.
@@ -64,7 +64,7 @@ public struct SwiftLintOption: Sendable, Equatable, Hashable {
     /// `--only-rule <rule>`: run only this rule, ignoring `only_rules`, `opt_in_rules`, and
     /// `disabled_rules`. Add it several times to run several rules.
     public static func onlyRule(_ ruleID: String) -> Self {
-        Self("--only-rule", ruleID)
+        Self("--only-rule=\(ruleID)")
     }
 
     /// `--force-exclude`: exclude files in the configuration's `excluded` even when passed as paths or
@@ -82,19 +82,19 @@ public struct SwiftLintOption: Sendable, Equatable, Hashable {
 
     /// `--reporter <reporter>`: the report format (the tool defaults to ``SwiftLintReporter/xcode``).
     public static func reporter(_ reporter: SwiftLintReporter) -> Self {
-        Self("--reporter", reporter.rawValue)
+        Self("--reporter=\(reporter.rawValue)")
     }
 
     /// `--output <path>`: write the report to a file instead of stdout.
     public static func output(_ path: String) -> Self {
-        Self("--output", path)
+        Self("--output=\(path)")
     }
 
     /// `--working-directory <path>`: SwiftLint changes to this directory after resolving paths and
     /// configuration against the launch directory, so relative paths do not follow it. To lint another
     /// directory, set the process working directory instead.
     public static func workingDirectory(_ path: String) -> Self {
-        Self("--working-directory", path)
+        Self("--working-directory=\(path)")
     }
 }
 
