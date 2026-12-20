@@ -314,71 +314,88 @@ public enum DeviceCtlAppReference: Sendable, Equatable, Hashable {
     }
 }
 
-/// A signal for `device process signal --signal`: the Darwin signals `man signal` lists, all of
-/// which devicectl accepts by name.
-public enum DeviceCtlSignal: String, Sendable, Equatable, Hashable, CaseIterable {
-    /// Terminal line hangup.
-    case sighup = "SIGHUP"
-    /// Interrupt program.
-    case sigint = "SIGINT"
-    /// Quit program.
-    case sigquit = "SIGQUIT"
-    /// Illegal instruction.
-    case sigill = "SIGILL"
-    /// Trace trap.
-    case sigtrap = "SIGTRAP"
-    /// Abort program.
-    case sigabrt = "SIGABRT"
-    /// Emulate instruction executed.
-    case sigemt = "SIGEMT"
-    /// Floating-point exception.
-    case sigfpe = "SIGFPE"
-    /// Kill program; cannot be caught or ignored.
-    case sigkill = "SIGKILL"
-    /// Bus error.
-    case sigbus = "SIGBUS"
-    /// Segmentation violation.
-    case sigsegv = "SIGSEGV"
-    /// Non-existent system call invoked.
-    case sigsys = "SIGSYS"
-    /// Write on a pipe with no reader.
-    case sigpipe = "SIGPIPE"
-    /// Real-time timer expired.
-    case sigalrm = "SIGALRM"
-    /// Software termination signal.
-    case sigterm = "SIGTERM"
-    /// Urgent condition present on socket.
-    case sigurg = "SIGURG"
-    /// Stop; cannot be caught or ignored.
-    case sigstop = "SIGSTOP"
-    /// Stop signal generated from keyboard.
-    case sigtstp = "SIGTSTP"
-    /// Continue after stop.
-    case sigcont = "SIGCONT"
-    /// Child status has changed.
-    case sigchld = "SIGCHLD"
-    /// Background read attempted from control terminal.
-    case sigttin = "SIGTTIN"
-    /// Background write attempted to control terminal.
-    case sigttou = "SIGTTOU"
-    /// I/O is possible on a descriptor.
-    case sigio = "SIGIO"
-    /// CPU time limit exceeded.
-    case sigxcpu = "SIGXCPU"
-    /// File size limit exceeded.
-    case sigxfsz = "SIGXFSZ"
-    /// Virtual time alarm.
-    case sigvtalrm = "SIGVTALRM"
-    /// Profiling timer alarm.
-    case sigprof = "SIGPROF"
-    /// Window size change.
-    case sigwinch = "SIGWINCH"
-    /// Status request from keyboard.
-    case siginfo = "SIGINFO"
-    /// User defined signal 1.
-    case sigusr1 = "SIGUSR1"
-    /// User defined signal 2.
-    case sigusr2 = "SIGUSR2"
+/// A signal for `device process signal --signal`: a Darwin signal name from `man signal`, or a
+/// signal number.
+///
+/// devicectl accepts a name with its `SIG` prefix (`SIGKILL`) or a number (`9`), and rejects a name
+/// without the prefix (`KILL`). The static members are the 31 signals `man signal` lists; use
+/// ``init(number:)`` for a number, or ``init(_:)`` for another name.
+public struct DeviceCtlSignal: Sendable, Equatable, Hashable {
+    /// The value passed to `--signal`, such as `SIGTERM` or `9`.
+    public let rawValue: String
+
+    /// Creates a signal from a name or number the static members do not model.
+    public init(_ rawValue: String) {
+        self.rawValue = rawValue
+    }
+
+    /// Creates a signal from its number, such as `9` for `SIGKILL`.
+    public init(number: Int32) {
+        self.rawValue = String(number)
+    }
+
+    /// `SIGHUP`: terminal line hangup.
+    public static let sighup = Self("SIGHUP")
+    /// `SIGINT`: interrupt program.
+    public static let sigint = Self("SIGINT")
+    /// `SIGQUIT`: quit program.
+    public static let sigquit = Self("SIGQUIT")
+    /// `SIGILL`: illegal instruction.
+    public static let sigill = Self("SIGILL")
+    /// `SIGTRAP`: trace trap.
+    public static let sigtrap = Self("SIGTRAP")
+    /// `SIGABRT`: abort program.
+    public static let sigabrt = Self("SIGABRT")
+    /// `SIGEMT`: emulate instruction executed.
+    public static let sigemt = Self("SIGEMT")
+    /// `SIGFPE`: floating-point exception.
+    public static let sigfpe = Self("SIGFPE")
+    /// `SIGKILL`: kill program; cannot be caught or ignored.
+    public static let sigkill = Self("SIGKILL")
+    /// `SIGBUS`: bus error.
+    public static let sigbus = Self("SIGBUS")
+    /// `SIGSEGV`: segmentation violation.
+    public static let sigsegv = Self("SIGSEGV")
+    /// `SIGSYS`: non-existent system call invoked.
+    public static let sigsys = Self("SIGSYS")
+    /// `SIGPIPE`: write on a pipe with no reader.
+    public static let sigpipe = Self("SIGPIPE")
+    /// `SIGALRM`: real-time timer expired.
+    public static let sigalrm = Self("SIGALRM")
+    /// `SIGTERM`: software termination signal.
+    public static let sigterm = Self("SIGTERM")
+    /// `SIGURG`: urgent condition present on socket.
+    public static let sigurg = Self("SIGURG")
+    /// `SIGSTOP`: stop; cannot be caught or ignored.
+    public static let sigstop = Self("SIGSTOP")
+    /// `SIGTSTP`: stop signal generated from keyboard.
+    public static let sigtstp = Self("SIGTSTP")
+    /// `SIGCONT`: continue after stop.
+    public static let sigcont = Self("SIGCONT")
+    /// `SIGCHLD`: child status has changed.
+    public static let sigchld = Self("SIGCHLD")
+    /// `SIGTTIN`: background read attempted from control terminal.
+    public static let sigttin = Self("SIGTTIN")
+    /// `SIGTTOU`: background write attempted to control terminal.
+    public static let sigttou = Self("SIGTTOU")
+    /// `SIGIO`: I/O is possible on a descriptor.
+    public static let sigio = Self("SIGIO")
+    /// `SIGXCPU`: CPU time limit exceeded.
+    public static let sigxcpu = Self("SIGXCPU")
+    /// `SIGXFSZ`: file size limit exceeded.
+    public static let sigxfsz = Self("SIGXFSZ")
+    /// `SIGVTALRM`: virtual time alarm.
+    public static let sigvtalrm = Self("SIGVTALRM")
+    /// `SIGPROF`: profiling timer alarm.
+    public static let sigprof = Self("SIGPROF")
+    /// `SIGWINCH`: window size change.
+    public static let sigwinch = Self("SIGWINCH")
+    /// `SIGINFO`: status request from keyboard.
+    public static let siginfo = Self("SIGINFO")
+    /// `SIGUSR1`: user defined signal 1.
+    public static let sigusr1 = Self("SIGUSR1")
+    /// `SIGUSR2`: user defined signal 2.
+    public static let sigusr2 = Self("SIGUSR2")
 }
 
 // MARK: - Capture

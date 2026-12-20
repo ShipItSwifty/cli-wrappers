@@ -336,14 +336,23 @@ struct DeviceCtlAppTests {
         #expect(build(devicectl()).command().arguments == expected)
     }
 
-    @Test("Signals render the names man signal lists")
+    @Test("Signals render a name man signal lists, or a number")
     func signals() {
-        #expect(DeviceCtlSignal.allCases.count == 31)
-        #expect(
-            DeviceCtlSignal.allCases.allSatisfy { @Sendable in $0.rawValue.hasPrefix("SIG") && $0.rawValue == $0.rawValue.uppercased() })
+        let named: [DeviceCtlSignal] = [
+            .sighup, .sigint, .sigquit, .sigill, .sigtrap, .sigabrt, .sigemt, .sigfpe, .sigkill, .sigbus, .sigsegv, .sigsys, .sigpipe,
+            .sigalrm, .sigterm, .sigurg, .sigstop, .sigtstp, .sigcont, .sigchld, .sigttin, .sigttou, .sigio, .sigxcpu, .sigxfsz,
+            .sigvtalrm, .sigprof, .sigwinch, .siginfo, .sigusr1, .sigusr2,
+        ]
+        #expect(Set(named).count == 31)
+        #expect(named.allSatisfy { $0.rawValue.hasPrefix("SIG") && $0.rawValue == $0.rawValue.uppercased() })
         #expect(DeviceCtlSignal.sigterm.rawValue == "SIGTERM")
-        #expect(DeviceCtlSignal.sigkill.rawValue == "SIGKILL")
-        #expect(DeviceCtlSignal.allCases.map { "\($0)".uppercased() } == DeviceCtlSignal.allCases.map(\.rawValue))
+        #expect(DeviceCtlSignal.sigkill == DeviceCtlSignal("SIGKILL"))
+        #expect(DeviceCtlSignal(number: 9).rawValue == "9")
+        #expect(DeviceCtlSignal(number: 9) != .sigkill)
+        #expect(
+            devicectl().signal(DeviceCtlSignal(number: 9), pid: 42, device: "D").command().arguments == [
+                "device", "process", "signal", "--device", "D", "--pid", "42", "--signal", "9",
+            ])
     }
 }
 
