@@ -162,9 +162,7 @@ extension AndroidCLI {
         guard case .build(let reference, let buildArguments) = source else {
             return operation(args.arguments)
         }
-        if let reference {
-            args.append(reference.rawValue)
-        }
+        args.append(contentsOf: reference?.arguments ?? [])
         return operation(args.arguments, passthrough: buildArguments)
     }
 }
