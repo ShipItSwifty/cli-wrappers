@@ -5,8 +5,13 @@ internal import WrapperSupport
 /// A typed wrapper for the Expo CLI (`expo`), run through the project's package runner.
 ///
 /// Expo apps without committed `ios/` and `android/` folders need `prebuild` before a native
-/// build. Expo has no `--non-interactive` flag; set `CI=1` in the environment to suppress prompts.
-/// Commands act on the project in the working directory; set it with `workingDirectory(_:)`.
+/// build. Commands act on the project in the working directory; set it with
+/// `workingDirectory(_:)`.
+///
+/// Expo has no `--non-interactive` flag. It prompts only when stdout is a terminal and `CI` is
+/// unset; set `CI=1` when inheriting a terminal. A command whose stdout is captured never prompts.
+/// `CI=1` also turns off file watching and Fast Refresh in `expo start`, so setting it there is a
+/// decision about the caller's workflow, not only about prompts.
 ///
 /// Options that Expo reads as strings render as one `--name=value` argument, because Expo's
 /// parser rejects a separate value that starts with `-`. `runIOS`, `runAndroid`, and `export`
@@ -51,6 +56,10 @@ public struct Expo: RunnableCommandFamily {
     // MARK: - Native projects
 
     /// **Mutating**: `expo prebuild [options]`: generates the native projects.
+    ///
+    /// Prebuild can ask for a missing bundle identifier or package name, or whether to clear
+    /// malformed native folders. It prompts only when stdout is a terminal and `CI` is unset; set
+    /// `CI=1` when inheriting a terminal.
     ///
     /// - Parameters:
     ///   - platform: The platform to generate; `nil` leaves Expo's default (all).
