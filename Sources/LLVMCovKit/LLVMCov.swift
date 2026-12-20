@@ -12,6 +12,7 @@ import XcrunKit
 /// ``export(binary:instrumentProfile:sources:format:summaryOnly:skipBranches:skipExpansions:skipFunctions:unifyInstantiations:)``.
 /// Options stay configured when another of those subcommands is selected, in either call order,
 /// and render after the subcommand's own flags and before the binary.
+/// ``gcov(_:options:)``, ``version()``, and ``custom(_:)`` take none of them.
 ///
 /// ```swift
 /// let lcov = try await LLVMCov(context: shell)
@@ -151,6 +152,25 @@ public struct LLVMCov: RunnableCommandFamily {
         flags.flag("-skip-functions", skipFunctions)
         flags.flag("-unify-instantiations", unifyInstantiations)
         return coverage("export", flags: flags.arguments, binary: binary, sources: sources)
+    }
+
+    /// `llvm-cov gcov [<options>] <sources>…`: gcov-style coverage from the `.gcno` and `.gcda`
+    /// files of a `--coverage` build. Takes none of the configured ``LLVMCovOption`` values.
+    ///
+    /// - Parameters:
+    ///   - paths: The source files to report on.
+    ///   - options: `gcov` options for this call, rendered in order.
+    public func gcov(_ paths: [String], options: [LLVMCovGcovOption] = []) -> Self {
+        var args = ArgumentList(["gcov"])
+        args.append(contentsOf: options.flatMap(\.arguments))
+        args.append(contentsOf: paths)
+        return select(.plain(args.arguments))
+    }
+
+    /// `llvm-cov --version`: prints the LLVM version `llvm-cov` belongs to. Takes none of the
+    /// configured ``LLVMCovOption`` values.
+    public func version() -> Self {
+        select(.plain(["--version"]))
     }
 
     // MARK: - Escape hatches

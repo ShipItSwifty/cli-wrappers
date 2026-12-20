@@ -142,7 +142,7 @@ public struct LLVMCovOption: Sendable, Equatable, Hashable {
     // MARK: - Output
 
     /// `-use-color=true|false`: forces colored output on or off; without it `llvm-cov` colors
-    /// output only when it writes to a terminal.
+    /// output only when it writes to a terminal. HTML output from `show` is always colored.
     public static func useColor(_ enabled: Bool) -> Self {
         Self("-use-color=\(enabled)")
     }
