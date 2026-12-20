@@ -5,19 +5,28 @@ internal import WrapperSupport
 
 /// The `--columns`, `--hide-default-columns`, and `--hide-headers` options of commands that print a table.
 public struct DeviceCtlColumnOptions: Sendable, Equatable, Hashable {
-    /// Extra data columns; `"*"` selects every column. A value is a column title or a JSON field path.
+    /// Extra data columns, one `--columns` each; `"*"` selects every column. A value is a column
+    /// title or a JSON field path.
     public var columns: [String]
+    /// Prints only the ``columns`` (`--hide-default-columns`).
     public var hideDefaultColumns: Bool
+    /// Omits the column headers (`--hide-headers`).
     public var hideHeaders: Bool
 
+    /// Creates table options; the defaults add nothing to the argv.
     public init(columns: [String] = [], hideDefaultColumns: Bool = false, hideHeaders: Bool = false) {
         self.columns = columns
         self.hideDefaultColumns = hideDefaultColumns
         self.hideHeaders = hideHeaders
     }
 
-    var arguments: [String] {
-        repeated("--columns", columns) + flag("--hide-default-columns", hideDefaultColumns) + flag("--hide-headers", hideHeaders)
+    /// The arguments these options render.
+    public var arguments: [String] {
+        var values = ArgumentList()
+        values.repeated("--columns", columns)
+        values.flag("--hide-default-columns", hideDefaultColumns)
+        values.flag("--hide-headers", hideHeaders)
+        return values.arguments
     }
 }
 
@@ -31,13 +40,15 @@ public struct DeviceCtlFilterOptions: Sendable, Equatable, Hashable {
     public var filter: String?
     /// A column title to sort by (`--sort-by`).
     public var sortBy: String?
+    /// Extra columns and header options.
     public var columns: DeviceCtlColumnOptions
 
+    /// Creates filter options; the defaults add nothing to the argv.
     public init(
         search: String? = nil,
         filter: String? = nil,
         sortBy: String? = nil,
-        columns: DeviceCtlColumnOptions = .init()
+        columns: DeviceCtlColumnOptions = DeviceCtlColumnOptions()
     ) {
         self.search = search
         self.filter = filter
@@ -45,8 +56,14 @@ public struct DeviceCtlFilterOptions: Sendable, Equatable, Hashable {
         self.columns = columns
     }
 
-    var arguments: [String] {
-        option("--search", search) + option("--filter", filter) + option("--sort-by", sortBy) + columns.arguments
+    /// The arguments these options render.
+    public var arguments: [String] {
+        var values = ArgumentList()
+        values.option("--search", search)
+        values.option("--filter", filter)
+        values.option("--sort-by", sortBy)
+        values.append(contentsOf: columns.arguments)
+        return values.arguments
     }
 }
 
@@ -55,18 +72,24 @@ public struct DeviceCtlFilterOptions: Sendable, Equatable, Hashable {
 /// A file service domain: where `device copy` and `device info files` read and write on the device.
 public struct DeviceCtlFileDomain: Sendable, Equatable, Hashable {
     /// The `--domain-type` values devicectl accepts.
-    public enum Kind: String, Sendable, CaseIterable {
+    public enum Kind: String, Sendable, Equatable, Hashable, CaseIterable {
+        /// A private scratch directory named by the domain identifier.
         case temporary
+        /// An app's data container, named by its bundle identifier.
         case appDataContainer
+        /// An app group's container, named by the group identifier.
         case appGroupDataContainer
+        /// The system crash logs.
         case systemCrashLogs
     }
 
+    /// The domain type (`--domain-type`).
     public var kind: Kind
-    /// Context for the domain: the bundle id of an app data container, an app group identifier, or a
-    /// client-chosen string that names a private temporary directory.
+    /// Context for the domain (`--domain-identifier`): the bundle id of an app data container, an
+    /// app group identifier, or a client-chosen string that names a private temporary directory.
     public var identifier: String?
 
+    /// Creates a domain the factories below do not cover.
     public init(_ kind: Kind, identifier: String? = nil) {
         self.kind = kind
         self.identifier = identifier
@@ -81,8 +104,11 @@ public struct DeviceCtlFileDomain: Sendable, Equatable, Hashable {
     /// The system crash logs.
     public static var crashLogs: Self { .init(.systemCrashLogs) }
 
-    var arguments: [String] {
-        ["--domain-type", kind.rawValue] + option("--domain-identifier", identifier)
+    /// The arguments this domain renders.
+    public var arguments: [String] {
+        var values = ArgumentList(["--domain-type", kind.rawValue])
+        values.option("--domain-identifier", identifier)
+        return values.arguments
     }
 }
 
@@ -91,16 +117,21 @@ public struct DeviceCtlCopyOptions: Sendable, Equatable, Hashable {
     /// The user to target; only relevant for some domains (`--user`).
     public var user: String?
     /// Remove files from the destination directory that are not in the source. Directories only
-    /// (`--remove-existing-content`).
+    /// (`--remove-existing-content true|false`); devicectl defaults to `false`.
     public var removeExistingContent: Bool?
 
+    /// Creates copy options; the defaults add nothing to the argv.
     public init(user: String? = nil, removeExistingContent: Bool? = nil) {
         self.user = user
         self.removeExistingContent = removeExistingContent
     }
 
-    var arguments: [String] {
-        option("--user", user) + (removeExistingContent.map { ["--remove-existing-content", $0 ? "true" : "false"] } ?? [])
+    /// The arguments these options render.
+    public var arguments: [String] {
+        var values = ArgumentList()
+        values.option("--user", user)
+        values.trueFalse("--remove-existing-content", removeExistingContent)
+        return values.arguments
     }
 }
 
@@ -108,16 +139,24 @@ public struct DeviceCtlCopyOptions: Sendable, Equatable, Hashable {
 
 /// The filters of `device info apps`. `nil` leaves devicectl's default.
 public struct DeviceCtlAppListOptions: Sendable, Equatable, Hashable {
+    /// App Clips (`--include-app-clips` / `--no-include-app-clips`); devicectl excludes them by default.
     public var includeAppClips: Bool?
+    /// Apps that can be removed (`--include-removable-apps` / `--no-include-removable-apps`);
+    /// devicectl includes them by default.
     public var includeRemovableApps: Bool?
+    /// Apps that are not developer apps (`--include-default-apps` / `--no-include-default-apps`);
+    /// devicectl excludes them by default.
     public var includeDefaultApps: Bool?
-    /// Only apps whose data container is accessible.
+    /// Only apps whose data container is accessible (`--require-container-access`).
     public var requireContainerAccess: Bool
+    /// The app groups of each container-accessible app (`--include-app-group-identifiers`).
     public var includeAppGroupIdentifiers: Bool
+    /// The container paths of each container-accessible app (`--include-container-paths`).
     public var includeContainerPaths: Bool
-    /// Every app; devicectl ignores the other filters when set.
+    /// Every app (`--include-all-apps`); devicectl ignores the other filters when set.
     public var includeAllApps: Bool
 
+    /// Creates app list options; the defaults add nothing to the argv.
     public init(
         includeAppClips: Bool? = nil,
         includeRemovableApps: Bool? = nil,
@@ -136,35 +175,58 @@ public struct DeviceCtlAppListOptions: Sendable, Equatable, Hashable {
         self.includeAllApps = includeAllApps
     }
 
-    var arguments: [String] {
-        toggle("include-app-clips", includeAppClips) + toggle("include-removable-apps", includeRemovableApps)
-            + toggle("include-default-apps", includeDefaultApps) + flag("--require-container-access", requireContainerAccess)
-            + flag("--include-app-group-identifiers", includeAppGroupIdentifiers) + flag("--include-container-paths", includeContainerPaths)
-            + flag("--include-all-apps", includeAllApps)
+    /// The arguments these options render.
+    public var arguments: [String] {
+        var values = ArgumentList()
+        values.toggle("include-app-clips", includeAppClips)
+        values.toggle("include-removable-apps", includeRemovableApps)
+        values.toggle("include-default-apps", includeDefaultApps)
+        values.flag("--require-container-access", requireContainerAccess)
+        values.flag("--include-app-group-identifiers", includeAppGroupIdentifiers)
+        values.flag("--include-container-paths", includeContainerPaths)
+        values.flag("--include-all-apps", includeAllApps)
+        return values.arguments
     }
 }
 
-/// The launch options beyond those `DeviceCtl.launch` takes directly.
+/// The launch options beyond those ``DeviceCtl/launch(bundleID:device:terminateExisting:console:startStopped:environment:payloadURL:options:arguments:)``
+/// takes directly. `nil` and `false` leave devicectl's default.
 public struct DeviceCtlLaunchOptions: Sendable, Equatable, Hashable {
     /// The user id or name to run as (`--user`).
     public var user: String?
+    /// The initial working directory of the process (`--working-directory`).
     public var workingDirectory: String?
     /// The architecture slice to prefer (`--arch`).
     public var architecture: String?
-    /// Whether to bring the app to the foreground; `nil` leaves devicectl's default (activate).
+    /// Whether to bring the app to the foreground (`--activate` / `--no-activate`); devicectl
+    /// activates it by default. Not supported on every platform.
     public var activate: Bool?
     /// A display's unique id from `device info displays` (`--display`).
     public var display: String?
-    /// The `launchServicesIdentifier` returned by `device install app`, base64-encoded.
+    /// The `launchServicesIdentifier` returned by `device install app`, base64-encoded
+    /// (`--launch-persistent-identifier`).
     public var launchPersistentIdentifier: String?
+    /// Tells the OS the app launches with ASan, TSan, or MT-ASan enabled. devicectl rejects more
+    /// than one of them, so this holds at most one.
+    public var sanitizer: DeviceCtlSanitizer?
+    /// Tells the OS the app launches with UBSan enabled (`--ubsan-enabled`); combines with ``sanitizer``.
+    public var ubsanEnabled: Bool
+    /// Launches the app as if for a background content fetch (`--background-content-fetching-enabled`).
+    /// The app must declare the `fetch` background mode; combine with `activate: false` to keep it
+    /// in the background.
+    public var backgroundContentFetchingEnabled: Bool
 
+    /// Creates launch options; the defaults add nothing to the argv.
     public init(
         user: String? = nil,
         workingDirectory: String? = nil,
         architecture: String? = nil,
         activate: Bool? = nil,
         display: String? = nil,
-        launchPersistentIdentifier: String? = nil
+        launchPersistentIdentifier: String? = nil,
+        sanitizer: DeviceCtlSanitizer? = nil,
+        ubsanEnabled: Bool = false,
+        backgroundContentFetchingEnabled: Bool = false
     ) {
         self.user = user
         self.workingDirectory = workingDirectory
@@ -172,103 +234,262 @@ public struct DeviceCtlLaunchOptions: Sendable, Equatable, Hashable {
         self.activate = activate
         self.display = display
         self.launchPersistentIdentifier = launchPersistentIdentifier
+        self.sanitizer = sanitizer
+        self.ubsanEnabled = ubsanEnabled
+        self.backgroundContentFetchingEnabled = backgroundContentFetchingEnabled
     }
 
-    var arguments: [String] {
-        option("--user", user) + option("--working-directory", workingDirectory) + option("--arch", architecture)
-            + toggle("activate", activate) + option("--display", display)
-            + option("--launch-persistent-identifier", launchPersistentIdentifier)
+    /// The arguments these options render.
+    public var arguments: [String] {
+        var values = ArgumentList()
+        values.option("--user", user)
+        values.option("--working-directory", workingDirectory)
+        values.option("--arch", architecture)
+        values.toggle("activate", activate)
+        values.option("--display", display)
+        values.option("--launch-persistent-identifier", launchPersistentIdentifier)
+        values.append(contentsOf: sanitizer?.arguments ?? [])
+        values.flag("--ubsan-enabled", ubsanEnabled)
+        values.flag("--background-content-fetching-enabled", backgroundContentFetchingEnabled)
+        return values.arguments
     }
 }
 
-/// The options of `device process openURL`.
+/// A sanitizer an app launches with, for `device process launch`. devicectl accepts at most one of
+/// these; UBSan combines with any of them through ``DeviceCtlLaunchOptions/ubsanEnabled``.
+public enum DeviceCtlSanitizer: String, Sendable, Equatable, Hashable, CaseIterable {
+    /// Address Sanitizer (`--asan-enabled`).
+    case asan
+    /// Thread Sanitizer (`--tsan-enabled`).
+    case tsan
+    /// MT-ASan (`--mtasan-enabled`).
+    case mtasan
+
+    /// The flag this sanitizer renders.
+    public var arguments: [String] {
+        ["--\(rawValue)-enabled"]
+    }
+}
+
+/// The options of `device process openURL`. `nil` and `false` leave devicectl's default.
 public struct DeviceCtlOpenURLOptions: Sendable, Equatable, Hashable {
+    /// Whether to bring the app to the foreground (`--activate` / `--no-activate`); devicectl
+    /// activates it by default.
     public var activate: Bool?
+    /// Terminates a running instance of the app first (`--terminate-existing`).
     public var terminateExisting: Bool
+    /// A display's unique id from `device info displays` (`--display`).
     public var display: String?
 
+    /// Creates openURL options; the defaults add nothing to the argv.
     public init(activate: Bool? = nil, terminateExisting: Bool = false, display: String? = nil) {
         self.activate = activate
         self.terminateExisting = terminateExisting
         self.display = display
     }
 
-    var arguments: [String] {
-        toggle("activate", activate) + flag("--terminate-existing", terminateExisting) + option("--display", display)
+    /// The arguments these options render.
+    public var arguments: [String] {
+        var values = ArgumentList()
+        values.toggle("activate", activate)
+        values.flag("--terminate-existing", terminateExisting)
+        values.option("--display", display)
+        return values.arguments
     }
+}
+
+/// The app `device info appIcon` renders the icon of.
+public enum DeviceCtlAppReference: Sendable, Equatable, Hashable {
+    /// An installed app's bundle identifier (`--app-bundle-id`).
+    case bundleID(String)
+    /// The app's path on the device (`--app-path`).
+    case path(String)
+
+    /// The arguments this reference renders.
+    public var arguments: [String] {
+        switch self {
+        case .bundleID(let bundleID): ["--app-bundle-id", bundleID]
+        case .path(let path): ["--app-path", path]
+        }
+    }
+}
+
+/// A signal for `device process signal --signal`: the Darwin signals `man signal` lists, all of
+/// which devicectl accepts by name.
+public enum DeviceCtlSignal: String, Sendable, Equatable, Hashable, CaseIterable {
+    /// Terminal line hangup.
+    case sighup = "SIGHUP"
+    /// Interrupt program.
+    case sigint = "SIGINT"
+    /// Quit program.
+    case sigquit = "SIGQUIT"
+    /// Illegal instruction.
+    case sigill = "SIGILL"
+    /// Trace trap.
+    case sigtrap = "SIGTRAP"
+    /// Abort program.
+    case sigabrt = "SIGABRT"
+    /// Emulate instruction executed.
+    case sigemt = "SIGEMT"
+    /// Floating-point exception.
+    case sigfpe = "SIGFPE"
+    /// Kill program; cannot be caught or ignored.
+    case sigkill = "SIGKILL"
+    /// Bus error.
+    case sigbus = "SIGBUS"
+    /// Segmentation violation.
+    case sigsegv = "SIGSEGV"
+    /// Non-existent system call invoked.
+    case sigsys = "SIGSYS"
+    /// Write on a pipe with no reader.
+    case sigpipe = "SIGPIPE"
+    /// Real-time timer expired.
+    case sigalrm = "SIGALRM"
+    /// Software termination signal.
+    case sigterm = "SIGTERM"
+    /// Urgent condition present on socket.
+    case sigurg = "SIGURG"
+    /// Stop; cannot be caught or ignored.
+    case sigstop = "SIGSTOP"
+    /// Stop signal generated from keyboard.
+    case sigtstp = "SIGTSTP"
+    /// Continue after stop.
+    case sigcont = "SIGCONT"
+    /// Child status has changed.
+    case sigchld = "SIGCHLD"
+    /// Background read attempted from control terminal.
+    case sigttin = "SIGTTIN"
+    /// Background write attempted to control terminal.
+    case sigttou = "SIGTTOU"
+    /// I/O is possible on a descriptor.
+    case sigio = "SIGIO"
+    /// CPU time limit exceeded.
+    case sigxcpu = "SIGXCPU"
+    /// File size limit exceeded.
+    case sigxfsz = "SIGXFSZ"
+    /// Virtual time alarm.
+    case sigvtalrm = "SIGVTALRM"
+    /// Profiling timer alarm.
+    case sigprof = "SIGPROF"
+    /// Window size change.
+    case sigwinch = "SIGWINCH"
+    /// Status request from keyboard.
+    case siginfo = "SIGINFO"
+    /// User defined signal 1.
+    case sigusr1 = "SIGUSR1"
+    /// User defined signal 2.
+    case sigusr2 = "SIGUSR2"
 }
 
 // MARK: - Capture
 
-/// A video codec for `device capture screenrecording`.
-public enum DeviceCtlCaptureCodec: String, Sendable, CaseIterable {
+/// A video codec for `device capture screenrecording --codec`.
+public enum DeviceCtlCaptureCodec: String, Sendable, Equatable, Hashable, CaseIterable {
+    /// H.264, devicectl's default.
     case h264
+    /// HEVC (H.265).
     case hevc
 }
 
-/// How `device capture screenrecording` treats a device's bezel mask.
-public enum DeviceCtlMaskPolicy: String, Sendable, CaseIterable {
+/// How `device capture screenrecording --mask-policy` treats a device's bezel mask. A device that
+/// cannot apply the policy records the full framebuffer and logs a warning.
+public enum DeviceCtlMaskPolicy: String, Sendable, Equatable, Hashable, CaseIterable {
+    /// Records the full framebuffer, devicectl's default.
     case ignored
+    /// Applies the mask as premultiplied alpha.
     case premultipliedAlpha
+    /// Paints the masked area black.
     case black
 }
 
 // MARK: - Settings
 
 /// The user interface style of `device settings appearance --mode`.
-public enum DeviceCtlAppearance: String, Sendable, CaseIterable {
+public enum DeviceCtlAppearance: String, Sendable, Equatable, Hashable, CaseIterable {
+    /// Light mode.
     case light
+    /// Dark mode.
     case dark
 }
 
 /// The Liquid Glass look of `device settings appearance --look-and-feel`.
-public enum DeviceCtlLookAndFeel: String, Sendable, CaseIterable {
+public enum DeviceCtlLookAndFeel: String, Sendable, Equatable, Hashable, CaseIterable {
+    /// Clear Liquid Glass.
     case clear
+    /// Tinted Liquid Glass.
     case tinted
 }
 
 /// A text size for `device settings appearance --text-size`. The `accessibility…` sizes need
 /// ``DeviceCtlAppearanceSettings/largerAccessibilitySizes``.
-public enum DeviceCtlTextSize: String, Sendable, CaseIterable {
+public enum DeviceCtlTextSize: String, Sendable, Equatable, Hashable, CaseIterable {
+    /// `extra-small`.
     case extraSmall = "extra-small"
+    /// `small`.
     case small
+    /// `medium`.
     case medium
+    /// `large`, the system default.
     case large
+    /// `extra-large`.
     case extraLarge = "extra-large"
+    /// `extra-extra-large`.
     case extraExtraLarge = "extra-extra-large"
+    /// `extra-extra-extra-large`.
     case extraExtraExtraLarge = "extra-extra-extra-large"
+    /// `accessibility-medium`.
     case accessibilityMedium = "accessibility-medium"
+    /// `accessibility-large`.
     case accessibilityLarge = "accessibility-large"
+    /// `accessibility-extra-large`.
     case accessibilityExtraLarge = "accessibility-extra-large"
+    /// `accessibility-extra-extra-large`.
     case accessibilityExtraExtraLarge = "accessibility-extra-extra-large"
+    /// `accessibility-extra-extra-extra-large`.
     case accessibilityExtraExtraExtraLarge = "accessibility-extra-extra-extra-large"
 }
 
 /// A colour filter for `device settings appearance --color-filter-type`.
-public enum DeviceCtlColorFilterType: String, Sendable, CaseIterable {
+public enum DeviceCtlColorFilterType: String, Sendable, Equatable, Hashable, CaseIterable {
+    /// Grayscale.
     case grayscale
+    /// Red-green filter.
     case protanopia
+    /// Green-red filter.
     case deuteranopia
+    /// Blue-yellow filter.
     case tritanopia
 }
 
 /// Everything `device settings appearance` can change. Each `nil` field is left alone.
 public struct DeviceCtlAppearanceSettings: Sendable, Equatable, Hashable {
+    /// The interface style (`--mode`).
     public var mode: DeviceCtlAppearance?
+    /// The Liquid Glass look (`--look-and-feel`).
     public var lookAndFeel: DeviceCtlLookAndFeel?
+    /// The text size (`--text-size`).
     public var textSize: DeviceCtlTextSize?
+    /// Larger Accessibility Sizes, required for the `accessibility…` text sizes
+    /// (`--larger-accessibility-sizes on|off`).
     public var largerAccessibilitySizes: Bool?
+    /// Increase Contrast (`--increase-contrast on|off`).
     public var increaseContrast: Bool?
+    /// Reduce Motion (`--reduce-motion on|off`).
     public var reduceMotion: Bool?
+    /// Reduce Transparency (`--reduce-transparency on|off`).
     public var reduceTransparency: Bool?
+    /// Show Borders (`--show-borders on|off`).
     public var showBorders: Bool?
-    /// From 0.0 (fully translucent) to 1.0 (fully opaque).
+    /// From 0.0 (fully translucent) to 1.0 (fully opaque) (`--liquid-glass-opacity`).
     public var liquidGlassOpacity: Double?
+    /// Color Filters (`--color-filter on|off`).
     public var colorFilter: Bool?
+    /// The colour filter (`--color-filter-type`).
     public var colorFilterType: DeviceCtlColorFilterType?
-    /// From 0.25 to 1.0; does not apply to grayscale.
+    /// From 0.25 to 1.0; does not apply to grayscale (`--color-filter-intensity`).
     public var colorFilterIntensity: Double?
 
+    /// Creates appearance settings; the defaults change nothing.
     public init(
         mode: DeviceCtlAppearance? = nil,
         lookAndFeel: DeviceCtlLookAndFeel? = nil,
@@ -297,24 +518,36 @@ public struct DeviceCtlAppearanceSettings: Sendable, Equatable, Hashable {
         self.colorFilterIntensity = colorFilterIntensity
     }
 
-    var arguments: [String] {
-        option("--mode", mode?.rawValue) + option("--look-and-feel", lookAndFeel?.rawValue)
-            + option("--text-size", textSize?.rawValue) + onOff("--larger-accessibility-sizes", largerAccessibilitySizes)
-            + onOff("--increase-contrast", increaseContrast) + onOff("--reduce-motion", reduceMotion)
-            + onOff("--reduce-transparency", reduceTransparency) + onOff("--show-borders", showBorders)
-            + option("--liquid-glass-opacity", liquidGlassOpacity) + onOff("--color-filter", colorFilter)
-            + option("--color-filter-type", colorFilterType?.rawValue)
-            + option("--color-filter-intensity", colorFilterIntensity)
+    /// The arguments these settings render.
+    public var arguments: [String] {
+        var values = ArgumentList()
+        values.option("--mode", mode?.rawValue)
+        values.option("--look-and-feel", lookAndFeel?.rawValue)
+        values.option("--text-size", textSize?.rawValue)
+        values.onOff("--larger-accessibility-sizes", largerAccessibilitySizes)
+        values.onOff("--increase-contrast", increaseContrast)
+        values.onOff("--reduce-motion", reduceMotion)
+        values.onOff("--reduce-transparency", reduceTransparency)
+        values.onOff("--show-borders", showBorders)
+        values.option("--liquid-glass-opacity", liquidGlassOpacity)
+        values.onOff("--color-filter", colorFilter)
+        values.option("--color-filter-type", colorFilterType?.rawValue)
+        values.option("--color-filter-intensity", colorFilterIntensity)
+        return values.arguments
     }
 }
 
 /// What `device settings biometrics` does. Query reports enrolment without changing it.
 public enum DeviceCtlBiometricsAction: Sendable, Equatable, Hashable, CaseIterable {
+    /// Reports the enrolment state of each supported biometric type; adds no flag.
     case query
+    /// Enrols every supported biometric type (`--enable`).
     case enable
+    /// Unenrols every supported biometric type (`--disable`).
     case disable
 
-    var arguments: [String] {
+    /// The arguments this action renders.
+    public var arguments: [String] {
         switch self {
         case .query: []
         case .enable: ["--enable"]
@@ -324,36 +557,50 @@ public enum DeviceCtlBiometricsAction: Sendable, Equatable, Hashable, CaseIterab
 }
 
 /// The result `device simulate biometrics` presents.
-public enum DeviceCtlBiometricOutcome: String, Sendable, CaseIterable {
+public enum DeviceCtlBiometricOutcome: String, Sendable, Equatable, Hashable, CaseIterable {
+    /// A successful match (`--success`).
     case success
+    /// A failed match (`--failure`).
     case failure
 }
 
 /// What `device settings standby` does to StandBy.
-public enum DeviceCtlStandbyAction: String, Sendable, CaseIterable {
+public enum DeviceCtlStandbyAction: String, Sendable, Equatable, Hashable, CaseIterable {
+    /// Shows StandBy (`--show`).
     case show
+    /// Hides StandBy (`--hide`).
     case hide
 }
 
 /// A device orientation for `device orientation set`.
-public enum DeviceCtlOrientation: String, Sendable, CaseIterable {
+public enum DeviceCtlOrientation: String, Sendable, Equatable, Hashable, CaseIterable {
+    /// Portrait.
     case portrait
+    /// Portrait, upside down.
     case portraitUpsideDown
+    /// Landscape left.
     case landscapeLeft
+    /// Landscape right.
     case landscapeRight
+    /// Face up.
     case faceUp
+    /// Face down.
     case faceDown
 }
 
 /// A relative rotation for `device orientation rotate`.
-public enum DeviceCtlRotationDirection: String, Sendable, CaseIterable {
+public enum DeviceCtlRotationDirection: String, Sendable, Equatable, Hashable, CaseIterable {
+    /// Rotates left.
     case left
+    /// Rotates right.
     case right
 }
 
 /// The reboot style of `device reboot --style`.
-public enum DeviceCtlRebootStyle: String, Sendable, CaseIterable {
+public enum DeviceCtlRebootStyle: String, Sendable, Equatable, Hashable, CaseIterable {
+    /// A full reboot, devicectl's default.
     case full
+    /// A userspace reboot.
     case userspace
 }
 
@@ -361,100 +608,138 @@ public enum DeviceCtlRebootStyle: String, Sendable, CaseIterable {
 
 /// A location route for `device simulate location route`.
 public enum DeviceCtlLocationRoute: Sendable, Equatable, Hashable {
-    /// How often the simulated location updates.
+    /// How often the simulated location updates (`--mode`).
     public enum Pacing: Sendable, Equatable, Hashable {
-        /// After travelling this many meters.
+        /// After travelling this many meters (`--mode distance --distance <meters>`).
         case distance(meters: Double)
-        /// After this many seconds.
+        /// After this many seconds (`--mode interval --interval <seconds>`).
         case interval(seconds: Double)
     }
 
-    /// A latitude/longitude pair.
+    /// A latitude/longitude pair, rendered as `<latitude>,<longitude>`.
     public struct Waypoint: Sendable, Equatable, Hashable {
+        /// Decimal degrees.
         public var latitude: Double
+        /// Decimal degrees.
         public var longitude: Double
 
+        /// Creates a waypoint.
         public init(latitude: Double, longitude: Double) {
             self.latitude = latitude
             self.longitude = longitude
         }
 
-        var argument: String { "\(latitude),\(longitude)" }
+        /// The `<latitude>,<longitude>` value `--waypoints` takes.
+        public var argument: String { "\(fixedNotation(latitude)),\(fixedNotation(longitude))" }
     }
 
     /// A JSON route file (`--route-file`); devicectl ignores every other route option.
     case file(String)
-    /// Waypoints, pacing, and a speed in meters per second.
+    /// Waypoints, pacing, and a speed in meters per second (`--speed`).
     case waypoints([Waypoint], pacing: Pacing, speed: Double?)
 
-    var arguments: [String] {
+    /// The arguments this route renders.
+    public var arguments: [String] {
         switch self {
         case .file(let path):
             return ["--route-file", path]
         case .waypoints(let waypoints, let pacing, let speed):
-            var values: [String]
+            var values = ArgumentList()
             switch pacing {
-            case .distance(let meters): values = ["--mode", "distance", "--distance", String(meters)]
-            case .interval(let seconds): values = ["--mode", "interval", "--interval", String(seconds)]
+            case .distance(let meters):
+                values.option("--mode", "distance")
+                values.option("--distance", meters)
+            case .interval(let seconds):
+                values.option("--mode", "interval")
+                values.option("--interval", seconds)
             }
-            values += option("--speed", speed)
-            values += ["--waypoints"] + waypoints.map(\.argument)
-            return values
+            values.option("--speed", speed)
+            values.append("--waypoints")
+            values.append(contentsOf: waypoints.map(\.argument))
+            return values.arguments
         }
     }
 }
 
 /// A data network for `device simulate statusBar override --data-network`.
-public enum DeviceCtlStatusBarDataNetwork: String, Sendable, CaseIterable {
+public enum DeviceCtlStatusBarDataNetwork: String, Sendable, Equatable, Hashable, CaseIterable {
+    /// Hides the data network indicator.
     case hide
+    /// Wi-Fi.
     case wifi
+    /// Personal hotspot.
     case hotspot
+    /// 1x.
     case oneX = "1x"
+    /// GPRS.
     case gprs = "GPRS"
+    /// EDGE.
     case edge = "Edge"
+    /// UMTS.
     case umts = "UMTS"
+    /// 4G.
     case fourG = "4G"
+    /// LTE.
     case lte = "LTE"
+    /// LTE-A.
     case lteA = "LTEA"
+    /// LTE+.
     case ltePlus = "LTEPlus"
+    /// 5G.
     case fiveG = "5G"
+    /// 5G+.
     case fiveGPlus = "5GPlus"
+    /// 5G UWB.
     case fiveGUWB = "5GUWB"
+    /// 5G UC.
     case fiveGUC = "5GUC"
 }
 
 /// A Wi-Fi or cellular connection mode in a status bar override.
-public enum DeviceCtlStatusBarConnectionMode: String, Sendable, CaseIterable {
+public enum DeviceCtlStatusBarConnectionMode: String, Sendable, Equatable, Hashable, CaseIterable {
+    /// Not supported.
     case notSupported
+    /// Searching.
     case searching
+    /// Failed.
     case failed
+    /// Active; pair it with a signal strength.
     case active
 }
 
 /// A battery state in a status bar override.
-public enum DeviceCtlStatusBarBatteryState: String, Sendable, CaseIterable {
+public enum DeviceCtlStatusBarBatteryState: String, Sendable, Equatable, Hashable, CaseIterable {
+    /// Draining.
     case draining
+    /// Charging.
     case charging
+    /// Charged.
     case charged
 }
 
-/// The indicators `device simulate statusBar override` can set. Overrides are cosmetic.
+/// The indicators `device simulate statusBar override` can set. Overrides are cosmetic, and each
+/// `nil` field is left alone.
 public struct DeviceCtlStatusBarOverride: Sendable, Equatable, Hashable {
-    /// The time string to show, e.g. `9:41`.
+    /// The time string to show, e.g. `9:41` (`--time`).
     public var time: String?
+    /// The data network indicator (`--data-network`).
     public var dataNetwork: DeviceCtlStatusBarDataNetwork?
+    /// The Wi-Fi mode (`--wifi-mode`).
     public var wifiMode: DeviceCtlStatusBarConnectionMode?
-    /// Bars, 1 to 3; only valid with ``DeviceCtlStatusBarConnectionMode/active``.
+    /// Bars, 1 to 3; only valid with ``DeviceCtlStatusBarConnectionMode/active`` (`--wifi-strength`).
     public var wifiStrength: Int?
+    /// The cellular mode (`--cellular-mode`).
     public var cellularMode: DeviceCtlStatusBarConnectionMode?
-    /// Bars, 1 to 5; only valid with ``DeviceCtlStatusBarConnectionMode/active``.
+    /// Bars, 1 to 5; only valid with ``DeviceCtlStatusBarConnectionMode/active`` (`--cellular-strength`).
     public var cellularStrength: Int?
+    /// The battery state (`--battery-state`).
     public var batteryState: DeviceCtlStatusBarBatteryState?
-    /// Percentage, 0 to 100.
+    /// Percentage, 0 to 100 (`--battery-level`).
     public var batteryLevel: Int?
-    /// Shows the "Not Charging" indicator.
+    /// Shows the "Not Charging" indicator (`--battery-failing-to-charge`).
     public var batteryFailingToCharge: Bool
 
+    /// Creates an override; the defaults change nothing.
     public init(
         time: String? = nil,
         dataNetwork: DeviceCtlStatusBarDataNetwork? = nil,
@@ -477,17 +762,24 @@ public struct DeviceCtlStatusBarOverride: Sendable, Equatable, Hashable {
         self.batteryFailingToCharge = batteryFailingToCharge
     }
 
-    var arguments: [String] {
-        option("--time", time) + option("--data-network", dataNetwork?.rawValue)
-            + option("--wifi-mode", wifiMode?.rawValue) + option("--wifi-strength", wifiStrength)
-            + option("--cellular-mode", cellularMode?.rawValue) + option("--cellular-strength", cellularStrength)
-            + option("--battery-state", batteryState?.rawValue) + option("--battery-level", batteryLevel)
-            + flag("--battery-failing-to-charge", batteryFailingToCharge)
+    /// The arguments this override renders.
+    public var arguments: [String] {
+        var values = ArgumentList()
+        values.option("--time", time)
+        values.option("--data-network", dataNetwork?.rawValue)
+        values.option("--wifi-mode", wifiMode?.rawValue)
+        values.option("--wifi-strength", wifiStrength)
+        values.option("--cellular-mode", cellularMode?.rawValue)
+        values.option("--cellular-strength", cellularStrength)
+        values.option("--battery-state", batteryState?.rawValue)
+        values.option("--battery-level", batteryLevel)
+        values.flag("--battery-failing-to-charge", batteryFailingToCharge)
+        return values.arguments
     }
 }
 
 /// A preset for `device simulate statusBar preset`.
-public enum DeviceCtlStatusBarPreset: String, Sendable, CaseIterable {
+public enum DeviceCtlStatusBarPreset: String, Sendable, Equatable, Hashable, CaseIterable {
     /// 9:41, full battery, strong signals: the classic Apple screenshot setup.
     case screenshot
     /// 5% battery draining with weak signals.
@@ -501,7 +793,7 @@ public enum DeviceCtlStatusBarPreset: String, Sendable, CaseIterable {
 // MARK: - Pasteboard
 
 /// How pasteboard data crosses between host and device.
-public enum DeviceCtlPasteboardDataPolicy: String, Sendable, CaseIterable {
+public enum DeviceCtlPasteboardDataPolicy: String, Sendable, Equatable, Hashable, CaseIterable {
     /// Preserve the source's promise/data state.
     case matchSource = "match-source"
     /// Fetch all data eagerly.
@@ -514,16 +806,20 @@ public enum DeviceCtlPasteboardDataPolicy: String, Sendable, CaseIterable {
     case thresholdData = "threshold-data"
 }
 
-/// The options of `device pasteboard transfer to` and `transfer from`.
+/// The options of `device pasteboard transfer to` and `transfer from`. Each `nil` field leaves
+/// devicectl's default.
 public struct DeviceCtlPasteboardTransfer: Sendable, Equatable, Hashable {
+    /// The transfer policy (`--data-policy`); devicectl defaults to ``DeviceCtlPasteboardDataPolicy/thresholdData``.
     public var dataPolicy: DeviceCtlPasteboardDataPolicy?
-    /// The size under which `threshold-data` resolves a type eagerly.
+    /// The size under which `threshold-data` resolves a type eagerly (`--data-threshold-bytes`);
+    /// devicectl defaults to 16384.
     public var dataThresholdBytes: Int?
-    /// The device pasteboard's name; devicectl defaults to `general`.
+    /// The device pasteboard's name (`--device-pasteboard`); devicectl defaults to `general`.
     public var devicePasteboard: String?
-    /// The host pasteboard's name; devicectl defaults to `general`.
+    /// The host pasteboard's name (`--host-pasteboard`); devicectl defaults to `general`.
     public var hostPasteboard: String?
 
+    /// Creates transfer options; the defaults add nothing to the argv.
     public init(
         dataPolicy: DeviceCtlPasteboardDataPolicy? = nil,
         dataThresholdBytes: Int? = nil,
@@ -536,24 +832,36 @@ public struct DeviceCtlPasteboardTransfer: Sendable, Equatable, Hashable {
         self.hostPasteboard = hostPasteboard
     }
 
-    var arguments: [String] {
-        option("--data-policy", dataPolicy?.rawValue) + option("--data-threshold-bytes", dataThresholdBytes)
-            + option("--device-pasteboard", devicePasteboard) + option("--host-pasteboard", hostPasteboard)
+    /// The arguments these options render.
+    public var arguments: [String] {
+        var values = ArgumentList()
+        values.option("--data-policy", dataPolicy?.rawValue)
+        values.option("--data-threshold-bytes", dataThresholdBytes)
+        values.option("--device-pasteboard", devicePasteboard)
+        values.option("--host-pasteboard", hostPasteboard)
+        return values.arguments
     }
 }
 
-/// The options of `device pasteboard sync-with-host`.
+/// The options of `device pasteboard sync-with-host`. Each `nil` field leaves devicectl's default.
 public struct DeviceCtlPasteboardSync: Sendable, Equatable, Hashable {
-    /// Seconds to keep syncing; devicectl defaults to 300 and requires it to be under the global timeout.
+    /// Seconds to keep syncing (`--session-timeout`); devicectl defaults to 300 and requires it to be
+    /// under the global timeout.
     public var sessionTimeout: Int?
+    /// The device pasteboard's name (`--device-pasteboard`); devicectl defaults to `general`.
     public var devicePasteboard: String?
+    /// The host pasteboard's name (`--host-pasteboard`); devicectl defaults to `general`.
     public var hostPasteboard: String?
-    /// The policy for both directions, overridden by the two directional policies.
+    /// The policy for both directions (`--data-policy`), overridden by the two directional policies.
     public var dataPolicy: DeviceCtlPasteboardDataPolicy?
+    /// The policy for device-to-host transfers (`--data-policy-from-device`).
     public var dataPolicyFromDevice: DeviceCtlPasteboardDataPolicy?
+    /// The policy for host-to-device transfers (`--data-policy-to-device`).
     public var dataPolicyToDevice: DeviceCtlPasteboardDataPolicy?
+    /// The size under which `threshold-data` resolves a type eagerly (`--data-threshold-bytes`).
     public var dataThresholdBytes: Int?
 
+    /// Creates sync options; the defaults add nothing to the argv.
     public init(
         sessionTimeout: Int? = nil,
         devicePasteboard: String? = nil,
@@ -572,19 +880,24 @@ public struct DeviceCtlPasteboardSync: Sendable, Equatable, Hashable {
         self.dataThresholdBytes = dataThresholdBytes
     }
 
-    var arguments: [String] {
-        option("--session-timeout", sessionTimeout) + option("--device-pasteboard", devicePasteboard)
-            + option("--host-pasteboard", hostPasteboard) + option("--data-policy", dataPolicy?.rawValue)
-            + option("--data-policy-from-device", dataPolicyFromDevice?.rawValue)
-            + option("--data-policy-to-device", dataPolicyToDevice?.rawValue)
-            + option("--data-threshold-bytes", dataThresholdBytes)
+    /// The arguments these options render.
+    public var arguments: [String] {
+        var values = ArgumentList()
+        values.option("--session-timeout", sessionTimeout)
+        values.option("--device-pasteboard", devicePasteboard)
+        values.option("--host-pasteboard", hostPasteboard)
+        values.option("--data-policy", dataPolicy?.rawValue)
+        values.option("--data-policy-from-device", dataPolicyFromDevice?.rawValue)
+        values.option("--data-policy-to-device", dataPolicyToDevice?.rawValue)
+        values.option("--data-threshold-bytes", dataThresholdBytes)
+        return values.arguments
     }
 }
 
 // MARK: - Profiles
 
-/// A profile type for the `device profile` commands.
-public enum DeviceCtlProfileType: String, Sendable, CaseIterable {
+/// A profile type for the `device profile` commands' `--type`.
+public enum DeviceCtlProfileType: String, Sendable, Equatable, Hashable, CaseIterable {
     /// A `.mobileprovision` provisioning profile.
     case provisioning
     /// A `.mobileconfig` configuration profile.

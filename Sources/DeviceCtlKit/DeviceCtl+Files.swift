@@ -7,39 +7,50 @@ extension DeviceCtl {
 
     /// `device copy to`: copies files or directories to the device, skipping unmodified files.
     ///
-    /// - Parameters:
-    ///   - sources: Host paths to transfer.
-    ///   - domain: The device file domain and its identifier.
-    ///   - destination: The device location, relative to the domain.
-    ///
     /// **Mutating**.
+    ///
+    /// - Parameters:
+    ///   - sources: Host paths to transfer, one `--source` each. An empty list builds an argv
+    ///     devicectl rejects.
+    ///   - device: The device's identifier, ECID, serial number, UDID, name, or DNS name.
+    ///   - domain: The device file domain and its identifier.
+    ///   - destination: The device location, relative to the domain (`--destination`).
+    ///   - options: The target user and whether to remove existing content.
     public func copyToDevice(
         sources: [String],
         device: String,
         domain: DeviceCtlFileDomain,
         destination: String? = nil,
-        options: DeviceCtlCopyOptions = .init()
+        options: DeviceCtlCopyOptions = DeviceCtlCopyOptions()
     ) -> Self {
-        deviceOperation(
-            ["device", "copy", "to"], device: device,
-            repeated("--source", sources) + domain.arguments + option("--destination", destination) + options.arguments)
+        var values = ArgumentList()
+        values.repeated("--source", sources)
+        values.append(contentsOf: domain.arguments)
+        values.option("--destination", destination)
+        values.append(contentsOf: options.arguments)
+        return deviceOperation(["device", "copy", "to"], device: device, values.arguments)
     }
 
     /// `device copy from`: copies a file or directory from the device.
     ///
     /// - Parameters:
-    ///   - source: The device path, relative to the domain.
-    ///   - destination: The host location to copy to.
+    ///   - source: The device path, relative to the domain (`--source`).
+    ///   - device: The device's identifier, ECID, serial number, UDID, name, or DNS name.
+    ///   - domain: The device file domain and its identifier.
+    ///   - destination: The host location to copy to (`--destination`).
+    ///   - options: The target user and whether to remove existing content.
     public func copyFromDevice(
         source: String,
         device: String,
         domain: DeviceCtlFileDomain,
         destination: String? = nil,
-        options: DeviceCtlCopyOptions = .init()
+        options: DeviceCtlCopyOptions = DeviceCtlCopyOptions()
     ) -> Self {
-        deviceOperation(
-            ["device", "copy", "from"], device: device,
-            ["--source", source] + domain.arguments + option("--destination", destination) + options.arguments)
+        var values = ArgumentList(["--source", source])
+        values.append(contentsOf: domain.arguments)
+        values.option("--destination", destination)
+        values.append(contentsOf: options.arguments)
+        return deviceOperation(["device", "copy", "from"], device: device, values.arguments)
     }
 
     // MARK: - Capture
@@ -47,35 +58,44 @@ extension DeviceCtl {
     /// `device capture screenshot`: saves a PNG.
     ///
     /// - Parameters:
+    ///   - device: The device's identifier, ECID, serial number, UDID, name, or DNS name.
     ///   - destination: A `.png` path on the host.
-    ///   - displayUniqueID: A display from ``displays(device:stream:)``; defaults to the primary display.
+    ///   - displayUniqueID: A display from ``displays(device:stream:)``; devicectl captures the
+    ///     primary display without it.
     public func screenshot(device: String, destination: String, displayUniqueID: String? = nil) -> Self {
-        deviceOperation(
-            ["device", "capture", "screenshot"], device: device,
-            ["--destination", destination] + option("--display-unique-id", displayUniqueID))
+        var values = ArgumentList(["--destination", destination])
+        values.option("--display-unique-id", displayUniqueID)
+        return deviceOperation(["device", "capture", "screenshot"], device: device, values.arguments)
     }
 
     /// `device capture screenrecording`: saves an MP4. Without `duration` it records until the process
     /// is interrupted, so spawn it and tear it down gracefully.
     ///
     /// - Parameters:
+    ///   - device: The device's identifier, ECID, serial number, UDID, name, or DNS name.
     ///   - destination: A `.mp4` path on the host.
-    ///   - displayUniqueID: A display from ``displays(device:stream:)``; defaults to the primary display.
+    ///   - displayUniqueID: A display from ``displays(device:stream:)``. Only the primary display can
+    ///     be recorded, which devicectl records without it.
     ///   - codec: devicectl defaults to H.264.
     ///   - maskPolicy: How to treat the device bezel; devicectl defaults to ignoring it.
     ///   - duration: Seconds to record before stopping on its own.
+    ///   - wakeDisplay: Turn the display on and hold it on while recording (`--wake-display` /
+    ///     `--no-wake-display`); `nil` leaves devicectl's default, which wakes it.
     public func screenRecord(
         device: String,
         destination: String,
         displayUniqueID: String? = nil,
         codec: DeviceCtlCaptureCodec? = nil,
         maskPolicy: DeviceCtlMaskPolicy? = nil,
-        duration: Double? = nil
+        duration: Double? = nil,
+        wakeDisplay: Bool? = nil
     ) -> Self {
-        deviceOperation(
-            ["device", "capture", "screenrecording"], device: device,
-            ["--destination", destination] + option("--display-unique-id", displayUniqueID)
-                + option("--codec", codec?.rawValue) + option("--mask-policy", maskPolicy?.rawValue)
-                + option("--duration", duration))
+        var values = ArgumentList(["--destination", destination])
+        values.option("--display-unique-id", displayUniqueID)
+        values.option("--codec", codec?.rawValue)
+        values.option("--mask-policy", maskPolicy?.rawValue)
+        values.option("--duration", duration)
+        values.toggle("wake-display", wakeDisplay)
+        return deviceOperation(["device", "capture", "screenrecording"], device: device, values.arguments)
     }
 }

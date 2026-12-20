@@ -1,4 +1,5 @@
 import Foundation
+import SwiftyShell
 import Testing
 
 @testable import DeviceCtlKit
@@ -111,7 +112,7 @@ struct DeviceCtlDisplaysTests {
 
     @Test("--stream stays plain argv and is documented as text output")
     func streamFlag() {
-        let arguments = DeviceCtl().displays(device: "D", stream: true).command().arguments
+        let arguments = DeviceCtl(context: ShellContext(environment: [:])).displays(device: "D", stream: true).command().arguments
         #expect(arguments == ["devicectl", "device", "info", "displays", "--device", "D", "--stream"])
     }
 }

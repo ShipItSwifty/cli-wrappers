@@ -1,7 +1,13 @@
 import Foundation
+import SwiftyShell
 import Testing
 
 @testable import DeviceCtlKit
+
+/// A hermetic `xcrun devicectl`, so `arguments` start with `devicectl` as the real run below expects.
+private func xcrunDeviceCtl() -> DeviceCtl {
+    DeviceCtl(context: ShellContext(environment: [:]))
+}
 
 /// A device name no CoreDevice knows, so a real devicectl run fails at device lookup after parsing.
 private let missingDevice = "devicectl-grammar-check-no-such-device"
@@ -19,38 +25,40 @@ private func entry(_ leaf: String, _ ctl: DeviceCtl, resolvesDevice: Bool = true
     CatalogEntry(leaf: leaf, ctl: ctl, resolvesDevice: resolvesDevice)
 }
 
-/// Every leaf command of `devicectl` in Xcode 27.2 (devicectl 651.31).
+/// Every leaf command of `devicectl` 699.4.
 private let catalog: [CatalogEntry] = {
     let d = missingDevice
     let domain = DeviceCtlFileDomain.temporary("grammar")
     return [
-        entry("device appResize observe", DeviceCtl().observeAppResize(device: d)),
-        entry("device appResize set", DeviceCtl().setAppResize(preferredSize: "800x600", cornerRadius: 4, device: d)),
-        entry("device appResize start", DeviceCtl().startAppResize(preferredSize: "800x600", cornerRadius: 4, device: d)),
+        entry("device appResize observe", xcrunDeviceCtl().observeAppResize(device: d)),
+        entry("device appResize set", xcrunDeviceCtl().setAppResize(device: d, preferredSize: "800x600", cornerRadius: 4)),
+        entry("device appResize start", xcrunDeviceCtl().startAppResize(device: d, preferredSize: "800x600", cornerRadius: 4)),
         entry(
             "device capture screenrecording",
-            DeviceCtl().screenRecord(
-                device: d, destination: "/tmp/x.mp4", displayUniqueID: "U", codec: .hevc, maskPolicy: .black, duration: 1)),
-        entry("device capture screenshot", DeviceCtl().screenshot(device: d, destination: "/tmp/x.png", displayUniqueID: "U")),
+            xcrunDeviceCtl().screenRecord(
+                device: d, destination: "/tmp/x.mp4", displayUniqueID: "U", codec: .hevc, maskPolicy: .black, duration: 1,
+                wakeDisplay: false)),
+        entry("device capture screenshot", xcrunDeviceCtl().screenshot(device: d, destination: "/tmp/x.png", displayUniqueID: "U")),
         entry(
             "device copy from",
-            DeviceCtl().copyFromDevice(
+            xcrunDeviceCtl().copyFromDevice(
                 source: "a", device: d, domain: domain, destination: "/tmp/x", options: .init(user: "mobile", removeExistingContent: false))
         ),
         entry(
             "device copy to",
-            DeviceCtl().copyToDevice(
+            xcrunDeviceCtl().copyToDevice(
                 sources: ["/tmp/a", "/tmp/b"], device: d, domain: domain, destination: "x",
                 options: .init(user: "mobile", removeExistingContent: true))),
         entry(
             "device info appIcon",
-            DeviceCtl().appIcon(
-                device: d, bundleID: "b", allowPlaceholder: true, width: 60, height: 60, scale: 2, destination: "/tmp/i.png")),
-        entry("device info appResize", DeviceCtl().appResizeInfo(device: d)),
-        entry("device info appearance", DeviceCtl().appearanceInfo(device: d)),
+            xcrunDeviceCtl().appIcon(
+                device: d, app: .bundleID("com.example.app"), allowPlaceholder: true, width: 60, height: 60, scale: 2,
+                destination: "/tmp/i.png")),
+        entry("device info appResize", xcrunDeviceCtl().appResizeInfo(device: d)),
+        entry("device info appearance", xcrunDeviceCtl().appearanceInfo(device: d)),
         entry(
             "device info apps",
-            DeviceCtl().apps(
+            xcrunDeviceCtl().apps(
                 device: d, bundleID: "b",
                 options: .init(
                     includeAppClips: true, includeRemovableApps: false, includeDefaultApps: true, requireContainerAccess: true,
@@ -58,140 +66,147 @@ private let catalog: [CatalogEntry] = {
                 filter: .init(
                     search: "s", filter: "name = 'x'", sortBy: "Name",
                     columns: .init(columns: ["*"], hideDefaultColumns: true, hideHeaders: true)))),
-        entry("device info audio", DeviceCtl().audioInfo(device: d)),
-        entry("device info authListing", DeviceCtl().authListing(device: d)),
-        entry("device info ddiServices", DeviceCtl().ddiServices(device: d, autoMountDDIs: false)),
-        entry("device info details", DeviceCtl().details(device: d)),
-        entry("device info displays", DeviceCtl().displays(device: d, stream: true)),
+        entry("device info audio", xcrunDeviceCtl().audioInfo(device: d)),
+        entry("device info authListing", xcrunDeviceCtl().authListing(device: d)),
+        entry("device info ddiServices", xcrunDeviceCtl().ddiServices(device: d, autoMountDDIs: false)),
+        entry("device info details", xcrunDeviceCtl().details(device: d)),
+        entry("device info displays", xcrunDeviceCtl().displays(device: d, stream: true)),
         entry(
             "device info files",
-            DeviceCtl().files(device: d, domain: domain, username: "mobile", subdirectory: "x", recurse: false, filter: .init(search: "s"))),
-        entry("device info lockState", DeviceCtl().lockState(device: d)),
-        entry("device info mountpoint", DeviceCtl().mountpoint(device: d)),
-        entry("device info processes", DeviceCtl().processes(device: d, filter: .init(search: "s"))),
-        entry("device info standby", DeviceCtl().standbyInfo(device: d)),
-        entry("device info voiceover", DeviceCtl().voiceOverInfo(device: d)),
+            xcrunDeviceCtl().files(
+                device: d, domain: domain, username: "mobile", subdirectory: "x", recurse: false, filter: .init(search: "s"))),
+        entry("device info lockState", xcrunDeviceCtl().lockState(device: d)),
+        entry("device info mountpoint", xcrunDeviceCtl().mountpoint(device: d)),
+        entry("device info processes", xcrunDeviceCtl().processes(device: d, filter: .init(search: "s"))),
+        entry("device info standby", xcrunDeviceCtl().standbyInfo(device: d)),
+        entry("device info voiceover", xcrunDeviceCtl().voiceOverInfo(device: d)),
         entry(
             "device install app",
-            DeviceCtl().install(
-                appPath: "/tmp/A.app", device: d, columns: .init(columns: ["*"], hideDefaultColumns: true, hideHeaders: true))),
-        entry("device notification observe", DeviceCtl().observeNotifications(["a", "b"], device: d, sessionTimeout: 5)),
-        entry("device notification post", DeviceCtl().postNotifications(["a", "b"], device: d)),
-        entry("device orientation get", DeviceCtl().orientation(device: d)),
-        entry("device orientation rotate", DeviceCtl().rotate(.left, device: d)),
-        entry("device orientation set", DeviceCtl().setOrientation(.portraitUpsideDown, device: d)),
-        entry("device pairings list", DeviceCtl().listPairings(device: d, filter: .init(search: "s"))),
-        entry("device pairings pair", DeviceCtl().pairWatches(phone: d, watches: [d, d])),
-        entry("device pairings set-active", DeviceCtl().setActivePairing(phone: d, watch: d)),
-        entry("device pairings unpair", DeviceCtl().unpairWatches(phone: d, watches: [d])),
+            xcrunDeviceCtl().install(
+                path: "/tmp/-A.app", device: d, columns: .init(columns: ["*"], hideDefaultColumns: true, hideHeaders: true))),
+        entry("device notification observe", xcrunDeviceCtl().observeNotifications(["a", "b"], device: d, sessionTimeout: 5)),
+        entry("device notification post", xcrunDeviceCtl().postNotifications(["a", "b"], device: d)),
+        entry("device orientation get", xcrunDeviceCtl().orientation(device: d)),
+        entry("device orientation rotate", xcrunDeviceCtl().rotate(.left, device: d)),
+        entry("device orientation set", xcrunDeviceCtl().setOrientation(.portraitUpsideDown, device: d)),
+        entry("device pairings list", xcrunDeviceCtl().listPairings(device: d, filter: .init(search: "s"))),
+        entry("device pairings pair", xcrunDeviceCtl().pairWatches(phone: d, watches: [d, d])),
+        entry("device pairings set-active", xcrunDeviceCtl().setActivePairing(phone: d, watch: d)),
+        entry("device pairings unpair", xcrunDeviceCtl().unpairWatches(phone: d, watches: [d])),
         entry(
             "device pasteboard copy",
-            DeviceCtl().pasteboardCopy(device: d, type: "public.png", files: ["/tmp/a", "/tmp/b"], pasteboard: "general")),
-        entry("device pasteboard info", DeviceCtl().pasteboardInfo(device: d, pasteboard: "general")),
-        entry("device pasteboard monitor", DeviceCtl().pasteboardMonitor(device: d, sessionTimeout: 5, pasteboard: "general")),
-        entry("device pasteboard paste", DeviceCtl().pasteboardPaste(device: d, type: "public.png", item: 0, pasteboard: "general")),
+            xcrunDeviceCtl().pasteboardCopy(device: d, type: "public.png", files: ["/tmp/a", "/tmp/b"], devicePasteboard: "general")),
+        entry("device pasteboard info", xcrunDeviceCtl().pasteboardInfo(device: d, devicePasteboard: "general")),
+        entry("device pasteboard monitor", xcrunDeviceCtl().pasteboardMonitor(device: d, sessionTimeout: 5, devicePasteboard: "general")),
+        entry(
+            "device pasteboard paste", xcrunDeviceCtl().pasteboardPaste(device: d, type: "public.png", item: 0, devicePasteboard: "general")
+        ),
         entry(
             "device pasteboard sync-with-host",
-            DeviceCtl().pasteboardSyncWithHost(
+            xcrunDeviceCtl().pasteboardSyncWithHost(
                 device: d,
                 options: .init(
                     sessionTimeout: 5, devicePasteboard: "general", hostPasteboard: "general", dataPolicy: .allResolved,
                     dataPolicyFromDevice: .allPromised, dataPolicyToDevice: .matchSource, dataThresholdBytes: 8))),
         entry(
             "device pasteboard transfer from",
-            DeviceCtl().pasteboardTransferFromDevice(
+            xcrunDeviceCtl().pasteboardTransferFromDevice(
                 device: d,
                 options: .init(dataPolicy: .promiseSecondary, dataThresholdBytes: 8, devicePasteboard: "general", hostPasteboard: "general")
             )),
         entry(
             "device pasteboard transfer to",
-            DeviceCtl().pasteboardTransferToDevice(
+            xcrunDeviceCtl().pasteboardTransferToDevice(
                 device: d,
                 options: .init(dataPolicy: .thresholdData, dataThresholdBytes: 8, devicePasteboard: "general", hostPasteboard: "general"))),
-        entry("device process awaitTermination", DeviceCtl().awaitTermination(pid: 1, device: d)),
+        entry("device process awaitTermination", xcrunDeviceCtl().awaitTermination(pid: 1, device: d)),
         entry(
             "device process launch",
-            DeviceCtl().launch(
-                bundleID: "com.example", device: d, terminateExisting: true, console: true, startStopped: true, environment: ["K": "V"],
+            xcrunDeviceCtl().launch(
+                bundleID: "com.example.app", device: d, terminateExisting: true, console: true, startStopped: true, environment: ["K": "V"],
                 payloadURL: "app://x",
-                options: .init(user: "501", workingDirectory: "/tmp", architecture: "arm64", activate: false, display: "U"),
+                options: .init(
+                    user: "501", workingDirectory: "/tmp", architecture: "arm64", activate: false, display: "U", sanitizer: .asan,
+                    ubsanEnabled: true, backgroundContentFetchingEnabled: true),
                 arguments: ["-v", "--timeout", "x"])),
         entry(
             "device process openURL",
-            DeviceCtl().openURL("myapp://x", device: d, options: .init(activate: false, terminateExisting: true, display: "U"))),
-        entry("device process resume", DeviceCtl().resume(pid: 1, device: d)),
-        entry("device process sendMemoryWarning", DeviceCtl().sendMemoryWarning(pid: 1, device: d)),
-        entry("device process signal", DeviceCtl().signal("SIGUSR1", pid: 1, device: d)),
-        entry("device process suspend", DeviceCtl().suspend(pid: 1, device: d)),
-        entry("device process terminate", DeviceCtl().terminate(pid: 1, device: d, kill: true)),
+            xcrunDeviceCtl().openURL("exampleapp://x", device: d, options: .init(activate: false, terminateExisting: true, display: "U"))),
+        entry("device process resume", xcrunDeviceCtl().resume(pid: 1, device: d)),
+        entry("device process sendMemoryWarning", xcrunDeviceCtl().sendMemoryWarning(pid: 1, device: d)),
+        entry("device process signal", xcrunDeviceCtl().signal(.sigusr1, pid: 1, device: d)),
+        entry("device process suspend", xcrunDeviceCtl().suspend(pid: 1, device: d)),
+        entry("device process terminate", xcrunDeviceCtl().terminate(pid: 1, device: d, kill: true, wait: true, waitTimeout: 5)),
         entry(
             "device profile install",
-            DeviceCtl().installProfiles(["/tmp/a.mobileprovision"], device: d, type: .provisioning, replaceExisting: false)),
-        entry("device profile list", DeviceCtl().listProfiles(device: d, type: .configuration, filter: .init(search: "s"))),
-        entry("device profile remove", DeviceCtl().removeProfiles(["U"], device: d, type: .provisioning, forceRemoval: true)),
+            xcrunDeviceCtl().installProfiles(["/tmp/a.mobileprovision"], device: d, type: .provisioning, replaceExisting: false)),
+        entry("device profile list", xcrunDeviceCtl().listProfiles(device: d, type: .configuration, filter: .init(search: "s"))),
+        entry("device profile remove", xcrunDeviceCtl().removeProfiles(["U"], device: d, type: .provisioning, forceRemoval: true)),
         entry(
             "device profile validate",
-            DeviceCtl().validateProfiles(["/tmp/devicectl-grammar-check-missing.mobileprovision"], type: .provisioning),
+            xcrunDeviceCtl().validateProfiles(["/tmp/devicectl-grammar-check-missing.mobileprovision"], type: .provisioning),
             resolvesDevice: false),
-        entry("device reboot", DeviceCtl().reboot(style: .userspace, waitForDevice: true, device: d)),
-        entry("device rename", DeviceCtl().rename(to: "x", device: d)),
+        entry("device reboot", xcrunDeviceCtl().reboot(device: d, style: .userspace, waitForDevice: true)),
+        entry("device rename", xcrunDeviceCtl().rename(device: d, name: "x")),
         entry(
             "device settings appearance",
-            DeviceCtl().appearance(
+            xcrunDeviceCtl().appearance(
                 .init(
                     mode: .dark, lookAndFeel: .tinted, textSize: .accessibilityExtraLarge, largerAccessibilitySizes: true,
                     increaseContrast: true,
                     reduceMotion: true, reduceTransparency: true, showBorders: true, liquidGlassOpacity: 0.5, colorFilter: true,
                     colorFilterType: .tritanopia, colorFilterIntensity: 0.5), device: d)),
-        entry("device settings audio", DeviceCtl().audio(output: "systemDefault", input: "systemDefault", volume: 10, device: d)),
-        entry("device settings biometrics", DeviceCtl().biometrics(.enable, device: d)),
-        entry("device settings reset", DeviceCtl().resetDevice(device: d)),
-        entry("device settings standby", DeviceCtl().standby(.show, duration: 1, device: d)),
-        entry("device settings voiceover", DeviceCtl().voiceOver(enabled: true, device: d)),
-        entry("device simulate biometrics", DeviceCtl().simulateBiometrics(.failure, device: d)),
-        entry("device simulate location clear", DeviceCtl().clearSimulatedLocation(device: d)),
-        entry("device simulate location coordinate", DeviceCtl().simulateLocation(latitude: -33.86, longitude: -122.03, device: d)),
-        entry("device simulate location list", DeviceCtl().listLocationScenarios(device: d)),
+        entry("device settings audio", xcrunDeviceCtl().audio(device: d, output: "systemDefault", input: "systemDefault", volume: 10)),
+        entry("device settings biometrics", xcrunDeviceCtl().biometrics(.enable, device: d)),
+        entry("device settings reset", xcrunDeviceCtl().resetDevice(device: d)),
+        entry("device settings standby", xcrunDeviceCtl().standby(.show, device: d, duration: 1)),
+        entry("device settings voiceover", xcrunDeviceCtl().voiceOver(enabled: true, device: d)),
+        entry("device simulate biometrics", xcrunDeviceCtl().simulateBiometrics(.failure, device: d)),
+        entry("device simulate location clear", xcrunDeviceCtl().clearSimulatedLocation(device: d)),
+        entry("device simulate location coordinate", xcrunDeviceCtl().simulateLocation(latitude: -33.86, longitude: -122.03, device: d)),
+        entry("device simulate location list", xcrunDeviceCtl().listLocationScenarios(device: d)),
         entry(
             "device simulate location route",
-            DeviceCtl().simulateLocationRoute(
+            xcrunDeviceCtl().simulateLocationRoute(
                 .waypoints(
                     [.init(latitude: -33.8, longitude: 151.2), .init(latitude: 3, longitude: -4)], pacing: .interval(seconds: 2), speed: 5),
                 device: d)),
-        entry("device simulate location scenario", DeviceCtl().simulateLocationScenario("City Run", device: d)),
-        entry("device simulate statusBar clear", DeviceCtl().clearStatusBar(device: d)),
+        entry("device simulate shake", xcrunDeviceCtl().simulateShake(device: d)),
+        entry("device simulate location scenario", xcrunDeviceCtl().simulateLocationScenario("City Run", device: d)),
+        entry("device simulate statusBar clear", xcrunDeviceCtl().clearStatusBar(device: d)),
         entry(
             "device simulate statusBar override",
-            DeviceCtl().overrideStatusBar(
+            xcrunDeviceCtl().overrideStatusBar(
                 .init(
                     time: "9:41", dataNetwork: .fiveGUWB, wifiMode: .active, wifiStrength: 3, cellularMode: .active, cellularStrength: 5,
                     batteryState: .charging, batteryLevel: 80, batteryFailingToCharge: true), device: d)),
-        entry("device simulate statusBar preset", DeviceCtl().applyStatusBarPreset(.noService, device: d)),
-        entry("device simulate statusBar show", DeviceCtl().showStatusBar(device: d)),
-        entry("device sysdiagnose", DeviceCtl().sysdiagnose(device: d, destination: "/tmp/x", gatherFullLogs: true, dryRunOnly: true)),
-        entry("device uninstall app", DeviceCtl().uninstall(bundleID: "com.example", device: d)),
-        entry("list audioDevices", DeviceCtl().listAudioDevices(), resolvesDevice: false),
+        entry("device simulate statusBar preset", xcrunDeviceCtl().applyStatusBarPreset(.noService, device: d)),
+        entry("device simulate statusBar show", xcrunDeviceCtl().showStatusBar(device: d)),
+        entry("device sysdiagnose", xcrunDeviceCtl().sysdiagnose(device: d, destination: "/tmp/x", gatherFullLogs: true, dryRunOnly: true)),
+        entry("device uninstall app", xcrunDeviceCtl().uninstall(bundleID: "com.example.app", device: d)),
+        entry("list audioDevices", xcrunDeviceCtl().listAudioDevices(), resolvesDevice: false),
         entry(
             "list devices",
-            DeviceCtl().listDevices(
+            xcrunDeviceCtl().listDevices(
                 filter: .init(search: "zzz-no-match", sortBy: "Name", columns: .init(columns: ["*"], hideHeaders: true))),
             resolvesDevice: false),
-        entry("list plugins", DeviceCtl().listPlugins(), resolvesDevice: false),
-        entry("list preferredDDI", DeviceCtl().listPreferredDDI(platform: "iOS"), resolvesDevice: false),
-        entry("manage ddis clean", DeviceCtl().manageDDIsClean(), resolvesDevice: false),
+        entry("list plugins", xcrunDeviceCtl().listPlugins(), resolvesDevice: false),
+        entry("list preferredDDI", xcrunDeviceCtl().listPreferredDDI(platform: "iOS"), resolvesDevice: false),
+        entry("manage ddis clean", xcrunDeviceCtl().manageDDIsClean(), resolvesDevice: false),
         entry(
             "manage ddis update",
-            DeviceCtl().manageDDIsUpdate(sourceDirectories: ["/tmp"], clean: false, includeCoreDevice: false, includeXcode: false),
+            xcrunDeviceCtl().manageDDIsUpdate(sourceDirectories: ["/tmp"], clean: false, includeCoreDevice: false, includeXcode: false),
             resolvesDevice: false),
-        entry("manage loggingProfile register", DeviceCtl().registerLoggingProfile(), resolvesDevice: false),
+        entry("manage loggingProfile register", xcrunDeviceCtl().registerLoggingProfile(), resolvesDevice: false),
         entry(
-            "manage pair", DeviceCtl().pairDevice(device: d, columns: .init(columns: ["*"], hideDefaultColumns: true, hideHeaders: true))),
+            "manage pair",
+            xcrunDeviceCtl().pairDevice(device: d, columns: .init(columns: ["*"], hideDefaultColumns: true, hideHeaders: true))),
         entry(
             "manage unpair",
-            DeviceCtl().unpairDevice(device: d, columns: .init(columns: ["*"], hideDefaultColumns: true, hideHeaders: true))),
+            xcrunDeviceCtl().unpairDevice(device: d, columns: .init(columns: ["*"], hideDefaultColumns: true, hideHeaders: true))),
         entry(
             "diagnose",
-            DeviceCtl().diagnose(
+            xcrunDeviceCtl().diagnose(
                 finder: false, keepTempDirectory: true, archiveDestination: "/tmp/x.zip", archive: false, includeHostSysdiagnose: false),
             resolvesDevice: false),
     ]
@@ -201,7 +216,7 @@ private let catalog: [CatalogEntry] = {
 /// run skips them. Their argv is covered by the unit tests.
 private let neverRunLeaves: Set<String> = ["manage ddis clean", "manage ddis update", "manage loggingProfile register", "diagnose"]
 
-/// The leaf commands in `devicectl help` for Xcode 27.2, kept as a literal so a typo in the
+/// The leaf commands in `devicectl help` for devicectl 699.4, kept as a literal so a typo in the
 /// catalogue or a command missing from the wrapper fails a test that needs no Xcode.
 private let knownLeaves: Set<String> = [
     "device appResize observe", "device appResize set", "device appResize start", "device capture screenrecording",
@@ -218,7 +233,7 @@ private let knownLeaves: Set<String> = [
     "device profile validate", "device reboot", "device rename", "device settings appearance", "device settings audio",
     "device settings biometrics", "device settings reset", "device settings standby", "device settings voiceover",
     "device simulate biometrics", "device simulate location clear", "device simulate location coordinate",
-    "device simulate location list", "device simulate location route", "device simulate location scenario",
+    "device simulate location list", "device simulate location route", "device simulate location scenario", "device simulate shake",
     "device simulate statusBar clear", "device simulate statusBar override", "device simulate statusBar preset",
     "device simulate statusBar show", "device sysdiagnose", "device uninstall app", "list audioDevices", "list devices", "list plugins",
     "list preferredDDI", "manage ddis clean", "manage ddis update", "manage loggingProfile register", "manage pair", "manage unpair",
@@ -232,7 +247,7 @@ struct DeviceCtlCatalogTests {
         let leaves = catalog.map(\.leaf)
         #expect(Set(leaves) == knownLeaves)
         #expect(leaves.count == knownLeaves.count)
-        #expect(knownLeaves.count == 81)
+        #expect(knownLeaves.count == 82)
     }
 
     @Test("Each wrapper call starts with its leaf command path")
@@ -293,7 +308,7 @@ struct DeviceCtlCatalogTests {
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["XCODE_CLI_SMOKE_TESTS"] == "1"))
 struct DeviceCtlCLISmokeTests {
     @Test func devicectlListsDevicesAsJSON() async throws {
-        let output = try await DeviceCtl().executable("/usr/bin/xcrun")
+        let output = try await DeviceCtl(launcher: .xcrun(path: "/usr/bin/xcrun"))
             .listDevices().jsonOutput().deviceTimeout(seconds: 20).timeout(.seconds(30)).run()
         let json = try JSONSerialization.jsonObject(with: output.stdoutData)
         let result = try #require((json as? [String: Any])?["result"] as? [String: Any])
