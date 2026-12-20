@@ -23,6 +23,7 @@ Import only the tools you drive. Each one is its own library product:
 | | `SwiftLintKit` | `swiftlint` |
 | | `CocoaPodsKit` | `pod` (optionally `bundle exec pod`) |
 | | `CodesignKit` / `SecurityKit` | `codesign`, `security` (keychains) |
+| | `NotaryToolKit` | `xcrun notarytool` (notarization) |
 | | `PlutilKit` / `FrameitKit` | `plutil`, `frameit` |
 | Android | `GradleKit` | Gradle tasks, flags, properties |
 | | `AdbKit` | `adb` |
