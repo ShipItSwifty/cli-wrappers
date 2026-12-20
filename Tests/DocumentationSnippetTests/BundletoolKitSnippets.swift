@@ -42,4 +42,10 @@ enum BundletoolKitSnippets {
         _ = apks
         _ = install
     }
+
+    /// A sample in `Sources/BundletoolKit/Bundletool.swift`.
+    static func bundletoolSample3(shell: ShellContext) {
+        let manifest = Bundletool(context: shell).dump(.manifest(xpath: "/manifest/@android:versionCode"), bundle: "app.aab")
+        _ = manifest
+    }
 }

@@ -53,4 +53,31 @@ enum XcodeBuildKitSnippets {
             .custom(["-showTestPlans"])
         _ = plans
     }
+
+    /// A sample in `Sources/XcodeBuildKit/XcodeBuild.swift`.
+    static func xcodeBuildSample3(shell: ShellContext) {
+        // xcodebuild -version -sdk iphonesimulator SDKVersion
+        let sdkVersion = XcodeBuild(context: shell).option(.sdk("iphonesimulator")).version(infoItem: "SDKVersion")
+        _ = sdkVersion
+    }
+
+    /// A sample in `Sources/XcodeBuildKit/XcodeBuildKit.docc/XcodeBuildKit.md`.
+    static func xcodeBuildKitCatalogSample3(shell: ShellContext) {
+        // xcodebuild -project App.xcodeproj -target App clean install
+        let install = XcodeBuild(context: shell)
+            .project("App.xcodeproj")
+            .option(.target("App"))
+            .actions([.clean, .install])
+        _ = install
+    }
+
+    /// A sample in `Sources/XcodeBuildKit/XcodeBuildKit.docc/XcodeBuildKit.md`.
+    static func xcodeBuildKitCatalogSample4(shell: ShellContext) {
+        let command = XcodeBuild(context: shell)
+            .workspace("App.xcworkspace")
+            .option(.scheme("App"))
+            .option(XcodeBuildOption("-newFlag", "value"))
+            .custom(["-newAction"])
+        _ = command
+    }
 }

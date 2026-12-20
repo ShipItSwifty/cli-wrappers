@@ -5,9 +5,9 @@ Typed argv builders for `llvm-cov`, which reports source-based code coverage.
 ## Overview
 
 ``LLVMCov`` reads the coverage of an instrumented binary from the `.profdata` file an instrumented
-run produced. ``LLVMCov/report(binary:instrumentProfile:)`` summarises it per file,
-``LLVMCov/show(binary:instrumentProfile:)`` annotates the source line by line, and
-``LLVMCov/export(binary:instrumentProfile:format:summaryOnly:)`` writes JSON or LCOV for other
+run produced. ``LLVMCov/report(binary:instrumentProfile:sources:showFunctions:)`` summarises it per file,
+``LLVMCov/show(binary:instrumentProfile:sources:format:outputDir:options:)`` annotates the source line by line, and
+``LLVMCov/export(binary:instrumentProfile:sources:format:summaryOnly:skipBranches:skipExpansions:skipFunctions:unifyInstantiations:)`` writes JSON or LCOV for other
 tools.
 
 `LLVMCov(context:launcher:)` takes the `XcrunLauncher` that XcrunKit declares. The default runs

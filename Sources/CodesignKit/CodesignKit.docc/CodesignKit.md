@@ -10,14 +10,14 @@ previous one together with its ``Codesign/trailingArguments(_:)``.
 
 ```swift
 let sign = try await Codesign(context: shell)
-    .sign("Build/ExampleApp.app", identity: "-", force: true, options: [.runtime], timestamp: false)
+    .sign("Build/ExampleApp.app", identity: "-", force: true, options: [.runtime], timestamp: .disabled)
     .run()
 let verify = try await Codesign(context: shell)
-    .verify("Build/ExampleApp.app", deep: true, strict: true)
+    .verify("Build/ExampleApp.app", deep: true, strict: [.all])
     .run()
 ```
 
-``Codesign/sign(_:identity:force:entitlements:options:timestamp:keychain:deep:preserveMetadata:)``
+``Codesign/sign(_:identity:force:identifier:prefix:requirements:entitlements:options:runtimeVersion:timestamp:keychain:deep:preserveMetadata:detached:pageSize:bundleVersion:fileList:generateEntitlementDER:forceLibraryEntitlements:launchConstraintSelf:launchConstraintParent:launchConstraintResponsible:libraryConstraint:enforceConstraintValidity:outputDetachedCertificates:keepRootDetachedCertificates:stripDisallowedXattrs:singleThreadedSigning:dryRun:verbose:)``
 leaves `--timestamp` to codesign's own default unless `timestamp` is set, and embeds the hardened
 runtime only when ``CodesignOptionFlag/runtime`` is passed. Signing and removing a signature are
 marked **Mutating**.

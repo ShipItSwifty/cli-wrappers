@@ -25,4 +25,14 @@ enum SwiftPMKitSnippets {
         _ = tests
         _ = coveragePath
     }
+
+    /// A sample in `Sources/SwiftPMKit/SwiftPM.swift`.
+    static func swiftPMSample2(shell: ShellContext) async throws {
+        let output = try await SwiftPM(context: shell)
+            .packagePath(".")
+            .options([.forceResolvedVersions, .xswiftc("-warnings-as-errors")])
+            .test(parallel: true, eventStreamOutputPath: "events.jsonl", xunitOutput: "xunit.xml")
+            .run()
+        _ = output
+    }
 }

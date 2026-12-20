@@ -4,14 +4,23 @@ internal import WrapperSupport
 
 /// A fluent wrapper for the Android `emulator` command-line tool.
 ///
-/// Starts Android Virtual Devices (AVDs) and lists them. Every start option defaults to the
-/// emulator's own default and renders nothing at that default.
+/// Starts Android Virtual Devices (AVDs), lists them and their snapshots, and prints the emulator's
+/// help. Every start option defaults to the emulator's own default and renders nothing at that
+/// default.
+///
+/// The common start flags are parameters of ``start(avd:noWindow:noAudio:noBootAnim:gpu:snapshot:wipeData:readOnly:port:qemuArguments:)``;
+/// every other documented flag is an ``EmulatorOption`` added with ``option(_:)`` or
+/// ``options(_:)``. Options persist when another operation is selected and render only for the
+/// operations that run against an AVD (``start(avd:noWindow:noAudio:noBootAnim:gpu:snapshot:wipeData:readOnly:port:qemuArguments:)``,
+/// ``listSnapshots(avd:)``, ``listWebcams(avd:)``, ``checkSnapshotLoadable(avd:snapshot:)``).
 ///
 /// ## Usage
 /// ```swift
 /// // Start an emulator without a window. It never exits on its own, so spawn it instead of
 /// // running it; `run()` would wait forever.
-/// let emulator = Emulator(context: shell).start(avd: "Pixel_8", noWindow: true, noAudio: true)
+/// let emulator = Emulator(context: shell)
+///     .options([.memory(megabytes: 4096), .netspeed(.lte), .prop("persist.example.flag", "1")])
+///     .start(avd: "Pixel_8", noWindow: true, noAudio: true)
 /// let process = try await emulator.spawn()
 ///
 /// // Stop the emulator when finished, keeping what it printed
@@ -19,6 +28,9 @@ internal import WrapperSupport
 /// ```
 public struct Emulator: RunnableCommandFamily {
     private var spec: CommandSpec
+    private var startOptions: [EmulatorOption] = []
+    private var operationTakesOptions = false
+    private var qemuArguments: [String] = []
 
     /// The shell context used when running this command family.
     public var context: ShellContext { spec.config.context }
@@ -74,9 +86,32 @@ public struct Emulator: RunnableCommandFamily {
         modified(self) { $0.spec.stderr = destination }
     }
 
-    /// Builds the raw `emulator` command. Pure: launches nothing.
+    /// Builds the raw `emulator` command: the operation, then the configured options when the
+    /// operation runs against an AVD, then ``trailingArguments(_:)``, then `-qemu` and its
+    /// arguments. Pure: launches nothing.
     public func command() -> Command {
-        spec.command()
+        var rendered = spec
+        if operationTakesOptions {
+            rendered.arguments += startOptions.flatMap(\.arguments)
+        }
+        if !qemuArguments.isEmpty {
+            rendered.trailingArguments += ["-qemu"] + qemuArguments
+        }
+        return rendered.command()
+    }
+
+    // MARK: - Options
+
+    /// Appends an option. Options render in the order they were added, after the operation's own
+    /// arguments; one added twice renders twice, as the emulator's repeatable flags (`-prop`,
+    /// `-feature`, `-unix-pipe`) need. They render only for operations that run against an AVD.
+    public func option(_ option: EmulatorOption) -> Self {
+        modified(self) { $0.startOptions.append(option) }
+    }
+
+    /// Appends several options, in order.
+    public func options(_ values: [EmulatorOption]) -> Self {
+        modified(self) { $0.startOptions += values }
     }
 
     // MARK: - Escape hatches
@@ -86,9 +121,9 @@ public struct Emulator: RunnableCommandFamily {
         operation(arguments)
     }
 
-    /// Sets raw arguments placed after the selected operation's own, replacing earlier ones, for a
-    /// flag this wrapper does not model (`-memory`, `-netdelay`, `-feature`, …). Selecting another
-    /// operation drops them.
+    /// Sets raw arguments placed after the selected operation's own and the configured options,
+    /// replacing earlier ones, for a flag this wrapper does not model. They render before `-qemu`.
+    /// Selecting another operation drops them.
     public func trailingArguments(_ arguments: [String]) -> Self {
         modified(self) { $0.spec.trailingArguments = arguments }
     }
@@ -111,7 +146,9 @@ public struct Emulator: RunnableCommandFamily {
     ///   - wipeData: Pass `-wipe-data` to reset user data to factory state.
     ///   - readOnly: Pass `-read-only` so several emulators can run from the same AVD concurrently.
     ///   - port: Pass `-port <n>` to pin the console port, which fixes the serial to
-    ///     `emulator-<n>`. The emulator takes an even number from 5554 to 5682.
+    ///     `emulator-<n>`. The port must be even; `emulator -help-port` gives the accepted range.
+    ///   - qemuArguments: Arguments passed to QEMU after `-qemu`, rendered last. Empty passes no
+    ///     `-qemu`.
     public func start(
         avd: String,
         noWindow: Bool = false,
@@ -121,7 +158,8 @@ public struct Emulator: RunnableCommandFamily {
         snapshot: EmulatorSnapshot = .loadAndSave,
         wipeData: Bool = false,
         readOnly: Bool = false,
-        port: Int? = nil
+        port: Int? = nil,
+        qemuArguments: [String] = []
     ) -> Self {
         var args = ArgumentList(["-avd", avd])
         args.flag("-no-window", noWindow)
@@ -132,7 +170,7 @@ public struct Emulator: RunnableCommandFamily {
         args.flag("-wipe-data", wipeData)
         args.flag("-read-only", readOnly)
         args.option("-port", port)
-        return operation(args.arguments)
+        return modified(avdOperation(args.arguments)) { $0.qemuArguments = qemuArguments }
     }
 
     /// `emulator -list-avds` — List the available AVDs, one name per line.
@@ -140,15 +178,59 @@ public struct Emulator: RunnableCommandFamily {
         operation(["-list-avds"])
     }
 
+    /// `emulator -avd <name> -snapshot-list` — Print the AVD's snapshots and exit.
+    ///
+    /// The `ID` and `TAG` columns are the names ``EmulatorOption/snapshot(_:)`` accepts.
+    public func listSnapshots(avd: String) -> Self {
+        avdOperation(["-avd", avd, "-snapshot-list"])
+    }
+
+    /// `emulator -avd <name> -webcam-list` — List the host web cameras the AVD can use for
+    /// ``EmulatorOption/cameraBack(_:)`` and ``EmulatorOption/cameraFront(_:)``.
+    public func listWebcams(avd: String) -> Self {
+        avdOperation(["-avd", avd, "-webcam-list"])
+    }
+
+    /// `emulator -avd <name> -check-snapshot-loadable <snapshot>` — Check whether a snapshot can
+    /// be loaded.
+    ///
+    /// - Parameters:
+    ///   - avd: AVD name.
+    ///   - snapshot: A snapshot name or the path of an exported snapshot TAR file.
+    public func checkSnapshotLoadable(avd: String, snapshot: String) -> Self {
+        avdOperation(["-avd", avd, "-check-snapshot-loadable", snapshot])
+    }
+
     /// `emulator -version` — Report the emulator version.
     public func version() -> Self {
         operation(["-version"])
     }
 
+    /// `emulator -help` or `emulator -help-<topic>` — Print the emulator's help.
+    ///
+    /// - Parameter topic: A help topic or a single option's help; `nil` prints the option list.
+    public func help(_ topic: EmulatorHelpTopic? = nil) -> Self {
+        operation([topic.map { "-help-\($0.rawValue)" } ?? "-help"])
+    }
+
+    /// `emulator -qemu -h` — Print the help of the bundled QEMU.
+    public func qemuHelp() -> Self {
+        operation(["-qemu", "-h"])
+    }
+
     // MARK: - Private
 
     private func operation(_ values: [String]) -> Self {
-        modified(self) { $0.spec.select(values) }
+        modified(self) {
+            $0.spec.select(values)
+            $0.operationTakesOptions = false
+            $0.qemuArguments = []
+        }
+    }
+
+    /// Selects an operation that runs against an AVD, so the configured options render with it.
+    private func avdOperation(_ values: [String]) -> Self {
+        modified(operation(values)) { $0.operationTakesOptions = true }
     }
 }
 

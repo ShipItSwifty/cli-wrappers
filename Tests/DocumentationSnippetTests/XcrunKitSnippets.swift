@@ -29,7 +29,7 @@ enum XcrunKitSnippets {
 
     /// A sample in `Sources/XcrunKit/Xccov.swift`.
     static func xccovSample1(shell: ShellContext) async throws {
-        let report = try await Xccov(context: shell).viewReport(path: "build/tests.xcresult", json: true).run()
+        let report = try await Xccov(context: shell).viewReport(.resultBundle("build/tests.xcresult"), json: true).run()
         _ = report
     }
 
@@ -82,5 +82,35 @@ enum XcrunKitSnippets {
         _ = throughXcrun
         _ = direct
         _ = linux
+    }
+
+    /// A sample in `Sources/XcrunKit/Agvtool.swift`.
+    static func agvtoolSample2(shell: ShellContext) async throws {
+        let build = try await Agvtool(context: shell).whatVersion(terse: true).workingDirectory("App").run().stdout
+
+        let bump = Agvtool(context: shell).scm(.disabled).nextVersion(all: true)
+        // bump.command().arguments == ["agvtool", "-noscm", "next-version", "-all"]
+        _ = build
+        _ = bump
+    }
+
+    /// A sample in `Sources/XcrunKit/Xccov.swift`.
+    static func xccovSample2(shell: ShellContext) async throws {
+        let report = try await Xccov(context: shell).viewReport(.resultBundle("build/tests.xcresult"), json: true).run()
+
+        let merged = Xccov(context: shell).viewReport(.file("merged.xccovreport"), scope: .onlyTargets)
+        _ = merged
+        _ = report
+    }
+
+    /// A sample in `Sources/XcrunKit/XCResultTool.swift`.
+    static func xcResultToolSample2(shell: ShellContext) async throws {
+        let summary = try await XCResultTool(context: shell).testResultsSummary(path: "build/tests.xcresult").run()
+
+        let pinned = XCResultTool(context: shell)
+            .schemaVersion("0.5.0")
+            .testResultsTests(path: "build/tests.xcresult", compact: true)
+        _ = pinned
+        _ = summary
     }
 }

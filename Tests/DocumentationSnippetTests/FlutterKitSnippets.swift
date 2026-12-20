@@ -33,12 +33,12 @@ enum FlutterKitSnippets {
 
     /// A sample in `Sources/FlutterKit/Flutter.swift`.
     static func flutterSample3(shell: ShellContext) async throws {
-        // Unit and widget tests with coverage
-        let unitTests = Flutter(context: shell).test(coverage: true)
+        // Unit and widget tests with coverage, as one of four shards
+        let shard = Flutter(context: shell).test(coverage: true, totalShards: 4, shardIndex: 0)
 
         // integration_test on a device, as JSON events
         let integrationTests = Flutter(context: shell).test(paths: ["integration_test"], device: "emulator-5554", machine: true)
-        _ = unitTests
+        _ = shard
         _ = integrationTests
     }
 
@@ -48,13 +48,18 @@ enum FlutterKitSnippets {
 
         let dependencies = try await flutter.pubGet(enforceLockfile: true).run()
         let ipa = try await flutter.build(
-            .ipa(mode: .release, flavor: "production", export: .method(.adHoc)),
-            dartDefines: ["API_HOST": "api.example.test"]
+            .ipa(mode: .release, flavor: "production", dartDefines: ["API_HOST": "api.example.test"], export: .method(.adHoc))
         ).run()
         let tests = try await flutter.test(machine: true, coverage: true).run()
         _ = flutter
         _ = dependencies
         _ = ipa
         _ = tests
+    }
+
+    /// A sample in `Sources/FlutterKit/Flutter.swift`.
+    static func flutterSample4(shell: ShellContext) {
+        let settings = Flutter(context: shell).config([.enableSwiftPackageManager(true), .jdkDir("/opt/jdk-21")])
+        _ = settings
     }
 }

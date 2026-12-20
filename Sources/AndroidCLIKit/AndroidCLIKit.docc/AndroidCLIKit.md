@@ -15,7 +15,7 @@ turns `android layout` JSON into ``AndroidLayoutElement`` values.
 ```swift
 let cli = AndroidCLI(context: shell).sdk("/opt/android-sdk")
 
-let launch = try await cli.runApp(apks: ["app-debug.apk"], device: "emulator-5554", activity: ".MainActivity").run()
+let launch = try await cli.runApp(.apks(["app-debug.apk"]), device: "emulator-5554", activity: ".MainActivity").run()
 let layout = try await cli.layout(device: "emulator-5554").run()
 let elements = try AndroidCLIOutputParser.layoutElements(from: layout.stdout)
 ```

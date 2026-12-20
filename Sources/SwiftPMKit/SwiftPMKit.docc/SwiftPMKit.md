@@ -19,7 +19,7 @@ let coveragePath = try await package.codeCoveragePath().run()
 ```
 
 ``SwiftPM/describePackage(type:)``, ``SwiftPM/dumpPackage()``, and
-``SwiftPM/showDependencies(format:)`` evaluate `Package.swift`, which runs the package's own code.
+``SwiftPM/showDependencies(format:outputPath:)`` evaluate `Package.swift`, which runs the package's own code.
 
 SwiftPMKit declares its own family instead of extending SwiftyShell's `Swift` type: enabling that
 SwiftyShell trait adds a public type named `Swift` to every module that imports SwiftyShell, which

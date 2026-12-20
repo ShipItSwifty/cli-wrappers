@@ -5,7 +5,7 @@ Typed argv builders for `swiftlint`, which enforces Swift style and conventions.
 ## Overview
 
 ``SwiftLint`` collects ``SwiftLintOption`` values and renders them before the paths of
-``SwiftLint/lint(_:)``; ``SwiftLint/version()`` takes none of them. Paths, `--config` files, and the
+``SwiftLint/lint(_:useStdin:cachePath:noCache:enableAllRules:disableSourceKit:silenceDeprecationWarnings:)``; ``SwiftLint/version(verbose:checkForUpdates:)`` takes none of them. Paths, `--config` files, and the
 default `.swiftlint.yml` resolve against the process working directory, so set the working
 directory to lint another project.
 

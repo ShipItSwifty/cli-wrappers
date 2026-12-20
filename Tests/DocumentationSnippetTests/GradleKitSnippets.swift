@@ -85,4 +85,22 @@ enum GradleKitSnippets {
         // → :app:testDebugUnitTest --tests com.example.FooTest.testBar
         _ = task
     }
+
+    /// A sample in `Sources/GradleKit/GradleTaskOption.swift`.
+    static func gradleTaskOptionSample1() {
+        let task = GradleTask.unitTest(variant: "debug")
+            .appendingOptions([.tests("com.example.app.LoginTest"), .failFast, .rerun])
+        // testDebugUnitTest --tests com.example.app.LoginTest --fail-fast --rerun
+
+        let detekt = GradleTask("detekt").appendingOptions([GradleTaskOption("--auto-correct")])
+        _ = detekt
+        _ = task
+    }
+
+    /// A sample in `Sources/GradleKit/GradleTask.swift`.
+    static func gradleTaskSample4() {
+        let rerunnable = GradleTask.test.appendingOptions([.failFast, .rerun])
+        // → test --fail-fast --rerun
+        _ = rerunnable
+    }
 }

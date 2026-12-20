@@ -6,7 +6,8 @@ internal import WrapperSupport
 ///
 /// Pick the container with ``project(_:)`` or ``workspace(_:)``, add ``XcodeBuildOption`` values and
 /// build settings, then select what `xcodebuild` does with an operation method such as
-/// ``build(clean:)``, ``test()``, or ``exportArchive(archivePath:exportPath:exportOptionsPlist:)``.
+/// ``build(clean:)``, ``test()``, ``actions(_:)``, or
+/// ``exportArchive(archivePath:exportPath:exportOptionsPlist:)``.
 ///
 /// The container, options, and build settings are configuration: they stay in place when another
 /// operation is selected, in either call order. Selecting an operation replaces the previous
@@ -100,16 +101,25 @@ public struct XcodeBuild: RunnableCommandFamily {
         return result
     }
 
-    // MARK: - Operations
+    // MARK: - Build actions
+
+    /// Runs build actions in order, such as `[.clean, .install]` for `xcodebuild clean install`.
+    ///
+    /// The actions render after the build settings. An empty list selects no action, which
+    /// `xcodebuild` treats as `build`. ``XcodeBuildAction`` is `CaseIterable`; `allCases` lists
+    /// every action.
+    public func actions(_ actions: [XcodeBuildAction]) -> Self {
+        select(.actions(actions))
+    }
 
     /// Configures the command to build, optionally cleaning before the build.
     public func build(clean: Bool = false) -> Self {
-        select(.build(clean: clean))
+        actions(clean ? [.clean, .build] : [.build])
     }
 
     /// Configures the command to run the test action.
     public func test() -> Self {
-        select(.test)
+        actions([.test])
     }
 
     /// Configures the command to run the `build-for-testing` action.
@@ -130,7 +140,7 @@ public struct XcodeBuild: RunnableCommandFamily {
     ///     .run()
     /// ```
     public func buildForTesting() -> Self {
-        select(.buildForTesting)
+        actions([.buildForTesting])
     }
 
     /// Configures the command to run the `test-without-building` action.
@@ -147,14 +157,148 @@ public struct XcodeBuild: RunnableCommandFamily {
     ///     .run()
     /// ```
     public func testWithoutBuilding() -> Self {
-        select(.testWithoutBuilding)
+        actions([.testWithoutBuilding])
     }
 
-    /// Configures the command to archive build products.
-    /// - Parameter path: Optional destination path for the created `.xcarchive`.
-    public func archive(path: String? = nil) -> Self {
-        select(.archive(path: path))
+    /// Configures the command to archive build products (`[-archivePath <path>] [clean] archive`).
+    /// - Parameters:
+    ///   - path: Destination path for the created `.xcarchive`; `nil` leaves the location to `xcodebuild`.
+    ///   - clean: Whether to run the `clean` action before archiving.
+    public func archive(path: String? = nil, clean: Bool = false) -> Self {
+        var operation = XcodeBuildOperation.actions(clean ? [.clean, .archive] : [.archive])
+        if let path {
+            operation.argumentsAfterOptions = ["-archivePath", path]
+        }
+        return select(operation)
     }
+
+    /// Configures the command to clean without building (`xcodebuild clean`).
+    public func clean() -> Self {
+        actions([.clean])
+    }
+
+    /// Configures the command to run the static analyzer (`xcodebuild analyze`).
+    public func analyze() -> Self {
+        actions([.analyze])
+    }
+
+    /// Configures the command to build DocC documentation (`xcodebuild docbuild`).
+    public func docbuild() -> Self {
+        actions([.docbuild])
+    }
+
+    /// Configures the command to build and install the target into the distribution root
+    /// (`xcodebuild install`). The `DSTROOT` build setting chooses that root.
+    public func install() -> Self {
+        actions([.install])
+    }
+
+    /// Configures the command to copy the project's source to the source root
+    /// (`xcodebuild installsrc`). The `SRCROOT` build setting chooses that root.
+    public func installsrc() -> Self {
+        actions([.installsrc])
+    }
+
+    // MARK: - Inspection
+
+    /// Configures the command to display build settings (`-showBuildSettings [-json] [<action>]`).
+    /// - Parameters:
+    ///   - json: Whether to request JSON output. `xcodebuild` also enables quiet output for JSON.
+    ///   - action: With a scheme, the build action whose scheme targets to use, such as `.test`;
+    ///     `nil` leaves the choice to `xcodebuild`.
+    public func showBuildSettings(json: Bool = false, action: XcodeBuildAction? = nil) -> Self {
+        var arguments = ArgumentList(["-showBuildSettings"])
+        arguments.flag("-json", json)
+        var operation = XcodeBuildOperation.inspection(arguments.arguments)
+        operation.buildActions = action.map { [$0.rawValue] } ?? []
+        return select(operation)
+    }
+
+    /// Configures the command to display destinations valid for the selected scheme.
+    public func showDestinations() -> Self {
+        select(.inspection(["-showdestinations"]))
+    }
+
+    /// Lists a container's targets, build configurations, and schemes (`xcodebuild -list [-json]`).
+    ///
+    /// Select the container with ``project(_:)`` or ``workspace(_:)`` first.
+    public func list(json: Bool = false) -> Self {
+        var arguments = ArgumentList(["-list"])
+        arguments.flag("-json", json)
+        return select(.inspection(arguments.arguments))
+    }
+
+    /// Lists the SDKs Xcode knows about (`xcodebuild -showsdks [-json]`).
+    ///
+    /// - Parameter json: Whether to request JSON output.
+    public func showSDKs(json: Bool = false) -> Self {
+        var arguments = ArgumentList(["-showsdks"])
+        arguments.flag("-json", json)
+        return select(.inspection(arguments.arguments))
+    }
+
+    /// Lists the test plans of the selected scheme (`xcodebuild -showTestPlans [-json]`).
+    ///
+    /// Select the container with ``project(_:)`` or ``workspace(_:)`` and add
+    /// ``XcodeBuildOption/scheme(_:)``.
+    /// - Parameter json: Whether to request JSON output.
+    public func showTestPlans(json: Bool = false) -> Self {
+        var arguments = ArgumentList(["-showTestPlans"])
+        arguments.flag("-json", json)
+        return select(.inspection(arguments.arguments))
+    }
+
+    /// Displays build settings for the index service (`xcodebuild -showBuildSettingsForIndex`).
+    public func showBuildSettingsForIndex() -> Self {
+        select(.inspection(["-showBuildSettingsForIndex"]))
+    }
+
+    /// Reports the Xcode version and build (`xcodebuild -version [-json] [<infoitem>]`).
+    ///
+    /// Add ``XcodeBuildOption/sdk(_:)`` to report one SDK's version instead, or `.sdk()` with no
+    /// value for every installed SDK; `xcodebuild` documents `-json` for that SDK form.
+    ///
+    /// ```swift
+    /// // xcodebuild -version -sdk iphonesimulator SDKVersion
+    /// let sdkVersion = XcodeBuild(context: shell).option(.sdk("iphonesimulator")).version(infoItem: "SDKVersion")
+    /// ```
+    /// - Parameters:
+    ///   - json: Whether to request JSON output.
+    ///   - infoItem: A single item of the version information to print, such as `SDKVersion`;
+    ///     `nil` prints all of it.
+    public func version(json: Bool = false, infoItem: String? = nil) -> Self {
+        var operation = XcodeBuildOperation.prefix(["-version"])
+        operation.argumentsAfterOptions = json ? ["-json"] : []
+        operation.buildActions = infoItem.map { [$0] } ?? []
+        return select(operation)
+    }
+
+    /// Prints the full path of an executable in the selected SDK and toolchain
+    /// (`xcodebuild -find-executable <name>`).
+    ///
+    /// Choose the SDK and toolchain with ``XcodeBuildOption/sdk(_:)`` and
+    /// ``XcodeBuildOption/toolchain(_:)``.
+    public func findExecutable(_ name: String) -> Self {
+        select(.prefix(["-find-executable", name]))
+    }
+
+    /// Prints the full path of a library in the selected SDK and toolchain
+    /// (`xcodebuild -find-library <name>`).
+    public func findLibrary(_ name: String) -> Self {
+        select(.prefix(["-find-library", name]))
+    }
+
+    /// Prints brief usage (`xcodebuild -usage`).
+    public func usage() -> Self {
+        select(.prefix(["-usage"]))
+    }
+
+    /// Prints complete usage, with the `-exportOptionsPlist` keys (`xcodebuild -help`).
+    public func help() -> Self {
+        select(.prefix(["-help"]))
+    }
+
+    // MARK: - Packaging and packages
 
     /// Configures the command to export an existing archive.
     /// - Parameters:
@@ -166,24 +310,10 @@ public struct XcodeBuild: RunnableCommandFamily {
         exportPath: String? = nil,
         exportOptionsPlist: String
     ) -> Self {
-        select(
-            .exportArchive(
-                archivePath: archivePath,
-                exportPath: exportPath,
-                exportOptionsPlist: exportOptionsPlist
-            )
-        )
-    }
-
-    /// Configures the command to display build settings.
-    /// - Parameter json: Whether to request JSON output. `xcodebuild` also enables quiet output for JSON.
-    public func showBuildSettings(json: Bool = false) -> Self {
-        select(.showBuildSettings(json: json))
-    }
-
-    /// Configures the command to display destinations valid for the selected scheme.
-    public func showDestinations() -> Self {
-        select(.showDestinations)
+        var arguments = ArgumentList(["-exportArchive", "-archivePath", archivePath])
+        arguments.option("-exportPath", exportPath)
+        arguments.option("-exportOptionsPlist", exportOptionsPlist)
+        return select(.prefix(arguments.arguments))
     }
 
     /// Configures the command to create an XCFramework from prebuilt inputs.
@@ -197,61 +327,220 @@ public struct XcodeBuild: RunnableCommandFamily {
         output: String,
         allowInternalDistribution: Bool = false
     ) -> Self {
-        select(
-            .createXCFramework(
-                inputs: inputs,
-                output: output,
-                allowInternalDistribution: allowInternalDistribution
-            )
-        )
-    }
-
-    /// Configures the command to clean without building (`xcodebuild clean`).
-    public func clean() -> Self {
-        select(.clean)
-    }
-
-    /// Configures the command to run the static analyzer (`xcodebuild analyze`).
-    public func analyze() -> Self {
-        select(.analyze)
-    }
-
-    /// Configures the command to build DocC documentation (`xcodebuild docbuild`).
-    public func docbuild() -> Self {
-        select(.docbuild)
+        var arguments = ArgumentList(["-create-xcframework"])
+        arguments.append(contentsOf: inputs.flatMap(\.arguments))
+        arguments.option("-output", output)
+        arguments.flag("-allow-internal-distribution", allowInternalDistribution)
+        return select(.prefix(arguments.arguments))
     }
 
     /// **Mutating**: resolves Swift package dependencies (`xcodebuild -resolvePackageDependencies`).
     ///
     /// Writes resolved state and fetches sources into the package cache or derived data.
     public func resolvePackageDependencies() -> Self {
-        select(.resolvePackageDependencies)
+        select(.inspection(["-resolvePackageDependencies"]))
     }
 
-    /// Lists a container's targets, build configurations, and schemes (`xcodebuild -list [-json]`).
+    /// Exports an archive that Apple has notarized
+    /// (`xcodebuild -exportNotarizedApp -archivePath <path> -exportPath <path>`).
     ///
-    /// Select the container with ``project(_:)`` or ``workspace(_:)`` first.
-    public func list(json: Bool = false) -> Self {
-        select(.list(json: json))
+    /// `xcodebuild` exits with an error when the notary service has not finished or failed. It needs
+    /// an account of the archive's team in Xcode's Accounts settings.
+    /// - Parameters:
+    ///   - archivePath: The notarized `.xcarchive`.
+    ///   - exportPath: Where to write the exported product.
+    public func exportNotarizedApp(archivePath: String, exportPath: String) -> Self {
+        select(.prefix(["-exportNotarizedApp", "-archivePath", archivePath, "-exportPath", exportPath]))
     }
 
-    /// Reports the Xcode version and build (`xcodebuild -version`).
-    public func version() -> Self {
-        select(.version)
-    }
+    // MARK: - Localization
 
-    /// Lists the SDKs Xcode knows about (`xcodebuild -showsdks [-json]`).
+    /// Exports localizations to XLIFF files (`xcodebuild -exportLocalizations -localizationPath <path> …`).
     ///
-    /// - Parameter json: Whether to request JSON output.
-    public func showSDKs(json: Bool = false) -> Self {
-        select(.showSDKs(json: json))
+    /// Select the project with ``project(_:)``.
+    /// - Parameters:
+    ///   - localizationPath: The directory to write the localization files to.
+    ///   - exportLanguages: ISO 639-1 languages to include, one `-exportLanguage` each, in order. An
+    ///     empty list exports only the development language strings.
+    ///   - defaultLanguage: The ISO 639-1 language to use as the source language; `nil` leaves the
+    ///     project's own.
+    ///   - includeScreenshots: Whether to include screenshots with the exported languages.
+    public func exportLocalizations(
+        localizationPath: String,
+        exportLanguages: [String] = [],
+        defaultLanguage: String? = nil,
+        includeScreenshots: Bool = false
+    ) -> Self {
+        var arguments = ArgumentList(["-exportLocalizations", "-localizationPath", localizationPath])
+        arguments.option("-defaultLanguage", defaultLanguage)
+        arguments.repeated("-exportLanguage", exportLanguages)
+        arguments.flag("-includeScreenshots", includeScreenshots)
+        return select(.prefix(arguments.arguments))
     }
 
-    /// Selects an operation this wrapper does not model, such as `["-showTestPlans"]` or
-    /// `["install"]`. `arguments` replace the current operation and render where build actions do,
-    /// after the build settings; the container, options, and build settings are kept.
+    /// **Mutating**: imports localizations from an XLIFF file into the project
+    /// (`xcodebuild -importLocalizations -localizationPath <path> [-mergeImport]`).
+    ///
+    /// Select the project with ``project(_:)``.
+    /// - Parameters:
+    ///   - localizationPath: A directory of XLIFF files or a single XLIFF file.
+    ///   - mergeImport: Whether to pass `-mergeImport`.
+    public func importLocalizations(localizationPath: String, mergeImport: Bool = false) -> Self {
+        var arguments = ArgumentList(["-importLocalizations", "-localizationPath", localizationPath])
+        arguments.flag("-mergeImport", mergeImport)
+        return select(.prefix(arguments.arguments))
+    }
+
+    /// **Mutating**: converts the project from one format to another
+    /// (`xcodebuild -convert-project <format>`).
+    ///
+    /// `xcodebuild -help` does not list the formats; pass one the installed Xcode accepts.
+    public func convertProject(format: String) -> Self {
+        select(.prefix(["-convert-project", format]))
+    }
+
+    // MARK: - First launch, platforms, and components
+
+    /// **Mutating**: shows the Xcode and SDK license agreements and lets the user accept them
+    /// (`xcodebuild -license`). Interactive; `xcodebuild` requires a privileged user.
+    public func license() -> Self {
+        select(.prefix(["-license"]))
+    }
+
+    /// Checks whether first-launch tasks are pending (`xcodebuild -checkFirstLaunchStatus`).
+    ///
+    /// Exits non-zero when system components need installing with ``runFirstLaunch(checkForNewerComponents:)``.
+    public func checkFirstLaunchStatus() -> Self {
+        select(.prefix(["-checkFirstLaunchStatus"]))
+    }
+
+    /// **Mutating**: installs additional system components and agrees to the license
+    /// (`xcodebuild -runFirstLaunch [-checkForNewerComponents]`).
+    /// - Parameter checkForNewerComponents: Whether to also check for additional device support
+    ///   components.
+    public func runFirstLaunch(checkForNewerComponents: Bool = false) -> Self {
+        var arguments = ArgumentList(["-runFirstLaunch"])
+        arguments.flag("-checkForNewerComponents", checkForNewerComponents)
+        return select(.prefix(arguments.arguments))
+    }
+
+    /// **Mutating**: downloads a simulator runtime for a platform (`xcodebuild -downloadPlatform <name>`).
+    ///
+    /// Without `exportPath`, `xcodebuild` installs the runtime for the machine.
+    /// - Parameters:
+    ///   - platform: The platform, such as ``XcodeBuildPlatform/iOS``.
+    ///   - exportPath: Where to write the downloaded runtime; `nil` installs it.
+    ///   - buildVersion: The OS version to download; `nil` leaves the choice to `xcodebuild`.
+    ///   - architectureVariant: The runtime architecture; `nil` leaves the choice to `xcodebuild`.
+    public func downloadPlatform(
+        _ platform: XcodeBuildPlatform,
+        exportPath: String? = nil,
+        buildVersion: String? = nil,
+        architectureVariant: XcodeBuildArchitectureVariant? = nil
+    ) -> Self {
+        var arguments = ArgumentList(["-downloadPlatform", platform.rawValue])
+        arguments.option("-exportPath", exportPath)
+        arguments.option("-buildVersion", buildVersion)
+        arguments.option("-architectureVariant", architectureVariant?.rawValue)
+        return select(.prefix(arguments.arguments))
+    }
+
+    /// **Mutating**: downloads a matching simulator runtime for every platform in this Xcode
+    /// (`xcodebuild -downloadAllPlatforms`).
+    ///
+    /// Without `exportPath`, `xcodebuild` installs the runtimes for the machine.
+    /// - Parameters:
+    ///   - exportPath: Where to write the downloaded runtimes; `nil` installs them.
+    ///   - architectureVariant: The runtime architecture; `nil` leaves the choice to `xcodebuild`.
+    public func downloadAllPlatforms(
+        exportPath: String? = nil,
+        architectureVariant: XcodeBuildArchitectureVariant? = nil
+    ) -> Self {
+        var arguments = ArgumentList(["-downloadAllPlatforms"])
+        arguments.option("-exportPath", exportPath)
+        arguments.option("-architectureVariant", architectureVariant?.rawValue)
+        return select(.prefix(arguments.arguments))
+    }
+
+    /// **Mutating**: installs a simulator runtime from a disk image (`xcodebuild -importPlatform <dmg>`).
+    /// - Parameter path: The simulator runtime `.dmg`.
+    public func importPlatform(path: String) -> Self {
+        select(.prefix(["-importPlatform", path]))
+    }
+
+    /// **Mutating**: downloads a component (`xcodebuild -downloadComponent <type>`).
+    ///
+    /// Without `exportPath`, `xcodebuild` installs the component.
+    /// - Parameters:
+    ///   - component: The component type, such as ``XcodeBuildComponent/metalToolchain``.
+    ///   - exportPath: Where to write the downloaded component; `nil` installs it.
+    ///   - buildVersion: The asset version to download; `nil` leaves the choice to `xcodebuild`.
+    public func downloadComponent(
+        _ component: XcodeBuildComponent,
+        exportPath: String? = nil,
+        buildVersion: String? = nil
+    ) -> Self {
+        var arguments = ArgumentList(["-downloadComponent", component.rawValue])
+        arguments.option("-exportPath", exportPath)
+        arguments.option("-buildVersion", buildVersion)
+        return select(.prefix(arguments.arguments))
+    }
+
+    /// **Mutating**: installs a component from a bundle
+    /// (`xcodebuild -importComponent <type> -importPath <path>`).
+    /// - Parameters:
+    ///   - component: The component type.
+    ///   - importPath: The component bundle to import.
+    public func importComponent(_ component: XcodeBuildComponent, importPath: String) -> Self {
+        select(.prefix(["-importComponent", component.rawValue, "-importPath", importPath]))
+    }
+
+    /// **Mutating**: deletes an installed component (`xcodebuild -deleteComponent <type>`).
+    /// - Parameters:
+    ///   - component: The component type.
+    ///   - buildVersion: The asset version to delete; `nil` leaves the choice to `xcodebuild`.
+    public func deleteComponent(_ component: XcodeBuildComponent, buildVersion: String? = nil) -> Self {
+        var arguments = ArgumentList(["-deleteComponent", component.rawValue])
+        arguments.option("-buildVersion", buildVersion)
+        return select(.prefix(arguments.arguments))
+    }
+
+    /// Shows details for a component (`xcodebuild -showComponent <type> [-json] [-buildVersion <version>]`).
+    /// - Parameters:
+    ///   - component: The component type.
+    ///   - json: Whether to request JSON output.
+    ///   - buildVersion: The asset version to describe; `nil` leaves the choice to `xcodebuild`.
+    public func showComponent(_ component: XcodeBuildComponent, json: Bool = false, buildVersion: String? = nil) -> Self {
+        var arguments = ArgumentList(["-showComponent", component.rawValue])
+        arguments.flag("-json", json)
+        arguments.option("-buildVersion", buildVersion)
+        return select(.prefix(arguments.arguments))
+    }
+
+    /// **Mutating**: prepares the Device Support symbols folder for a device
+    /// (`xcodebuild -prepareDeviceSupport -platform <platform> -osVersion <version> …`).
+    /// - Parameters:
+    ///   - platform: The device platform, such as ``XcodeBuildPlatform/iOS`` or ``XcodeBuildPlatform/macOS``.
+    ///   - osVersion: The device's OS version, such as `26.2`.
+    ///   - modelCode: The device model code, such as `iPhone16,1`; `nil` omits it.
+    ///   - architecture: The device architecture, such as `arm64e`; `nil` omits it.
+    public func prepareDeviceSupport(
+        platform: XcodeBuildPlatform,
+        osVersion: String,
+        modelCode: String? = nil,
+        architecture: String? = nil
+    ) -> Self {
+        var arguments = ArgumentList(["-prepareDeviceSupport", "-platform", platform.rawValue, "-osVersion", osVersion])
+        arguments.option("-modelCode", modelCode)
+        arguments.option("-architecture", architecture)
+        return select(.prefix(arguments.arguments))
+    }
+
+    /// Selects an operation this wrapper does not model. `arguments` replace the current operation
+    /// and render where build actions do, after the build settings; the container, options, and
+    /// build settings are kept.
     public func custom(_ arguments: [String]) -> Self {
-        select(.custom(arguments))
+        select(XcodeBuildOperation(buildActions: arguments))
     }
 
     /// Sets raw arguments placed after everything else, replacing earlier ones, for a flag this

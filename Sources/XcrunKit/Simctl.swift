@@ -81,9 +81,24 @@ public struct Simctl: RunnableCommandFamily {
         command(.help(subcommand))
     }
 
-    /// See ``SimctlCommand/list(_:searchTerm:json:verbose:)``.
-    public func list(_ target: SimctlListTarget? = nil, searchTerm: String? = nil, json: Bool = false, verbose: Bool = false) -> Self {
-        command(.list(target, searchTerm: searchTerm, json: json, verbose: verbose))
+    /// See ``SimctlCommand/list(_:searchTerm:json:jsonOutput:noEscapeSlashes:verbose:)``.
+    public func list(
+        _ target: SimctlListTarget? = nil,
+        searchTerm: String? = nil,
+        json: Bool = false,
+        jsonOutput: SimctlJSONDestination? = nil,
+        noEscapeSlashes: Bool = false,
+        verbose: Bool = false
+    ) -> Self {
+        command(
+            .list(
+                target,
+                searchTerm: searchTerm,
+                json: json,
+                jsonOutput: jsonOutput,
+                noEscapeSlashes: noEscapeSlashes,
+                verbose: verbose
+            ))
     }
 
     /// **Mutating**: see ``SimctlCommand/create(name:deviceType:runtime:)``.
@@ -339,7 +354,12 @@ public struct Simctl: RunnableCommandFamily {
         command(.runtime(operation))
     }
 
-    /// See ``SimctlCommand/diagnose(devices:output:timeout:noTimeout:noArchive:allLogs:revealInFinder:)``.
+    /// **Mutating**: see ``SimctlCommand/personalization(_:)``.
+    public func personalization(_ action: SimctlPersonalizationAction) -> Self {
+        command(.personalization(action))
+    }
+
+    /// See ``SimctlCommand/diagnose(devices:output:timeout:noTimeout:noArchive:allLogs:dataContainer:revealInFinder:)``.
     public func diagnose(
         devices: [String] = [],
         output: String? = nil,
@@ -347,6 +367,7 @@ public struct Simctl: RunnableCommandFamily {
         noTimeout: Bool = false,
         noArchive: Bool = false,
         allLogs: Bool = false,
+        dataContainer: Bool = false,
         revealInFinder: Bool = true
     ) -> Self {
         command(
@@ -357,6 +378,7 @@ public struct Simctl: RunnableCommandFamily {
                 noTimeout: noTimeout,
                 noArchive: noArchive,
                 allLogs: allLogs,
+                dataContainer: dataContainer,
                 revealInFinder: revealInFinder
             ))
     }

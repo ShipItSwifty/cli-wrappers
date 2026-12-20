@@ -9,7 +9,7 @@ default) is looked up as `emulator/emulator` under `ANDROID_HOME` or `ANDROID_SD
 shell context's environment, because the SDK does not put that directory on `PATH`; any other
 value is used unchanged.
 
-``Emulator/start(avd:noWindow:noAudio:noBootAnim:gpu:snapshot:wipeData:readOnly:port:)`` boots an
+``Emulator/start(avd:noWindow:noAudio:noBootAnim:gpu:snapshot:wipeData:readOnly:port:qemuArguments:)`` boots an
 AVD and never exits on its own, so spawn it instead of awaiting `run()`. Every start option
 defaults to the emulator's own default and renders nothing at that default.
 

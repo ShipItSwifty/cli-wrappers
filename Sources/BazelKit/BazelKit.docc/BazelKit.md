@@ -5,8 +5,8 @@ Typed argv builders for `bazel` and `bazelisk`.
 ## Overview
 
 ``Bazel`` renders each part where Bazel expects it: startup options before the command, then the
-command, its options, the targets, and the arguments of ``Bazel/runTarget(_:arguments:)`` after a
-`--`. Startup options and command options persist when another command is selected; the targets
+command, its options, the targets, and the arguments of
+``Bazel/runTarget(_:arguments:scriptPath:runInCWD:)`` after a `--`. Startup options and command options persist when another command is selected; the targets
 belong to the command and are replaced with it.
 
 Pass `executablePath: "bazelisk"` (or a workspace-local wrapper such as `./tools/bazel`) to choose
