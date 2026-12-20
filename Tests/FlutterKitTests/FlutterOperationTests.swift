@@ -68,9 +68,9 @@ struct FlutterOperationTests {
         #expect(Self.flutter().versionCheck(true).versionCheck(false).doctor().command().arguments == ["--no-version-check", "doctor"])
     }
 
-    @Test("Global options follow a launcher prefix and precede trailing arguments")
-    func globalOptionsWithPrefix() {
-        let command = Flutter(context: ShellContext(environment: [:]), prefix: ["fvm"]).verbose().build(.apk()).trailingArguments(["--x"])
+    @Test("Global options follow the launcher and precede trailing arguments")
+    func globalOptionsWithLauncher() {
+        let command = Flutter(context: ShellContext(environment: [:]), launcher: ["fvm"]).verbose().build(.apk()).trailingArguments(["--x"])
             .command()
         #expect(command.executableName == "fvm")
         #expect(command.arguments == ["flutter", "--verbose", "build", "apk", "--x"])

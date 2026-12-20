@@ -66,10 +66,13 @@ public struct ReactNative: RunnableCommandFamily {
     ///   - mode: The Xcode build configuration (`--mode`); `nil` leaves the CLI's default.
     ///   - scheme: The Xcode scheme to build (`--scheme`).
     ///   - device: Build for a generic physical iOS device instead of a simulator (`--device`).
+    ///     The CLI also accepts a device name here, but `build-ios` ignores it and always builds
+    ///     for `generic/platform=iOS`, so this is a flag.
     ///   - target: The Xcode target to build (`--target`).
     ///   - destination: Destination specifiers, such as `arch=x86_64`, appended to the one the CLI
     ///     picks (`--destination`).
-    ///   - xcconfig: An `.xcconfig` file to build with (`--xcconfig`).
+    ///   - xcconfig: An `.xcconfig` file to build with, rendered as `--xcconfig=<path>` because the
+    ///     CLI declares its value optional.
     ///   - buildFolder: The build products directory, passed to `xcodebuild -derivedDataPath`
     ///     (`--buildFolder`).
     ///   - extraParams: Extra `xcodebuild` arguments, joined with spaces into one `--extra-params`.
@@ -219,7 +222,8 @@ public struct ReactNative: RunnableCommandFamily {
     ///   - target: The Xcode target to build (`--target`).
     ///   - destination: Destination specifiers, such as `arch=x86_64`, appended to the one the CLI
     ///     picks (`--destination`).
-    ///   - xcconfig: An `.xcconfig` file to build with (`--xcconfig`).
+    ///   - xcconfig: An `.xcconfig` file to build with, rendered as `--xcconfig=<path>` because the
+    ///     CLI declares its value optional.
     ///   - buildFolder: The build products directory, passed to `xcodebuild -derivedDataPath`
     ///     (`--buildFolder`).
     ///   - extraParams: Extra `xcodebuild` arguments, joined with spaces into one `--extra-params`.
@@ -605,7 +609,7 @@ public struct ReactNative: RunnableCommandFamily {
         var args = ArgumentList()
         args.option("--target", target)
         args.option("--destination", destination)
-        args.option("--xcconfig", xcconfig)
+        args.equalsOption("--xcconfig", xcconfig)
         args.option("--buildFolder", buildFolder)
         args.option("--extra-params", spaceList(extraParams))
         args.flag("--force-pods", forcePods)
@@ -655,7 +659,9 @@ public enum ReactNativeIOSDevice: Sendable, Equatable, Hashable {
     case simulator(String)
     /// `--udid <udid>`: a simulator or device by UDID.
     case udid(String)
-    /// `--device <name>`: a physical device by name or UDID.
+    /// `--device=<name>`: a physical device by name or UDID. The CLI declares the value optional,
+    /// so it renders as one argument; a separate value that starts with `-` would be read as a
+    /// flag.
     case device(String)
     /// `--device` with no name: the first available physical device.
     case firstPhysicalDevice
@@ -665,7 +671,7 @@ public enum ReactNativeIOSDevice: Sendable, Equatable, Hashable {
         switch self {
         case .simulator(let name): ["--simulator", name]
         case .udid(let udid): ["--udid", udid]
-        case .device(let name): ["--device", name]
+        case .device(let name): ["--device=\(name)"]
         case .firstPhysicalDevice: ["--device"]
         }
     }

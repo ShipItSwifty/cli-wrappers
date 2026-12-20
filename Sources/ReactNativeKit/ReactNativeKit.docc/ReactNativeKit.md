@@ -32,6 +32,10 @@ The CLIs' own `run-ios`, `run-android`, and `start` subcommands are `runIOS`, `r
 `start`, because `run()` executes the built command. Metro (`start`) never exits on its own: spawn
 it and tear it down when you are done.
 
+Expo has no `--non-interactive` flag. It prompts only when stdout is a terminal and `CI` is unset;
+set `CI=1` when inheriting a terminal. `CI=1` also turns off file watching and Fast Refresh in
+`expo start`, so whether to set it there depends on the caller's workflow.
+
 ## Topics
 
 ### React Native CLI
@@ -39,6 +43,12 @@ it and tear it down when you are done.
 - ``ReactNative``
 - ``ReactNativePlatform``
 - ``ReactNativeIOSDevice``
+- ``ReactNativeCleanGroup``
+- ``ReactNativePackageManager``
+- ``ReactNativeSPMAction``
+- ``ReactNativeSPMDownloadPolicy``
+- ``ReactNativeCodegenPlatform``
+- ``ReactNativeCodegenSource``
 
 ### Expo CLI
 
@@ -46,6 +56,12 @@ it and tear it down when you are done.
 - ``ExpoPrebuildPlatform``
 - ``ExpoExportPlatform``
 - ``ExpoConfigType``
+- ``ExpoPackageManager``
+- ``ExpoDevServerHost``
+- ``ExpoStartApp``
+- ``ExpoSourceMapMode``
+- ``ExpoInstallMode``
+- ``ExpoPassword``
 
 ### Shared
 

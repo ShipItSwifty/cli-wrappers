@@ -5,8 +5,18 @@ internal import WrapperSupport
 /// A typed wrapper for the Expo CLI (`expo`), run through the project's package runner.
 ///
 /// Expo apps without committed `ios/` and `android/` folders need `prebuild` before a native
-/// build. Expo has no `--non-interactive` flag; set `CI=1` in the environment to suppress prompts.
-/// Commands act on the project in the working directory; set it with `workingDirectory(_:)`.
+/// build. Commands act on the project in the working directory; set it with
+/// `workingDirectory(_:)`.
+///
+/// Expo has no `--non-interactive` flag. It prompts only when stdout is a terminal and `CI` is
+/// unset; set `CI=1` when inheriting a terminal. A command whose stdout is captured never prompts.
+/// `CI=1` also turns off file watching and Fast Refresh in `expo start`, so setting it there is a
+/// decision about the caller's workflow, not only about prompts.
+///
+/// Options that Expo reads as strings render as one `--name=value` argument, because Expo's
+/// parser rejects a separate value that starts with `-`. `runIOS`, `runAndroid`, and `export`
+/// parse their arguments a second time and reject such a value in either form. `lint` and
+/// `install` use a different parser: see ``lint(_:ext:config:cache:fix:fixTypes:ignore:ignorePatterns:quiet:maxWarnings:eslintArguments:)``.
 ///
 /// ```swift
 /// let prebuild = try await Expo(context: shell).prebuild(platform: .ios, clean: true).env("CI", "1").run()
@@ -47,6 +57,10 @@ public struct Expo: RunnableCommandFamily {
 
     /// **Mutating**: `expo prebuild [options]`: generates the native projects.
     ///
+    /// Prebuild can ask for a missing bundle identifier or package name, or whether to clear
+    /// malformed native folders. It prompts only when stdout is a terminal and `CI` is unset; set
+    /// `CI=1` when inheriting a terminal.
+    ///
     /// - Parameters:
     ///   - platform: The platform to generate; `nil` leaves Expo's default (all).
     ///   - clean: `true` deletes and regenerates the native folders (`--clean`), `false` applies
@@ -69,12 +83,12 @@ public struct Expo: RunnableCommandFamily {
         skipDependencyUpdate: [String] = []
     ) -> Self {
         var args = ArgumentList(["prebuild"])
-        args.option("--platform", platform?.rawValue)
+        args.equalsOption("--platform", platform?.rawValue)
         args.toggle("clean", clean)
         args.flag("--no-install", !install)
         args.append(contentsOf: packageManager?.arguments ?? [])
-        args.option("--template", template)
-        args.option("--skip-dependency-update", Self.commaList(skipDependencyUpdate))
+        args.equalsOption("--template", template)
+        args.equalsOption("--skip-dependency-update", Self.commaList(skipDependencyUpdate))
         return operation(args.arguments)
     }
 
@@ -84,7 +98,7 @@ public struct Expo: RunnableCommandFamily {
     ///
     /// - Parameters:
     ///   - device: The simulator or device name or UDID, or `generic` for a build-only run
-    ///     (`--device`); `nil` leaves Expo's choice.
+    ///     (`--device`); `nil` leaves Expo's choice. Expo rejects a name that starts with `-`.
     ///   - configuration: The Xcode build configuration (`--configuration`); `nil` leaves Expo's
     ///     default (Debug).
     ///   - bundler: `false` passes `--no-bundler`, which skips starting the dev server.
@@ -106,12 +120,12 @@ public struct Expo: RunnableCommandFamily {
         install: Bool = true
     ) -> Self {
         var args = ArgumentList(["run:ios"])
-        args.option("--configuration", configuration?.xcodeConfiguration)
+        args.equalsOption("--configuration", configuration?.xcodeConfiguration)
         args.option("--device", device)
         args.flag("--no-bundler", !bundler)
         args.option("--scheme", scheme)
-        args.option("--binary", binary)
-        args.option("--output", output)
+        args.equalsOption("--binary", binary)
+        args.equalsOption("--output", output)
         args.option("--port", port)
         args.flag("--no-build-cache", !buildCache)
         args.flag("--no-install", !install)
@@ -123,7 +137,8 @@ public struct Expo: RunnableCommandFamily {
     /// Named `runAndroid` because `run()` executes the command.
     ///
     /// - Parameters:
-    ///   - device: The emulator or device name (`--device`); `nil` leaves Expo's choice.
+    ///   - device: The emulator or device name (`--device`); `nil` leaves Expo's choice. Expo
+    ///     rejects a name that starts with `-`.
     ///   - variant: The Gradle build variant (`--variant`); `nil` leaves Expo's default (debug).
     ///   - package: The application id to launch after the build (`--app-id`).
     ///   - bundler: `false` passes `--no-bundler`, which skips starting the dev server.
@@ -143,11 +158,11 @@ public struct Expo: RunnableCommandFamily {
         install: Bool = true
     ) -> Self {
         var args = ArgumentList(["run:android"])
-        args.option("--variant", variant?.gradleVariant)
+        args.equalsOption("--variant", variant?.gradleVariant)
         args.option("--device", device)
-        args.option("--app-id", package)
+        args.equalsOption("--app-id", package)
         args.flag("--no-bundler", !bundler)
-        args.option("--binary", binary)
+        args.equalsOption("--binary", binary)
         args.option("--port", port)
         args.flag("--no-build-cache", !buildCache)
         args.flag("--no-install", !install)
@@ -196,11 +211,11 @@ public struct Expo: RunnableCommandFamily {
         args.flag("--clear", clear)
         args.append(contentsOf: host?.arguments ?? [])
         args.append(contentsOf: app?.arguments ?? [])
-        args.option("--scheme", scheme)
+        args.equalsOption("--scheme", scheme)
         args.flag("--no-dev", !dev)
         args.flag("--minify", minify)
         args.option("--max-workers", maxWorkers)
-        args.option("--private-key-path", privateKeyPath)
+        args.equalsOption("--private-key-path", privateKeyPath)
         args.flag("--android", android)
         args.flag("--ios", ios)
         args.flag("--web", web)
@@ -249,7 +264,7 @@ public struct Expo: RunnableCommandFamily {
     ) -> Self {
         var args = ArgumentList(["export"])
         args.repeated("--platform", platforms.map(\.rawValue))
-        args.option("--output-dir", outputDir)
+        args.equalsOption("--output-dir", outputDir)
         args.flag("--dev", dev)
         args.flag("--no-minify", !minify)
         args.flag("--no-bytecode", !bytecode)
@@ -271,7 +286,7 @@ public struct Expo: RunnableCommandFamily {
         var args = ArgumentList(["config"])
         args.flag("--full", full)
         args.flag("--json", json)
-        args.option("--type", type?.rawValue)
+        args.equalsOption("--type", type?.rawValue)
         return operation(args.arguments)
     }
 
@@ -279,6 +294,9 @@ public struct Expo: RunnableCommandFamily {
 
     /// **Mutating**: `expo install [<package>…] [options] [-- <arguments>]`: installs packages at
     /// versions compatible with the project's Expo SDK, or checks or fixes the installed ones.
+    ///
+    /// Expo reads a package that starts with `-` as a flag; see the parser note on
+    /// ``lint(_:ext:config:cache:fix:fixTypes:ignore:ignorePatterns:quiet:maxWarnings:eslintArguments:)``.
     ///
     /// - Parameters:
     ///   - packages: The packages to install; with `mode`, the packages to check or fix (all when
@@ -315,6 +333,11 @@ public struct Expo: RunnableCommandFamily {
 
     /// `expo lint [<path>…] [options] [-- <arguments>]`: runs ESLint, by default over the `src`,
     /// `app`, and `components` directories.
+    ///
+    /// Expo reads `lint` and `install` arguments with its own variadic parser. A path, package, or
+    /// option value that starts with `-` is read as a flag: `--config -x` becomes a bare
+    /// `--config` followed by an unknown `-x`. Values render as separate arguments, because that
+    /// parser cuts a `--name=a=b` value at its second `=`. Prefix a dash-leading path with `./`.
     ///
     /// - Parameters:
     ///   - paths: The files and directories to lint; empty leaves Expo's default.
@@ -364,9 +387,9 @@ public struct Expo: RunnableCommandFamily {
     ///
     /// - Parameters:
     ///   - username: The account's user name (`--username`).
-    ///   - password: The password (`--password`). An ``ExpoPassword/plain(_:)`` password is visible
-    ///     to other local users in the process list; prefer ``ExpoPassword/stdin`` and write the
-    ///     password to the command's standard input.
+    ///   - password: The password, rendered as `--password=<value>`. An ``ExpoPassword/plain(_:)``
+    ///     password is visible to other local users in the process list; prefer
+    ///     ``ExpoPassword/stdin`` and write the password to the command's standard input.
     ///   - otp: A one-time password from the account's two-factor device (`--otp`).
     ///   - sso: Sign in with single sign-on (`--sso`).
     ///   - browser: `true` signs in through a browser (`--browser`), `false` with the user name and
@@ -379,9 +402,9 @@ public struct Expo: RunnableCommandFamily {
         browser: Bool? = nil
     ) -> Self {
         var args = ArgumentList(["login"])
-        args.option("--username", username)
-        args.option("--password", password?.argumentValue)
-        args.option("--otp", otp)
+        args.equalsOption("--username", username)
+        args.equalsOption("--password", password?.argumentValue)
+        args.equalsOption("--otp", otp)
         args.flag("--sso", sso)
         args.toggle("browser", browser)
         return operation(args.arguments)
@@ -533,11 +556,11 @@ public enum ExpoPackageManager: String, Sendable, Equatable, Hashable, CaseItera
 ///
 /// Expo accepts one of `--host` and `--offline`, so they are one choice here.
 public enum ExpoDevServerHost: Sendable, Equatable, Hashable, CaseIterable {
-    /// `--host lan`: the local network (Expo's default).
+    /// `--host=lan`: the local network (Expo's default).
     case lan
-    /// `--host tunnel`: any network, through an Expo tunnel.
+    /// `--host=tunnel`: any network, through an Expo tunnel.
     case tunnel
-    /// `--host localhost`: this machine only.
+    /// `--host=localhost`: this machine only.
     case localhost
     /// `--offline`: the local network, skipping network requests and signing manifests
     /// anonymously.
@@ -546,9 +569,9 @@ public enum ExpoDevServerHost: Sendable, Equatable, Hashable, CaseIterable {
     /// The arguments this choice renders.
     public var arguments: [String] {
         switch self {
-        case .lan: ["--host", "lan"]
-        case .tunnel: ["--host", "tunnel"]
-        case .localhost: ["--host", "localhost"]
+        case .lan: ["--host=lan"]
+        case .tunnel: ["--host=tunnel"]
+        case .localhost: ["--host=localhost"]
         case .offline: ["--offline"]
         }
     }
@@ -603,7 +626,7 @@ public enum ExpoPassword: Sendable, Equatable, Hashable {
     /// `-`: Expo reads the password from the first line of standard input.
     case stdin
 
-    /// The value passed after `--password`.
+    /// The value after `--password=`.
     public var argumentValue: String {
         switch self {
         case .plain(let value): value

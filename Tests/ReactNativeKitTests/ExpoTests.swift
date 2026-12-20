@@ -39,9 +39,9 @@ struct ExpoTests {
     @Test(
         "Prebuild renders the platform, the clean tri-state, and --no-install",
         arguments: [
-            (ExpoPrebuildPlatform?.some(.ios), Bool?.some(true), false, ["--platform", "ios", "--clean", "--no-install"]),
-            (.android, false, true, ["--platform", "android", "--no-clean"]),
-            (.all, nil, true, ["--platform", "all"]),
+            (ExpoPrebuildPlatform?.some(.ios), Bool?.some(true), false, ["--platform=ios", "--clean", "--no-install"]),
+            (.android, false, true, ["--platform=android", "--no-clean"]),
+            (.all, nil, true, ["--platform=all"]),
             (nil, nil, false, ["--no-install"]),
         ] as [(ExpoPrebuildPlatform?, Bool?, Bool, [String])]
     )
@@ -54,15 +54,13 @@ struct ExpoTests {
     func runs() {
         #expect(
             Self.expo().runIOS(device: "iPhone 16", configuration: .release, bundler: false).command().arguments == [
-                "expo", "run:ios", "--configuration", "Release", "--device", "iPhone 16", "--no-bundler",
+                "expo", "run:ios", "--configuration=Release", "--device", "iPhone 16", "--no-bundler",
             ])
-        #expect(
-            Self.expo().runIOS(configuration: .other("Staging")).command().arguments == ["expo", "run:ios", "--configuration", "Staging"])
+        #expect(Self.expo().runIOS(configuration: .other("Staging")).command().arguments == ["expo", "run:ios", "--configuration=Staging"])
         #expect(
             Self.expo().runAndroid(device: "emulator-5554", variant: .other("freeDebug"), package: "com.example.app", bundler: false)
                 .command().arguments == [
-                    "expo", "run:android", "--variant", "freeDebug", "--device", "emulator-5554", "--app-id", "com.example.app",
-                    "--no-bundler",
+                    "expo", "run:android", "--variant=freeDebug", "--device", "emulator-5554", "--app-id=com.example.app", "--no-bundler",
                 ])
     }
 
@@ -71,12 +69,12 @@ struct ExpoTests {
         #expect(Self.expo().start(port: 8081, clear: true).command().arguments == ["expo", "start", "--port", "8081", "--clear"])
         #expect(
             Self.expo().export(platforms: [.ios, .android], outputDir: "out dir").command().arguments == [
-                "expo", "export", "--platform", "ios", "--platform", "android", "--output-dir", "out dir",
+                "expo", "export", "--platform", "ios", "--platform", "android", "--output-dir=out dir",
             ])
         #expect(Self.expo().export(platforms: []).command().arguments == ["expo", "export"])
         #expect(
             Self.expo().config(json: true, full: true, type: .public).command().arguments == [
-                "expo", "config", "--full", "--json", "--type", "public",
+                "expo", "config", "--full", "--json", "--type=public",
             ])
         #expect(Self.expo().config(json: true).command().arguments == ["expo", "config", "--json"])
     }
@@ -89,7 +87,7 @@ struct ExpoTests {
         #expect(ExpoPackageManager.allCases.map(\.arguments) == [["--npm"], ["--yarn"], ["--pnpm"], ["--bun"]])
         #expect(
             ExpoDevServerHost.allCases.map(\.arguments) == [
-                ["--host", "lan"], ["--host", "tunnel"], ["--host", "localhost"], ["--offline"],
+                ["--host=lan"], ["--host=tunnel"], ["--host=localhost"], ["--offline"],
             ])
         #expect(ExpoStartApp.allCases.map(\.arguments) == [["--dev-client"], ["--go"]])
         #expect(ExpoSourceMapMode.allCases.map(\.rawValue) == ["external", "inline"])
@@ -104,8 +102,8 @@ struct ExpoTests {
                 template: "template.tgz",
                 skipDependencyUpdate: ["react-native", "react"]
             ).command().arguments == [
-                "expo", "prebuild", "--platform", "android", "--pnpm", "--template", "template.tgz", "--skip-dependency-update",
-                "react-native,react",
+                "expo", "prebuild", "--platform=android", "--pnpm", "--template=template.tgz",
+                "--skip-dependency-update=react-native,react",
             ])
         #expect(Self.expo().prebuild(skipDependencyUpdate: []).command().arguments == ["expo", "prebuild"])
     }
@@ -123,14 +121,13 @@ struct ExpoTests {
                 buildCache: false,
                 install: false
             ).command().arguments == [
-                "expo", "run:ios", "--configuration", "Release", "--device", "generic", "--scheme", "ExampleApp", "--binary",
-                "build/ExampleApp.app", "--output", "build", "--port", "8082", "--no-build-cache", "--no-install",
+                "expo", "run:ios", "--configuration=Release", "--device", "generic", "--scheme", "ExampleApp",
+                "--binary=build/ExampleApp.app", "--output=build", "--port", "8082", "--no-build-cache", "--no-install",
             ])
         #expect(
             Self.expo().runAndroid(variant: .release, binary: "app.aab", port: 8083, buildCache: false, install: false).command()
                 .arguments == [
-                    "expo", "run:android", "--variant", "release", "--binary", "app.aab", "--port", "8083", "--no-build-cache",
-                    "--no-install",
+                    "expo", "run:android", "--variant=release", "--binary=app.aab", "--port", "8083", "--no-build-cache", "--no-install",
                 ])
     }
 
@@ -151,8 +148,8 @@ struct ExpoTests {
                 ios: true,
                 web: true
             ).command().arguments == [
-                "expo", "start", "--port", "8081", "--clear", "--host", "tunnel", "--dev-client", "--scheme", "exampleapp", "--no-dev",
-                "--minify", "--max-workers", "2", "--private-key-path", "keys/private-key.pem", "--android", "--ios", "--web",
+                "expo", "start", "--port", "8081", "--clear", "--host=tunnel", "--dev-client", "--scheme=exampleapp", "--no-dev",
+                "--minify", "--max-workers", "2", "--private-key-path=keys/private-key.pem", "--android", "--ios", "--web",
             ])
         #expect(Self.expo().start(host: .offline, app: .expoGo).command().arguments == ["expo", "start", "--offline", "--go"])
         #expect(Self.expo().serve(port: 3000).command().arguments == ["expo", "serve", "--port", "3000"])
@@ -173,7 +170,7 @@ struct ExpoTests {
                 maxWorkers: 4,
                 clear: true
             ).command().arguments == [
-                "expo", "export", "--platform", "web", "--output-dir", "dist", "--dev", "--no-minify", "--no-bytecode", "--no-ssg",
+                "expo", "export", "--platform", "web", "--output-dir=dist", "--dev", "--no-minify", "--no-bytecode", "--no-ssg",
                 "--source-maps", "inline", "--dump-assetmap", "--max-workers", "4", "--clear",
             ])
         #expect(Self.expo().export(sourceMaps: .external).command().arguments == ["expo", "export", "--source-maps", "external"])
@@ -240,11 +237,11 @@ struct ExpoTests {
     func expoLoginOptions() {
         #expect(
             Self.expo().login(username: "example-user", password: .stdin, otp: "123456", browser: false).command().arguments == [
-                "expo", "login", "--username", "example-user", "--password", "-", "--otp", "123456", "--no-browser",
+                "expo", "login", "--username=example-user", "--password=-", "--otp=123456", "--no-browser",
             ])
         #expect(
             Self.expo().login(password: .plain("example-password")).command().arguments == [
-                "expo", "login", "--password", "example-password",
+                "expo", "login", "--password=example-password",
             ])
         #expect(Self.expo().login(sso: true, browser: true).command().arguments == ["expo", "login", "--sso", "--browser"])
         #expect(ExpoPassword.stdin.argumentValue == "-")
@@ -305,8 +302,20 @@ struct ExpoTests {
     @Test("Values with spaces or a leading dash stay one argument")
     func awkwardValues() {
         #expect(
-            Self.expo().runIOS(device: "-odd device", configuration: .other("Ad Hoc")).command().arguments == [
-                "expo", "run:ios", "--configuration", "Ad Hoc", "--device", "-odd device",
+            Self.expo().runIOS(device: "My iPhone", configuration: .other("Ad Hoc")).command().arguments == [
+                "expo", "run:ios", "--configuration=Ad Hoc", "--device", "My iPhone",
+            ])
+        #expect(
+            Self.expo().login(username: "-user", password: .plain("-secret=a=b"), otp: "-1").command().arguments == [
+                "expo", "login", "--username=-user", "--password=-secret=a=b", "--otp=-1",
+            ])
+        #expect(
+            Self.expo().prebuild(template: "-template dir/t.tgz", skipDependencyUpdate: ["-x"]).command().arguments == [
+                "expo", "prebuild", "--template=-template dir/t.tgz", "--skip-dependency-update=-x",
+            ])
+        #expect(
+            Self.expo().start(scheme: "-scheme", privateKeyPath: "-key.pem").command().arguments == [
+                "expo", "start", "--scheme=-scheme", "--private-key-path=-key.pem",
             ])
     }
 }

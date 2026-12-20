@@ -9,11 +9,13 @@ installing, running, and `flutter drive`. Each build artifact is a ``FlutterBuil
 whose payload holds only the flags that artifact accepts, so an option that does not apply to a
 target does not compile.
 
-Pass `prefix:` to run Flutter through a version manager: `Flutter(prefix: ["fvm"])` runs
-`fvm flutter …`.
+Pass `launcher:` to run Flutter through a version manager: `Flutter(launcher: ["fvm"])` runs
+`fvm flutter …`, with `executablePath` (`flutter` by default) as the launcher's first argument.
+SwiftyShell's `.executable(_:)` replaces the program that runs, which is then the launcher
+(`fvm`), not `flutter`.
 
 ```swift
-let flutter = Flutter(context: shell, prefix: ["fvm"])
+let flutter = Flutter(context: shell, launcher: ["fvm"])
 
 let dependencies = try await flutter.pubGet(enforceLockfile: true).run()
 let ipa = try await flutter.build(
@@ -38,3 +40,28 @@ spawn it instead of awaiting `run()`.
 - ``FlutterBuildMode``
 - ``FlutterIPAExport``
 - ``FlutterExportMethod``
+- ``FlutterAndroidTargetPlatform``
+- ``FlutterLinuxTargetPlatform``
+- ``FlutterSwiftPackagePlatform``
+
+### Devices
+
+- ``FlutterDeviceConnection``
+- ``FlutterScreenshotType``
+
+### Tests
+
+- ``FlutterTestReporter``
+- ``FlutterTestFileReporter``
+- ``FlutterDriveBrowser``
+
+### Projects and dependencies
+
+- ``FlutterCreateTemplate``
+- ``FlutterCreatePlatform``
+- ``FlutterAndroidLanguage``
+- ``FlutterPubDepsStyle``
+
+### Configuration
+
+- ``FlutterConfigSetting``
