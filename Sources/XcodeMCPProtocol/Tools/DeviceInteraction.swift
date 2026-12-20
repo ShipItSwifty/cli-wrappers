@@ -7,8 +7,7 @@ import Foundation
 extension XcodeMCPTools {
     /// `DeviceInteractionStartSession`: starts a device interaction session on a device.
     ///
-    /// Xcode with UI and headless. **Mutating**. **Unverified schema** (Xcode 27.3 capture, see
-    /// ``XcodeMCPTools``).
+    /// Xcode with UI and headless. **Mutating**. **Verified** against the Xcode 27.3 `tools/list` capture.
     public struct DeviceInteractionStartSession: XcodeMCPToolCall, Hashable {
         /// `DeviceInteractionStartSession`.
         public static let name: XcodeMCPToolName = .deviceInteractionStartSession
@@ -51,8 +50,7 @@ extension XcodeMCPTools {
 
     /// `DeviceInteractionStartWorkspaceSession`: starts a device interaction session from a workspace.
     ///
-    /// Xcode with UI and headless. **Mutating**. **Unverified schema** (Xcode 27.3 capture, see
-    /// ``XcodeMCPTools``).
+    /// Xcode with UI and headless. **Mutating**. **Verified** against the Xcode 27.3 `tools/list` capture.
     public struct DeviceInteractionStartWorkspaceSession: XcodeMCPToolCall, Hashable {
         /// `DeviceInteractionStartWorkspaceSession`.
         public static let name: XcodeMCPToolName = .deviceInteractionStartWorkspaceSession
@@ -92,8 +90,7 @@ extension XcodeMCPTools {
 
     /// `DeviceInteractionInstallAndRun`: installs and runs the app in a device interaction session.
     ///
-    /// Xcode with UI and headless. **Mutating**. **Unverified schema** (Xcode 27.3 capture, see
-    /// ``XcodeMCPTools``).
+    /// Xcode with UI and headless. **Mutating**. **Verified** against the Xcode 27.3 `tools/list` capture.
     public struct DeviceInteractionInstallAndRun: XcodeMCPToolCall, Hashable {
         /// `DeviceInteractionInstallAndRun`.
         public static let name: XcodeMCPToolName = .deviceInteractionInstallAndRun
@@ -146,8 +143,7 @@ extension XcodeMCPTools {
 
     /// `DeviceInteractionSynthesize`: synthesizes device events (tap, swipe, type, and so on) in a device interaction session.
     ///
-    /// Xcode with UI and headless. **Mutating**. **Unverified schema** (Xcode 27.3 capture, see
-    /// ``XcodeMCPTools``).
+    /// Xcode with UI and headless. **Mutating**. **Verified** against the Xcode 27.3 `tools/list` capture.
     public struct DeviceInteractionSynthesize: XcodeMCPToolCall, Hashable {
         /// `DeviceInteractionSynthesize`.
         public static let name: XcodeMCPToolName = .deviceInteractionSynthesize
@@ -197,7 +193,7 @@ extension XcodeMCPTools {
 
     /// `DeviceInteractionEndSession`: ends a device interaction session.
     ///
-    /// Xcode with UI and headless. **Unverified schema** (Xcode 27.3 capture, see ``XcodeMCPTools``).
+    /// Xcode with UI and headless. **Verified** against the Xcode 27.3 `tools/list` capture.
     public struct DeviceInteractionEndSession: XcodeMCPToolCall, Hashable {
         /// `DeviceInteractionEndSession`.
         public static let name: XcodeMCPToolName = .deviceInteractionEndSession

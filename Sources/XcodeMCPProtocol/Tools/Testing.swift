@@ -7,8 +7,7 @@ import Foundation
 extension XcodeMCPTools {
     /// `RunAllTests`: runs every test of the active scheme or test plan.
     ///
-    /// Xcode with UI and headless. **Mutating**. **Unverified schema** (Xcode 27.3 capture, see
-    /// ``XcodeMCPTools``).
+    /// Xcode with UI and headless. **Mutating**. **Verified** against the Xcode 27.3 `tools/list` capture.
     public struct RunAllTests: XcodeMCPToolCall, Hashable {
         /// `RunAllTests`.
         public static let name: XcodeMCPToolName = .runAllTests
@@ -32,8 +31,7 @@ extension XcodeMCPTools {
 
     /// `RunSomeTests`: runs the given tests.
     ///
-    /// Xcode with UI and headless. **Mutating**. **Unverified schema** (Xcode 27.3 capture, see
-    /// ``XcodeMCPTools``).
+    /// Xcode with UI and headless. **Mutating**. **Verified** against the Xcode 27.3 `tools/list` capture.
     public struct RunSomeTests: XcodeMCPToolCall, Hashable {
         /// `RunSomeTests`.
         public static let name: XcodeMCPToolName = .runSomeTests
@@ -82,7 +80,7 @@ extension XcodeMCPTools {
 
     /// `GetTestList`: lists the tests of the active scheme or test plan.
     ///
-    /// Xcode with UI and headless. **Unverified schema** (Xcode 27.3 capture, see ``XcodeMCPTools``).
+    /// Xcode with UI and headless. **Verified** against the Xcode 27.3 `tools/list` capture.
     public struct GetTestList: XcodeMCPToolCall, Hashable {
         /// `GetTestList`.
         public static let name: XcodeMCPToolName = .getTestList
@@ -151,7 +149,7 @@ extension XcodeMCPTools {
 
     /// `XcodeListTestPlans`: lists the test plans of the active scheme.
     ///
-    /// Xcode with UI and headless. **Unverified schema** (Xcode 27.3 capture, see ``XcodeMCPTools``).
+    /// Xcode with UI and headless. **Verified** against the Xcode 27.3 `tools/list` capture.
     public struct XcodeListTestPlans: XcodeMCPToolCall, Hashable {
         /// `XcodeListTestPlans`.
         public static let name: XcodeMCPToolName = .xcodeListTestPlans
@@ -202,7 +200,7 @@ extension XcodeMCPTools {
 
     /// `XcodeSwitchTestPlan`: makes a test plan of the active scheme active.
     ///
-    /// Xcode with UI and headless. **Unverified schema** (Xcode 27.3 capture, see ``XcodeMCPTools``).
+    /// Xcode with UI and headless. **Verified** against the Xcode 27.3 `tools/list` capture.
     public struct XcodeSwitchTestPlan: XcodeMCPToolCall, Hashable {
         /// `XcodeSwitchTestPlan`.
         public static let name: XcodeMCPToolName = .xcodeSwitchTestPlan
@@ -246,7 +244,7 @@ extension XcodeMCPTools {
 
     /// `GetCodeCoverage`: reports code coverage from the latest test run.
     ///
-    /// Xcode with UI and headless. **Unverified schema** (Xcode 27.3 capture, see ``XcodeMCPTools``).
+    /// Xcode with UI and headless. **Verified** against the Xcode 27.3 `tools/list` capture.
     public struct GetCodeCoverage: XcodeMCPToolCall, Hashable {
         /// `GetCodeCoverage`.
         public static let name: XcodeMCPToolName = .getCodeCoverage

@@ -7,7 +7,7 @@ import Foundation
 extension XcodeMCPTools {
     /// `XcodeListNavigatorIssues`: lists the issues in Xcode's Issue navigator.
     ///
-    /// Xcode with UI only. **Unverified schema** (Xcode 27.3 capture, see ``XcodeMCPTools``).
+    /// Xcode with UI only. **Unverified:** not present in the Xcode 27.3 `tools/list` capture; schema unverified.
     public struct XcodeListNavigatorIssues: XcodeMCPToolCall, Hashable {
         /// `XcodeListNavigatorIssues`.
         public static let name: XcodeMCPToolName = .xcodeListNavigatorIssues
@@ -98,7 +98,7 @@ extension XcodeMCPTools {
 
     /// `XcodeRefreshCodeIssuesInFile`: refreshes and returns the compiler diagnostics for one file.
     ///
-    /// Xcode with UI and headless. **Unverified schema** (Xcode 27.3 capture, see ``XcodeMCPTools``).
+    /// Xcode with UI and headless. **Verified** against the Xcode 27.3 `tools/list` capture.
     public struct XcodeRefreshCodeIssuesInFile: XcodeMCPToolCall, Hashable {
         /// `XcodeRefreshCodeIssuesInFile`.
         public static let name: XcodeMCPToolName = .xcodeRefreshCodeIssuesInFile
@@ -142,8 +142,7 @@ extension XcodeMCPTools {
 
     /// `RunCodeSnippet`: compiles and runs a Swift snippet in the context of a source file and returns its output.
     ///
-    /// Xcode with UI and headless. **Mutating**. **Unverified schema** (Xcode 27.3 capture, see
-    /// ``XcodeMCPTools``).
+    /// Xcode with UI and headless. **Mutating**. **Verified** against the Xcode 27.3 `tools/list` capture.
     public struct RunCodeSnippet: XcodeMCPToolCall, Hashable {
         /// `RunCodeSnippet`.
         public static let name: XcodeMCPToolName = .runCodeSnippet
@@ -210,7 +209,7 @@ extension XcodeMCPTools {
 
     /// `DocumentationSearch`: searches Apple's developer documentation.
     ///
-    /// Xcode with UI and headless. **Unverified schema** (Xcode 27.3 capture, see ``XcodeMCPTools``).
+    /// Xcode with UI and headless. **Verified** against the Xcode 27.3 `tools/list` capture.
     public struct DocumentationSearch: XcodeMCPToolCall, Hashable {
         /// `DocumentationSearch`.
         public static let name: XcodeMCPToolName = .documentationSearch

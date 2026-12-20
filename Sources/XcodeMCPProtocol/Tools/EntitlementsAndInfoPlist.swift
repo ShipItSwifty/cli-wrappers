@@ -7,8 +7,7 @@ import Foundation
 extension XcodeMCPTools {
     /// `AddEntitlement`: adds an entitlement to a target.
     ///
-    /// Xcode with UI and headless. **Mutating**. **Unverified schema** (Xcode 27.3 capture, see
-    /// ``XcodeMCPTools``).
+    /// Xcode with UI and headless. **Mutating**. **Verified** against the Xcode 27.3 `tools/list` capture.
     ///
     /// The tool takes a type tag and one of three value keys; ``Value`` renders the tag and its matching
     /// key, so a mismatched pair cannot be built.
@@ -95,8 +94,7 @@ extension XcodeMCPTools {
 
     /// `AddInfoPlist`: adds a key to a target's Info.plist.
     ///
-    /// Xcode with UI and headless. **Mutating**. **Unverified schema** (Xcode 27.3 capture, see
-    /// ``XcodeMCPTools``).
+    /// Xcode with UI and headless. **Mutating**. **Verified** against the Xcode 27.3 `tools/list` capture.
     ///
     /// The tool takes a type tag and one of three value keys; ``Value`` renders the tag and its matching
     /// key, so a mismatched pair cannot be built.

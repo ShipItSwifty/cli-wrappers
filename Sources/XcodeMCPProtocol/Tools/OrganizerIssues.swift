@@ -7,7 +7,7 @@ import Foundation
 extension XcodeMCPTools {
     /// `GetTopCrashIssues`: lists an app's top crash issues, as the Xcode Organizer reports them.
     ///
-    /// Xcode with UI and headless. **Unverified schema** (Xcode 27.3 capture, see ``XcodeMCPTools``).
+    /// Xcode with UI and headless. **Verified** against the Xcode 27.3 `tools/list` capture.
     public struct GetTopCrashIssues: XcodeMCPToolCall, Hashable {
         /// `GetTopCrashIssues`.
         public static let name: XcodeMCPToolName = .getTopCrashIssues
@@ -88,7 +88,7 @@ extension XcodeMCPTools {
 
     /// `GetCrashIssueLogs`: reads the crash logs of one crash issue.
     ///
-    /// Xcode with UI and headless. **Unverified schema** (Xcode 27.3 capture, see ``XcodeMCPTools``).
+    /// Xcode with UI and headless. **Verified** against the Xcode 27.3 `tools/list` capture.
     public struct GetCrashIssueLogs: XcodeMCPToolCall, Hashable {
         /// `GetCrashIssueLogs`.
         public static let name: XcodeMCPToolName = .getCrashIssueLogs
@@ -172,7 +172,7 @@ extension XcodeMCPTools {
 
     /// `GetTopFieldPerformanceIssues`: lists an app's top field performance issues (hangs, launches, and so on), as the Xcode Organizer reports them.
     ///
-    /// Xcode with UI and headless. **Unverified schema** (Xcode 27.3 capture, see ``XcodeMCPTools``).
+    /// Xcode with UI and headless. **Verified** against the Xcode 27.3 `tools/list` capture.
     public struct GetTopFieldPerformanceIssues: XcodeMCPToolCall, Hashable {
         /// `GetTopFieldPerformanceIssues`.
         public static let name: XcodeMCPToolName = .getTopFieldPerformanceIssues
@@ -259,7 +259,7 @@ extension XcodeMCPTools {
 
     /// `GetFieldPerformanceIssueLogs`: reads the logs and triage notes of one field performance issue.
     ///
-    /// Xcode with UI and headless. **Unverified schema** (Xcode 27.3 capture, see ``XcodeMCPTools``).
+    /// Xcode with UI and headless. **Verified** against the Xcode 27.3 `tools/list` capture.
     public struct GetFieldPerformanceIssueLogs: XcodeMCPToolCall, Hashable {
         /// `GetFieldPerformanceIssueLogs`.
         public static let name: XcodeMCPToolName = .getFieldPerformanceIssueLogs

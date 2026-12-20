@@ -7,8 +7,7 @@ import Foundation
 extension XcodeMCPTools {
     /// `LocalizationPlanner`: prepares a project for translation: adds the requested languages, builds to extract strings, and syncs every String Catalog.
     ///
-    /// Xcode with UI and headless. **Mutating**. **Unverified schema** (Xcode 27.3 capture, see
-    /// ``XcodeMCPTools``).
+    /// Xcode with UI and headless. **Mutating**. **Verified** against the Xcode 27.3 `tools/list` capture.
     public struct LocalizationPlanner: XcodeMCPToolCall, Hashable {
         /// `LocalizationPlanner`.
         public static let name: XcodeMCPToolName = .localizationPlanner
@@ -68,7 +67,7 @@ extension XcodeMCPTools {
 
     /// `LocalizationStatus`: reports per String Catalog how far translation, extraction, or validation has progressed.
     ///
-    /// Xcode with UI and headless. **Unverified schema** (Xcode 27.3 capture, see ``XcodeMCPTools``).
+    /// Xcode with UI and headless. **Verified** against the Xcode 27.3 `tools/list` capture.
     public struct LocalizationStatus: XcodeMCPToolCall, Hashable {
         /// `LocalizationStatus`.
         public static let name: XcodeMCPToolName = .localizationStatus
@@ -158,7 +157,7 @@ extension XcodeMCPTools {
 
     /// `StringCatalogRead`: lists the string keys of one String Catalog that match a bucket label, a page at a time.
     ///
-    /// Xcode with UI and headless. **Unverified schema** (Xcode 27.3 capture, see ``XcodeMCPTools``).
+    /// Xcode with UI and headless. **Verified** against the Xcode 27.3 `tools/list` capture.
     public struct StringCatalogRead: XcodeMCPToolCall, Hashable {
         /// `StringCatalogRead`.
         public static let name: XcodeMCPToolName = .stringCatalogRead
@@ -233,7 +232,7 @@ extension XcodeMCPTools {
 
     /// `StringCatalogReadMetadata`: reads the state, source value, symbol, and validation issues of strings in a String Catalog.
     ///
-    /// Xcode with UI and headless. **Unverified schema** (Xcode 27.3 capture, see ``XcodeMCPTools``).
+    /// Xcode with UI and headless. **Verified** against the Xcode 27.3 `tools/list` capture.
     public struct StringCatalogReadMetadata: XcodeMCPToolCall, Hashable {
         /// `StringCatalogReadMetadata`.
         public static let name: XcodeMCPToolName = .stringCatalogReadMetadata
@@ -319,7 +318,7 @@ extension XcodeMCPTools {
 
     /// `StringCatalogTranslationContext`: reads the source value and the context for translating one string into one language.
     ///
-    /// Xcode with UI and headless. **Unverified schema** (Xcode 27.3 capture, see ``XcodeMCPTools``).
+    /// Xcode with UI and headless. **Verified** against the Xcode 27.3 `tools/list` capture.
     public struct StringCatalogTranslationContext: XcodeMCPToolCall, Hashable {
         /// `StringCatalogTranslationContext`.
         public static let name: XcodeMCPToolName = .stringCatalogTranslationContext
@@ -391,8 +390,7 @@ extension XcodeMCPTools {
 
     /// `StringCatalogWriteStrings`: adds, updates, or removes strings in a String Catalog.
     ///
-    /// Xcode with UI and headless. **Mutating**. **Unverified schema** (Xcode 27.3 capture, see
-    /// ``XcodeMCPTools``).
+    /// Xcode with UI and headless. **Mutating**. **Verified** against the Xcode 27.3 `tools/list` capture.
     public struct StringCatalogWriteStrings: XcodeMCPToolCall, Hashable {
         /// `StringCatalogWriteStrings`.
         public static let name: XcodeMCPToolName = .stringCatalogWriteStrings
@@ -538,8 +536,7 @@ extension XcodeMCPTools {
 
     /// `StringCatalogWriteTranslation`: writes the translation of one string into one language.
     ///
-    /// Xcode with UI and headless. **Mutating**. **Unverified schema** (Xcode 27.3 capture, see
-    /// ``XcodeMCPTools``). Set one of `translation`, `templateTranslation`, `variationTranslation`, or
+    /// Xcode with UI and headless. **Mutating**. **Verified** against the Xcode 27.3 `tools/list` capture. Set one of `translation`, `templateTranslation`, `variationTranslation`, or
     /// `stringSetTranslation`.
     public struct StringCatalogWriteTranslation: XcodeMCPToolCall, Hashable {
         /// `StringCatalogWriteTranslation`.

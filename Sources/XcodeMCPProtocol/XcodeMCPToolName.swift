@@ -6,9 +6,12 @@ import Foundation
 
 /// The name of a tool that Xcode's MCP server offers, as passed to `tools/call`.
 ///
-/// The set is open: ``init(_:)`` takes any name. The members below are the tools Xcode 27.3 listed in
-/// `tools/list`, with the Xcode mode that offers each. The list comes from earlier captures that were
-/// not re-verified, so a member may be missing from, or added to, another Xcode release.
+/// The set is open: ``init(_:)`` takes any name. The members below are the 62 tools Xcode 27.3 is known
+/// to offer, with the Xcode mode that offers each. A saved Xcode 27.3 `tools/list` capture from a
+/// headless Xcode lists 51 of them and no others. The other 11 (`XcodeGetCurrentFile`, `XcodeGlob`,
+/// `XcodeGrep`, `XcodeLS`, `XcodeListNavigatorIssues`, `XcodeListWindows`, `XcodeMV`, `XcodeMakeDir`,
+/// `XcodeRead`, `XcodeUpdate`, and `XcodeWrite`) come from earlier captures that were not re-verified.
+/// Another Xcode release may add or remove members.
 public struct XcodeMCPToolName: Sendable, Hashable, Codable {
     /// The tool's name.
     public let rawValue: String

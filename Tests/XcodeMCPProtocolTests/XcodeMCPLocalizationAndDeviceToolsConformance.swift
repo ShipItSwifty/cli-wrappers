@@ -81,7 +81,7 @@ extension XcodeMCPSchemaConformanceTests {
                 scope: $0, appVersion: "example-app_version", diagnosticType: "example-diagnostic_type",
                 signatureName: "example-signature_name", bundleID: "example-bundle_id", isBeta: true, platform: "example-platform")
         },
-        Entry { _ in XcodeMCPTools.XcodeMessageSend(tabIdentifier: "id-1", message: "example-message", params: ["k": "v"]) },
+        Entry { _ in XcodeMCPTools.XcodeMessageSend(workspaceIdentifier: "id-1", message: "example-message", params: ["k": "v"]) },
     ]
 
     @Test(

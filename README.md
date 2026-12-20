@@ -17,7 +17,7 @@ Import only the tools you drive. Each one is its own library product:
 | Apple | `XcodeBuildKit` | `xcodebuild`, `xcode-select`, `-showdestinations` parser |
 | | `XcrunKit` | `xcrun`, `simctl`, `xcresulttool`, `xccov`, `agvtool` |
 | | `LLVMCovKit` | `xcrun llvm-cov` |
-| | `XcodeMCPProtocol` | JSON-RPC and MCP message types and typed Xcode MCP tool calls; no process or transport, tool schemas unverified |
+| | `XcodeMCPProtocol` | JSON-RPC and MCP message types and typed Xcode MCP tool calls; no process or transport; 51 tool schemas verified against an Xcode 27.3 `tools/list` capture, 11 UI-only tools unverified |
 | | `DeviceCtlKit` | `xcrun devicectl` (physical devices and, from Xcode 27, simulators): every `device`, `list`, `manage`, and `diagnose` command |
 | | `IProxyKit` | `iproxy` (USB port forwarding to iOS devices) |
 | | `XcodeGenKit` / `TuistCLIKit` | `xcodegen`, `tuist` |

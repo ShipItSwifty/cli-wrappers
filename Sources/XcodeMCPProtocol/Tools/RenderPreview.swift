@@ -7,7 +7,7 @@ import Foundation
 extension XcodeMCPTools {
     /// `RenderPreview`: renders a SwiftUI `#Preview` in a source file and writes a PNG snapshot.
     ///
-    /// Xcode with UI and headless. **Unverified schema** (Xcode 27.3 capture, see ``XcodeMCPTools``);
+    /// Xcode with UI and headless. **Verified** against the Xcode 27.3 `tools/list` capture;
     /// the units of `timeout` and `snapshotDelay` are not documented.
     ///
     /// ```swift

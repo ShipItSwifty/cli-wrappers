@@ -7,7 +7,7 @@ import Foundation
 extension XcodeMCPTools {
     /// `XcodeListSchemes`: the workspace's schemes and which one is active.
     ///
-    /// Xcode with UI and headless. **Unverified schema** (Xcode 27.3 capture, see ``XcodeMCPTools``).
+    /// Xcode with UI and headless. **Verified** against the Xcode 27.3 `tools/list` capture.
     public struct XcodeListSchemes: XcodeMCPToolCall, Hashable {
         /// `XcodeListSchemes`.
         public static let name: XcodeMCPToolName = .xcodeListSchemes
@@ -58,7 +58,7 @@ extension XcodeMCPTools {
 
     /// `XcodeSwitchScheme`: makes a scheme active.
     ///
-    /// Xcode with UI and headless. **Unverified schema** (Xcode 27.3 capture, see ``XcodeMCPTools``).
+    /// Xcode with UI and headless. **Verified** against the Xcode 27.3 `tools/list` capture.
     public struct XcodeSwitchScheme: XcodeMCPToolCall, Hashable {
         /// `XcodeSwitchScheme`.
         public static let name: XcodeMCPToolName = .xcodeSwitchScheme
@@ -100,7 +100,7 @@ extension XcodeMCPTools {
 
     /// `XcodeListRunDestinations`: the run destinations of the active scheme.
     ///
-    /// Xcode with UI and headless. **Unverified schema** (Xcode 27.3 capture, see ``XcodeMCPTools``).
+    /// Xcode with UI and headless. **Verified** against the Xcode 27.3 `tools/list` capture.
     public struct XcodeListRunDestinations: XcodeMCPToolCall, Hashable {
         /// `XcodeListRunDestinations`.
         public static let name: XcodeMCPToolName = .xcodeListRunDestinations
@@ -184,7 +184,7 @@ extension XcodeMCPTools {
 
     /// `XcodeSwitchRunDestination`: makes a run destination active.
     ///
-    /// Xcode with UI and headless. **Unverified schema** (Xcode 27.3 capture, see ``XcodeMCPTools``).
+    /// Xcode with UI and headless. **Verified** against the Xcode 27.3 `tools/list` capture.
     public struct XcodeSwitchRunDestination: XcodeMCPToolCall, Hashable {
         /// `XcodeSwitchRunDestination`.
         public static let name: XcodeMCPToolName = .xcodeSwitchRunDestination
@@ -224,7 +224,7 @@ extension XcodeMCPTools {
 
     /// `XcodeListTargets`: the workspace's targets.
     ///
-    /// Xcode with UI and headless. **Unverified schema** (Xcode 27.3 capture, see ``XcodeMCPTools``).
+    /// Xcode with UI and headless. **Verified** against the Xcode 27.3 `tools/list` capture.
     public struct XcodeListTargets: XcodeMCPToolCall, Hashable {
         /// `XcodeListTargets`.
         public static let name: XcodeMCPToolName = .xcodeListTargets

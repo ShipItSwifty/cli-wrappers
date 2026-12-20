@@ -42,12 +42,23 @@ identifier from ``XcodeMCPTools/XcodeListWindows`` when Xcode runs with its UI, 
 identifier from ``XcodeMCPTools/XcodeOpenWorkspace`` when it runs headless. Optional fields are
 omitted from the arguments when `nil`.
 
-> Important: The tool schemas are **unverified**. They come from earlier Xcode 27.3 `tools/list`
-> captures that were not re-checked against a running Xcode, and the rendering they were taken from
-> dropped descriptions, defaults, units, and the values `String` fields accept. A later Xcode can add,
-> rename, or remove fields. To check the typed tools against a live server, save a `tools/list`
-> result to a file, point `XCODE_MCP_TOOLS_LIST` at it, and run `swift test --filter
-> XcodeMCPSchemaConformance`.
+> Important: 51 of the 62 typed tools are **verified** against a saved Xcode 27.3 `tools/list`
+> capture; 11 are **unverified**.
+>
+> The capture came from a headless Xcode, so it lists `workspaceIdentifier` and never
+> `tabIdentifier`: ``XcodeMCPScope/tab(_:)`` is unverified. It also holds schemas only, with no
+> defaults or units. It includes the four headless-only tools (``XcodeMCPTools/XcodeNewProject``,
+> ``XcodeMCPTools/XcodeListWorkspaces``, ``XcodeMCPTools/XcodeOpenWorkspace``,
+> ``XcodeMCPTools/XcodeCloseWorkspace``).
+>
+> These 11 tools were not in the capture, so their schemas are unverified: `XcodeGetCurrentFile`,
+> `XcodeGlob`, `XcodeGrep`, `XcodeLS`, `XcodeListNavigatorIssues`, `XcodeListWindows`, `XcodeMV`,
+> `XcodeMakeDir`, `XcodeRead`, `XcodeUpdate`, and `XcodeWrite`. They are probably offered only by
+> Xcode with UI. A later Xcode can add, rename, or remove fields.
+>
+> To re-check against a live server, save a `tools/list` result to a file, point
+> `XCODE_MCP_TOOLS_LIST` at it, and run `swift test --filter XcodeMCPSchema`. Tools absent from the
+> file are skipped and their names printed.
 
 Any tool, typed here or not, can be called by name with
 ``MCPMessages/callTool(id:name:arguments:progressToken:)``, and its result read with

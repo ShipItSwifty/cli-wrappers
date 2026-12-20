@@ -7,7 +7,7 @@ import Foundation
 extension XcodeMCPTools {
     /// `GetFileCompilerFlags`: reads the per-file compiler flags of a source file in a target.
     ///
-    /// Xcode with UI and headless. **Unverified schema** (Xcode 27.3 capture, see ``XcodeMCPTools``).
+    /// Xcode with UI and headless. **Verified** against the Xcode 27.3 `tools/list` capture.
     public struct GetFileCompilerFlags: XcodeMCPToolCall, Hashable {
         /// `GetFileCompilerFlags`.
         public static let name: XcodeMCPToolName = .getFileCompilerFlags
@@ -63,8 +63,7 @@ extension XcodeMCPTools {
 
     /// `UpdateFileCompilerFlags`: sets or appends to the per-file compiler flags of a source file in a target.
     ///
-    /// Xcode with UI and headless. **Mutating**. **Unverified schema** (Xcode 27.3 capture, see
-    /// ``XcodeMCPTools``).
+    /// Xcode with UI and headless. **Mutating**. **Verified** against the Xcode 27.3 `tools/list` capture.
     public struct UpdateFileCompilerFlags: XcodeMCPToolCall, Hashable {
         /// `UpdateFileCompilerFlags`.
         public static let name: XcodeMCPToolName = .updateFileCompilerFlags
@@ -139,7 +138,7 @@ extension XcodeMCPTools {
 
     /// `GetTargetBuildSettings`: reads a target's build settings.
     ///
-    /// Xcode with UI and headless. **Unverified schema** (Xcode 27.3 capture, see ``XcodeMCPTools``).
+    /// Xcode with UI and headless. **Verified** against the Xcode 27.3 `tools/list` capture.
     public struct GetTargetBuildSettings: XcodeMCPToolCall, Hashable {
         /// `GetTargetBuildSettings`.
         public static let name: XcodeMCPToolName = .getTargetBuildSettings
@@ -191,8 +190,7 @@ extension XcodeMCPTools {
 
     /// `UpdateTargetBuildSetting`: sets or appends to one build setting of a target.
     ///
-    /// Xcode with UI and headless. **Mutating**. **Unverified schema** (Xcode 27.3 capture, see
-    /// ``XcodeMCPTools``).
+    /// Xcode with UI and headless. **Mutating**. **Verified** against the Xcode 27.3 `tools/list` capture.
     public struct UpdateTargetBuildSetting: XcodeMCPToolCall, Hashable {
         /// `UpdateTargetBuildSetting`.
         public static let name: XcodeMCPToolName = .updateTargetBuildSetting
@@ -254,7 +252,7 @@ extension XcodeMCPTools {
 
     /// `XcodeNewProject`: creates a project from a template.
     ///
-    /// Headless Xcode only. **Mutating**. **Unverified schema** (Xcode 27.3 capture, see ``XcodeMCPTools``).
+    /// Headless Xcode only. **Mutating**. **Verified** against the Xcode 27.3 `tools/list` capture.
     public struct XcodeNewProject: XcodeMCPToolCall, Hashable {
         /// `XcodeNewProject`.
         public static let name: XcodeMCPToolName = .xcodeNewProject
@@ -320,8 +318,7 @@ extension XcodeMCPTools {
 
     /// `XcodeNewTarget`: adds a target to a project from a template.
     ///
-    /// Xcode with UI and headless. **Mutating**. **Unverified schema** (Xcode 27.3 capture, see
-    /// ``XcodeMCPTools``).
+    /// Xcode with UI and headless. **Mutating**. **Verified** against the Xcode 27.3 `tools/list` capture.
     public struct XcodeNewTarget: XcodeMCPToolCall, Hashable {
         /// `XcodeNewTarget`.
         public static let name: XcodeMCPToolName = .xcodeNewTarget
@@ -402,7 +399,7 @@ extension XcodeMCPTools {
 
     /// `XcodeListTemplates`: lists the project and target templates.
     ///
-    /// Xcode with UI and headless. **Unverified schema** (Xcode 27.3 capture, see ``XcodeMCPTools``).
+    /// Xcode with UI and headless. **Verified** against the Xcode 27.3 `tools/list` capture.
     public struct XcodeListTemplates: XcodeMCPToolCall, Hashable {
         /// `XcodeListTemplates`.
         public static let name: XcodeMCPToolName = .xcodeListTemplates

@@ -7,7 +7,7 @@ import Foundation
 extension XcodeMCPTools {
     /// `XcodeRead`: reads a file in the workspace, optionally a range of lines.
     ///
-    /// Xcode with UI only. **Unverified schema** (Xcode 27.3 capture, see ``XcodeMCPTools``).
+    /// Xcode with UI only. **Unverified:** not present in the Xcode 27.3 `tools/list` capture; schema unverified.
     public struct XcodeRead: XcodeMCPToolCall, Hashable {
         /// `XcodeRead`.
         public static let name: XcodeMCPToolName = .xcodeRead
@@ -67,7 +67,7 @@ extension XcodeMCPTools {
 
     /// `XcodeWrite`: writes a file in the workspace, replacing its content.
     ///
-    /// Xcode with UI only. **Mutating**. **Unverified schema** (Xcode 27.3 capture, see ``XcodeMCPTools``).
+    /// Xcode with UI only. **Mutating**. **Unverified:** not present in the Xcode 27.3 `tools/list` capture; schema unverified.
     public struct XcodeWrite: XcodeMCPToolCall, Hashable {
         /// `XcodeWrite`.
         public static let name: XcodeMCPToolName = .xcodeWrite
@@ -122,7 +122,7 @@ extension XcodeMCPTools {
 
     /// `XcodeUpdate`: replaces text in a file in the workspace.
     ///
-    /// Xcode with UI only. **Mutating**. **Unverified schema** (Xcode 27.3 capture, see ``XcodeMCPTools``).
+    /// Xcode with UI only. **Mutating**. **Unverified:** not present in the Xcode 27.3 `tools/list` capture; schema unverified.
     public struct XcodeUpdate: XcodeMCPToolCall, Hashable {
         /// `XcodeUpdate`.
         public static let name: XcodeMCPToolName = .xcodeUpdate
@@ -185,8 +185,7 @@ extension XcodeMCPTools {
 
     /// `XcodeRM`: removes a file or group from the project, optionally deleting it from disk.
     ///
-    /// Xcode with UI and headless. **Mutating**. **Unverified schema** (Xcode 27.3 capture, see
-    /// ``XcodeMCPTools``).
+    /// Xcode with UI and headless. **Mutating**. **Verified** against the Xcode 27.3 `tools/list` capture.
     public struct XcodeRM: XcodeMCPToolCall, Hashable {
         /// `XcodeRM`.
         public static let name: XcodeMCPToolName = .xcodeRM
@@ -238,7 +237,7 @@ extension XcodeMCPTools {
 
     /// `XcodeMV`: moves or copies a file in the project.
     ///
-    /// Xcode with UI only. **Mutating**. **Unverified schema** (Xcode 27.3 capture, see ``XcodeMCPTools``).
+    /// Xcode with UI only. **Mutating**. **Unverified:** not present in the Xcode 27.3 `tools/list` capture; schema unverified.
     public struct XcodeMV: XcodeMCPToolCall, Hashable {
         /// `XcodeMV`.
         public static let name: XcodeMCPToolName = .xcodeMV
@@ -313,7 +312,7 @@ extension XcodeMCPTools {
 
     /// `XcodeMakeDir`: creates a folder or group in the project.
     ///
-    /// Xcode with UI only. **Mutating**. **Unverified schema** (Xcode 27.3 capture, see ``XcodeMCPTools``).
+    /// Xcode with UI only. **Mutating**. **Unverified:** not present in the Xcode 27.3 `tools/list` capture; schema unverified.
     public struct XcodeMakeDir: XcodeMCPToolCall, Hashable {
         /// `XcodeMakeDir`.
         public static let name: XcodeMCPToolName = .xcodeMakeDir
@@ -360,7 +359,7 @@ extension XcodeMCPTools {
 
     /// `XcodeLS`: lists a directory or group in the project.
     ///
-    /// Xcode with UI only. **Unverified schema** (Xcode 27.3 capture, see ``XcodeMCPTools``).
+    /// Xcode with UI only. **Unverified:** not present in the Xcode 27.3 `tools/list` capture; schema unverified.
     public struct XcodeLS: XcodeMCPToolCall, Hashable {
         /// `XcodeLS`.
         public static let name: XcodeMCPToolName = .xcodeLS
@@ -414,7 +413,7 @@ extension XcodeMCPTools {
 
     /// `XcodeGlob`: finds files in the project by glob pattern.
     ///
-    /// Xcode with UI only. **Unverified schema** (Xcode 27.3 capture, see ``XcodeMCPTools``).
+    /// Xcode with UI only. **Unverified:** not present in the Xcode 27.3 `tools/list` capture; schema unverified.
     public struct XcodeGlob: XcodeMCPToolCall, Hashable {
         /// `XcodeGlob`.
         public static let name: XcodeMCPToolName = .xcodeGlob
@@ -469,7 +468,7 @@ extension XcodeMCPTools {
 
     /// `XcodeGrep`: searches file contents in the project.
     ///
-    /// Xcode with UI only. **Unverified schema** (Xcode 27.3 capture, see ``XcodeMCPTools``).
+    /// Xcode with UI only. **Unverified:** not present in the Xcode 27.3 `tools/list` capture; schema unverified.
     public struct XcodeGrep: XcodeMCPToolCall, Hashable {
         /// `XcodeGrep`.
         public static let name: XcodeMCPToolName = .xcodeGrep
@@ -598,7 +597,7 @@ extension XcodeMCPTools {
 
     /// `XcodeGetCurrentFile`: reads the file open in the active editor and its selection.
     ///
-    /// Xcode with UI only. **Unverified schema** (Xcode 27.3 capture, see ``XcodeMCPTools``).
+    /// Xcode with UI only. **Unverified:** not present in the Xcode 27.3 `tools/list` capture; schema unverified.
     public struct XcodeGetCurrentFile: XcodeMCPToolCall, Hashable {
         /// `XcodeGetCurrentFile`.
         public static let name: XcodeMCPToolName = .xcodeGetCurrentFile

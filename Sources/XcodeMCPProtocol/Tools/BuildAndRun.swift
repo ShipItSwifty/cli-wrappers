@@ -7,8 +7,7 @@ import Foundation
 extension XcodeMCPTools {
     /// `BuildProject`: builds the active scheme and reports the result and its errors.
     ///
-    /// Xcode with UI and headless. **Mutating**. **Unverified schema** (Xcode 27.3 capture, see
-    /// ``XcodeMCPTools``).
+    /// Xcode with UI and headless. **Mutating**. **Verified** against the Xcode 27.3 `tools/list` capture.
     public struct BuildProject: XcodeMCPToolCall, Hashable {
         /// `BuildProject`.
         public static let name: XcodeMCPToolName = .buildProject
@@ -52,7 +51,7 @@ extension XcodeMCPTools {
 
     /// `GetBuildLog`: reads the current or most recent build log, filtered by severity, message pattern, or file glob.
     ///
-    /// Xcode with UI and headless. **Unverified schema** (Xcode 27.3 capture, see ``XcodeMCPTools``).
+    /// Xcode with UI and headless. **Verified** against the Xcode 27.3 `tools/list` capture.
     public struct GetBuildLog: XcodeMCPToolCall, Hashable {
         /// `GetBuildLog`.
         public static let name: XcodeMCPToolName = .getBuildLog
@@ -142,8 +141,7 @@ extension XcodeMCPTools {
 
     /// `RunProject`: builds and runs the active scheme on the active run destination.
     ///
-    /// Xcode with UI and headless. **Mutating**. **Unverified schema** (Xcode 27.3 capture, see
-    /// ``XcodeMCPTools``).
+    /// Xcode with UI and headless. **Mutating**. **Verified** against the Xcode 27.3 `tools/list` capture.
     public struct RunProject: XcodeMCPToolCall, Hashable {
         /// `RunProject`.
         public static let name: XcodeMCPToolName = .runProject
@@ -191,8 +189,7 @@ extension XcodeMCPTools {
 
     /// `StopProject`: stops the app that ``RunProject`` launched.
     ///
-    /// Xcode with UI and headless. **Mutating**. **Unverified schema** (Xcode 27.3 capture, see
-    /// ``XcodeMCPTools``).
+    /// Xcode with UI and headless. **Mutating**. **Verified** against the Xcode 27.3 `tools/list` capture.
     public struct StopProject: XcodeMCPToolCall, Hashable {
         /// `StopProject`.
         public static let name: XcodeMCPToolName = .stopProject
@@ -221,7 +218,7 @@ extension XcodeMCPTools {
 
     /// `GetConsoleOutput`: reads the console output of a launched app: its standard output and unified log.
     ///
-    /// Xcode with UI and headless. **Unverified schema** (Xcode 27.3 capture, see ``XcodeMCPTools``).
+    /// Xcode with UI and headless. **Verified** against the Xcode 27.3 `tools/list` capture.
     public struct GetConsoleOutput: XcodeMCPToolCall, Hashable {
         /// `GetConsoleOutput`.
         public static let name: XcodeMCPToolName = .getConsoleOutput
@@ -362,7 +359,7 @@ extension XcodeMCPTools {
 
     /// `InvokeDebuggerCommand`: runs an LLDB command in the active debug session.
     ///
-    /// Xcode with UI and headless. **Unverified schema** (Xcode 27.3 capture, see ``XcodeMCPTools``).
+    /// Xcode with UI and headless. **Verified** against the Xcode 27.3 `tools/list` capture.
     public struct InvokeDebuggerCommand: XcodeMCPToolCall, Hashable {
         /// `InvokeDebuggerCommand`.
         public static let name: XcodeMCPToolName = .invokeDebuggerCommand

@@ -143,11 +143,11 @@ struct XcodeMCPOrganizerToolsTests {
     func xcodeMessageSendArguments() throws {
         #expect(XcodeMCPTools.XcodeMessageSend.name.rawValue == "XcodeMessageSend")
         #expect(
-            try Self.arguments(XcodeMCPTools.XcodeMessageSend(tabIdentifier: "id-1", message: "example-message"))
-                == ["tabIdentifier": "id-1", "message": "example-message"])
+            try Self.arguments(XcodeMCPTools.XcodeMessageSend(workspaceIdentifier: "id-1", message: "example-message"))
+                == ["workspaceIdentifier": "id-1", "message": "example-message"])
         #expect(
-            try Self.arguments(XcodeMCPTools.XcodeMessageSend(tabIdentifier: "id-1", message: "example-message", params: ["k": "v"]))
-                == ["tabIdentifier": "id-1", "message": "example-message", "params": ["k": "v"]])
+            try Self.arguments(XcodeMCPTools.XcodeMessageSend(workspaceIdentifier: "id-1", message: "example-message", params: ["k": "v"]))
+                == ["workspaceIdentifier": "id-1", "message": "example-message", "params": ["k": "v"]])
     }
 
     @Test("XcodeMessageSend decodes a minimal and a full result")

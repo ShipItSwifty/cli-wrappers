@@ -7,8 +7,7 @@ import Foundation
 extension XcodeMCPTools {
     /// `XcodeListWindows`: the open Xcode windows and their tab identifiers, for ``XcodeMCPScope/tab(_:)``.
     ///
-    /// Xcode with UI only; takes no arguments. **Unverified schema** (Xcode 27.3 capture, see
-    /// ``XcodeMCPTools``). The result is free text, which this module does not parse.
+    /// Xcode with UI only; takes no arguments. **Unverified:** not present in the Xcode 27.3 `tools/list` capture; schema unverified. The result is free text, which this module does not parse.
     public struct XcodeListWindows: XcodeMCPToolCall, Hashable {
         /// `XcodeListWindows`.
         public static let name: XcodeMCPToolName = .xcodeListWindows
@@ -30,8 +29,7 @@ extension XcodeMCPTools {
 
     /// `XcodeListWorkspaces`: the workspaces headless Xcode has open, for ``XcodeMCPScope/workspace(_:)``.
     ///
-    /// Headless Xcode only; takes no arguments. **Unverified schema** (Xcode 27.3 capture, see
-    /// ``XcodeMCPTools``). The result is free text, which this module does not parse.
+    /// Headless Xcode only; takes no arguments. **Verified** against the Xcode 27.3 `tools/list` capture. The result is free text, which this module does not parse.
     public struct XcodeListWorkspaces: XcodeMCPToolCall, Hashable {
         /// `XcodeListWorkspaces`.
         public static let name: XcodeMCPToolName = .xcodeListWorkspaces
@@ -54,7 +52,7 @@ extension XcodeMCPTools {
     /// `XcodeOpenWorkspace`: opens a workspace or project in headless Xcode and returns the identifier
     /// for ``XcodeMCPScope/workspace(_:)``.
     ///
-    /// Headless Xcode only. **Unverified schema** (Xcode 27.3 capture, see ``XcodeMCPTools``).
+    /// Headless Xcode only. **Verified** against the Xcode 27.3 `tools/list` capture.
     public struct XcodeOpenWorkspace: XcodeMCPToolCall, Hashable {
         /// `XcodeOpenWorkspace`.
         public static let name: XcodeMCPToolName = .xcodeOpenWorkspace
@@ -84,7 +82,7 @@ extension XcodeMCPTools {
 
     /// `XcodeCloseWorkspace`: closes a workspace that headless Xcode has open.
     ///
-    /// Headless Xcode only. **Unverified schema** (Xcode 27.3 capture, see ``XcodeMCPTools``). The tool
+    /// Headless Xcode only. **Verified** against the Xcode 27.3 `tools/list` capture. The tool
     /// takes a workspace identifier and no tab identifier, so this call takes the identifier directly
     /// instead of an ``XcodeMCPScope``.
     public struct XcodeCloseWorkspace: XcodeMCPToolCall, Hashable {

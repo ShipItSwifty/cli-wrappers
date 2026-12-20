@@ -88,11 +88,24 @@ extension XcodeMCPToolCall {
 
 /// The typed Xcode MCP tools, in a namespace so their names never collide with a consumer's types.
 ///
-/// Every tool's fields mirror the Xcode 27.3 `tools/list` schema key for key. **Unverified:** those
-/// schemas come from earlier captures that were not re-checked against a running Xcode, and they do
-/// not record defaults, units, or the values a `String` field accepts. Set `XCODE_MCP_TOOLS_LIST` to a
-/// saved `tools/list` result and run the `XcodeMCPSchemaConformance` tests to check them. Any tool,
-/// typed here or not, can be called with ``MCPMessages/callTool(id:name:arguments:progressToken:)``.
+/// Every tool's fields mirror the Xcode 27.3 `tools/list` schema key for key.
+///
+/// **Verified** against a saved Xcode 27.3 `tools/list` capture, taken from a headless Xcode: 51 tools,
+/// including the four headless-only ones (`XcodeNewProject`, `XcodeListWorkspaces`, `XcodeOpenWorkspace`,
+/// `XcodeCloseWorkspace`). For those, the encoded argument keys are a subset of `inputSchema.properties`,
+/// every `inputSchema.required` key can be set, and instances synthesized from `outputSchema` decode into
+/// `Output`. A capture holds schemas only: it records no defaults, units, or the values a `String` field
+/// accepts beyond what `inputSchema` states. Because the capture came from a headless Xcode, it lists
+/// `workspaceIdentifier` and never `tabIdentifier`: ``XcodeMCPScope/tab(_:)`` is unverified.
+///
+/// **Unverified:** these 11 tools were absent from that capture, so they are probably offered only by Xcode
+/// with UI. Their schemas come from earlier captures that were not re-checked: `XcodeGetCurrentFile`,
+/// `XcodeGlob`, `XcodeGrep`, `XcodeLS`, `XcodeListNavigatorIssues`, `XcodeListWindows`, `XcodeMV`,
+/// `XcodeMakeDir`, `XcodeRead`, `XcodeUpdate`, and `XcodeWrite`.
+///
+/// To re-check, save a `tools/list` result, point `XCODE_MCP_TOOLS_LIST` at it, and run
+/// `swift test --filter XcodeMCPSchema`. The check skips tools absent from the file and prints their names.
+/// Any tool, typed here or not, can be called with ``MCPMessages/callTool(id:name:arguments:progressToken:)``.
 public enum XcodeMCPTools {}
 
 /// An empty set of coding keys, for tools that take no arguments.
