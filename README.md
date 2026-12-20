@@ -29,6 +29,8 @@ Import only the tools you drive. Each one is its own library product:
 | | `EmulatorKit` / `AVDManagerKit` / `SDKManagerKit` | `emulator`, `avdmanager`, `sdkmanager` |
 | | `BundletoolKit` | `bundletool` |
 | | `AndroidCLIKit` | Google's `android` CLI |
+| | `ApkAnalyzerKit` | `apkanalyzer` (APK sizes, files, manifest, DEX, resources) |
+| | `ApkSignerKit` / `ZipalignKit` / `AAPT2Kit` | `apksigner`, `zipalign`, `aapt2 dump` |
 | Cross-platform | `FlutterKit` | `flutter` |
 | | `ReactNativeKit` | `react-native`, `expo` (via npx, yarn, pnpm, bunx, another runner, or directly) |
 | | `SwiftPMKit` | `swift` package build, test, coverage, format, and manifest inspection |
