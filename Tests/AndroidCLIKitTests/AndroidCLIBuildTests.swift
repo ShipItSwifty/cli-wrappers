@@ -24,6 +24,16 @@ struct AndroidCLIBuildTests {
     )
     func references(reference: AndroidCLIBuildReference, expected: String) {
         #expect(reference.rawValue == expected)
+        #expect(reference.arguments == (expected.isEmpty ? [] : [expected]))
+    }
+
+    @Test("An empty reference renders no argument")
+    func emptyReference() {
+        let cli = AndroidCLI(context: ShellContext(environment: [:]), executablePath: "android")
+        #expect(cli.build(reference: AndroidCLIBuildReference()).command().arguments == ["build"])
+        #expect(cli.build(reference: AndroidCLIBuildReference("")).command().arguments == ["build"])
+        #expect(cli.previewList(reference: AndroidCLIBuildReference()).command().arguments == ["preview", "list"])
+        #expect(cli.install(.build(AndroidCLIBuildReference())).command().arguments == ["install"])
     }
 
     @Test(

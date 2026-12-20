@@ -15,25 +15,25 @@ Import only the tools you drive. Each one is its own library product:
 | Area | Product | Wraps |
 | --- | --- | --- |
 | Apple | `XcodeBuildKit` | `xcodebuild`, `xcode-select`, `-showdestinations` parser |
-| | `XcrunKit` | `xcrun`, `simctl`, `xcresulttool`, `xccov`, `agvtool` |
+| | `XcrunKit` | `xcrun`, `simctl`, `xcresulttool`, `xccov`, `agvtool` (each through `xcrun` or directly) |
 | | `LLVMCovKit` | `llvm-cov`, through `xcrun` or directly |
-| | `LLVMProfdataKit` | `xcrun llvm-profdata` (merge and show profile data) |
-| | `LLDBDAPKit` | `xcrun lldb-dap` (Debug Adapter Protocol server launch, process listing) |
-| | `DeviceCtlKit` | `xcrun devicectl` (physical devices and, from Xcode 27, simulators): every `device`, `list`, `manage`, and `diagnose` command |
-| | `XcodeMCPKit` | `xcrun mcpbridge` (and `xcrun agent`), `xcrun mcp-server`, `xcrun lldb-mcp` |
-| | `XcodeMCPProtocol` | JSON-RPC and MCP message types and typed Xcode MCP tool calls; no process or transport; 51 tool schemas verified against an Xcode 27.3 `tools/list` capture, 11 UI-only tools unverified |
+| | `LLVMProfdataKit` | `xcrun llvm-profdata`, or `llvm-profdata` directly (merge and show profile data) |
+| | `LLDBDAPKit` | `xcrun lldb-dap`, or `lldb-dap` directly (Debug Adapter Protocol server launch, process listing) |
+| | `DeviceCtlKit` | `xcrun devicectl`, or `devicectl` directly (physical devices and, from Xcode 27, simulators): every `device`, `list`, `manage`, and `diagnose` command |
+| | `XcodeMCPKit` | `xcrun mcpbridge` (and `xcrun agent`), `xcrun mcp-server`, `xcrun lldb-mcp`, each also directly |
+| | `XcodeMCPProtocol` | JSON-RPC and MCP message types and typed Xcode MCP tool calls; no process or transport; 51 tool schemas verified against an Xcode 27.3 `tools/list` capture, 11 further tools (probably UI-only) unverified |
 | | `IProxyKit` | `iproxy` (USB port forwarding to iOS devices) |
-| | `XCTraceKit` | `xcrun xctrace` (Instruments traces: record, export, show, triage) |
+| | `XCTraceKit` | `xcrun xctrace`, or `xctrace` directly (Instruments traces: record, export, show, triage) |
 | | `XcodeGenKit` / `TuistCLIKit` | `xcodegen`, `tuist` |
-| | `XcodeProjCLIKit` | `xcrun xcodeproj` (edit Xcode projects: settings, targets, phases, groups, packages) |
+| | `XcodeProjCLIKit` | `xcrun xcodeproj`, or `xcodeproj` directly (edit Xcode projects: settings, targets, phases, groups, packages) |
 | | `SwiftLintKit` | `swiftlint` |
-| | `XCStringsToolKit` | `xcrun xcstringstool` (string catalogs: compile, sync, extract, symbols) |
+| | `XCStringsToolKit` | `xcrun xcstringstool`, or `xcstringstool` directly (string catalogs: compile, sync, extract, symbols) |
 | | `CocoaPodsKit` | `pod` (optionally `bundle exec pod`) |
 | | `CodesignKit` / `SecurityKit` | `codesign`, `security` (keychains) |
-| | `NotaryToolKit` / `StaplerKit` | `xcrun notarytool`, `xcrun stapler` (notarization and ticket stapling) |
-| | `XCSigningToolKit` | `xcrun xcsigningtool` (cloud signing) |
+| | `NotaryToolKit` / `StaplerKit` | `xcrun notarytool`, `xcrun stapler`, or each directly (notarization and ticket stapling) |
+| | `XCSigningToolKit` | `xcrun xcsigningtool`, or `xcsigningtool` directly (cloud signing) |
 | | `PlutilKit` | `plutil` |
-| | `AltoolKit` | `xcrun altool` (App Store uploads, validation, build status) |
+| | `AltoolKit` | `xcrun altool`, or `altool` directly (App Store uploads, validation, build status) |
 | Android | `GradleKit` | Gradle tasks, flags, properties |
 | | `AdbKit` | `adb` |
 | | `EmulatorKit` / `AVDManagerKit` / `SDKManagerKit` | `emulator`, `avdmanager`, `sdkmanager` |

@@ -51,8 +51,8 @@ public struct MCPImplementation: Sendable, Hashable, Codable {
         self.title = title
     }
 
-    var jsonValue: JSONValue {
-        var members: [String: JSONValue] = ["name": .string(name), "version": .string(version)]
+    var jsonValue: MCPJSONValue {
+        var members: [String: MCPJSONValue] = ["name": .string(name), "version": .string(version)]
         if let title {
             members["title"] = .string(title)
         }
@@ -65,7 +65,7 @@ public struct MCPInitializeResult: Sendable, Hashable, Codable {
     /// The protocol version the server chose.
     public var protocolVersion: MCPProtocolVersion
     /// The server's capabilities, as sent.
-    public var capabilities: JSONValue
+    public var capabilities: MCPJSONValue
     /// The server's name and version.
     public var serverInfo: MCPImplementation
     /// Usage instructions the server offers to the client's model.
@@ -74,7 +74,7 @@ public struct MCPInitializeResult: Sendable, Hashable, Codable {
     /// Creates an `initialize` result.
     public init(
         protocolVersion: MCPProtocolVersion,
-        capabilities: JSONValue = [:],
+        capabilities: MCPJSONValue = [:],
         serverInfo: MCPImplementation,
         instructions: String? = nil
     ) {
@@ -94,23 +94,23 @@ public struct MCPTool: Sendable, Hashable, Codable {
     /// What the tool does.
     public var description: String?
     /// The JSON Schema of the tool's arguments.
-    public var inputSchema: JSONValue
+    public var inputSchema: MCPJSONValue
     /// The JSON Schema of the tool's `structuredContent`.
-    public var outputSchema: JSONValue?
+    public var outputSchema: MCPJSONValue?
     /// Hints about the tool's behavior.
-    public var annotations: JSONValue?
+    public var annotations: MCPJSONValue?
     /// The tool's `_meta` member. Xcode sets `anthropic/alwaysLoad` on some tools.
-    public var meta: [String: JSONValue]?
+    public var meta: [String: MCPJSONValue]?
 
     /// Creates a tool description.
     public init(
         name: String,
         title: String? = nil,
         description: String? = nil,
-        inputSchema: JSONValue,
-        outputSchema: JSONValue? = nil,
-        annotations: JSONValue? = nil,
-        meta: [String: JSONValue]? = nil
+        inputSchema: MCPJSONValue,
+        outputSchema: MCPJSONValue? = nil,
+        annotations: MCPJSONValue? = nil,
+        meta: [String: MCPJSONValue]? = nil
     ) {
         self.name = name
         self.title = title
@@ -151,11 +151,11 @@ public enum MCPContent: Sendable, Hashable, Codable {
     /// `{"type": "image", "data": …, "mimeType": …}` with base64-encoded data.
     case image(base64: String, mimeType: String)
     /// Any other item, as sent.
-    case other(JSONValue)
+    case other(MCPJSONValue)
 
     /// Decodes a content item; an unknown or malformed item becomes ``other(_:)``.
     public init(from decoder: any Decoder) throws {
-        let value = try JSONValue(from: decoder)
+        let value = try MCPJSONValue(from: decoder)
         switch (value["type"], value["text"], value["data"], value["mimeType"]) {
         case (.string("text"), .string(let text), _, _):
             self = .text(text)
@@ -168,7 +168,7 @@ public enum MCPContent: Sendable, Hashable, Codable {
 
     /// Encodes the item in its MCP form; ``other(_:)`` encodes its value unchanged.
     public func encode(to encoder: any Encoder) throws {
-        let value: JSONValue
+        let value: MCPJSONValue
         switch self {
         case .text(let text):
             value = ["type": "text", "text": .string(text)]
@@ -186,12 +186,12 @@ public struct MCPCallToolResult: Sendable, Hashable, Codable {
     /// The unstructured result; empty when the server sent none.
     public var content: [MCPContent]
     /// The structured result, matching the tool's `outputSchema`.
-    public var structuredContent: JSONValue?
+    public var structuredContent: MCPJSONValue?
     /// Whether the tool reported a failure. Absent means `false`.
     public var isError: Bool
 
     /// Creates a `tools/call` result.
-    public init(content: [MCPContent] = [], structuredContent: JSONValue? = nil, isError: Bool = false) {
+    public init(content: [MCPContent] = [], structuredContent: MCPJSONValue? = nil, isError: Bool = false) {
         self.content = content
         self.structuredContent = structuredContent
         self.isError = isError
@@ -205,7 +205,7 @@ public struct MCPCallToolResult: Sendable, Hashable, Codable {
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.content = try container.decodeIfPresent([MCPContent].self, forKey: .content) ?? []
-        self.structuredContent = try container.decodeIfPresent(JSONValue.self, forKey: .structuredContent)
+        self.structuredContent = try container.decodeIfPresent(MCPJSONValue.self, forKey: .structuredContent)
         self.isError = try container.decodeIfPresent(Bool.self, forKey: .isError) ?? false
     }
 
@@ -299,7 +299,7 @@ public enum MCPMessages {
         id: JSONRPCID,
         protocolVersion: MCPProtocolVersion,
         clientInfo: MCPImplementation,
-        capabilities: JSONValue = [:]
+        capabilities: MCPJSONValue = [:]
     ) -> JSONRPCRequest {
         JSONRPCRequest(
             id: id,
@@ -337,10 +337,10 @@ public enum MCPMessages {
     public static func callTool(
         id: JSONRPCID,
         name: String,
-        arguments: [String: JSONValue],
+        arguments: [String: MCPJSONValue],
         progressToken: JSONRPCID? = nil
     ) -> JSONRPCRequest {
-        var params: [String: JSONValue] = ["name": .string(name), "arguments": .object(arguments)]
+        var params: [String: MCPJSONValue] = ["name": .string(name), "arguments": .object(arguments)]
         if let progressToken {
             params["_meta"] = ["progressToken": progressToken.jsonValue]
         }
@@ -360,7 +360,7 @@ public enum MCPMessages {
 
     /// `notifications/cancelled`: asks the server to stop working on a request.
     public static func cancelled(requestID: JSONRPCID, reason: String? = nil) -> JSONRPCNotification {
-        var params: [String: JSONValue] = ["requestId": requestID.jsonValue]
+        var params: [String: MCPJSONValue] = ["requestId": requestID.jsonValue]
         if let reason {
             params["reason"] = .string(reason)
         }

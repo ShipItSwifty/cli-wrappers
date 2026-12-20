@@ -10,7 +10,7 @@ extension DeviceCtl {
         select(["list", "devices"] + filter.arguments)
     }
 
-    /// `list audioDevices`: the host's audio inputs and outputs, for ``audio(device:output:input:volume:)``.
+    /// `list audioDevices`: the host's audio inputs and outputs, for ``audio(device:outputDevice:inputDevice:volume:)``.
     public func listAudioDevices() -> Self {
         select(["list", "audioDevices"])
     }
@@ -24,7 +24,7 @@ extension DeviceCtl {
     /// examples are `iOS` and `watchOS`), or for every platform when `nil`.
     public func listPreferredDDI(platform: String? = nil) -> Self {
         var values = ArgumentList(["list", "preferredDDI"])
-        values.option("--platform", platform)
+        values.attach("--platform", platform)
         return select(values.arguments)
     }
 
@@ -54,7 +54,7 @@ extension DeviceCtl {
         includeXcode: Bool? = nil
     ) -> Self {
         var values = ArgumentList(["manage", "ddis", "update"])
-        values.repeated("--source-dir", sourceDirectories)
+        values.attachEach("--source-dir", sourceDirectories)
         values.toggle("clean", clean)
         values.toggle("include-coredevice", includeCoreDevice)
         values.toggle("include-xcode", includeXcode)
@@ -88,6 +88,8 @@ extension DeviceCtl {
     /// `--json-output -` here.
     ///
     /// - Parameters:
+    ///   - devices: The devices to gather from, one `--devices` each, by identifier, ECID, UDID, or
+    ///     name. devicectl uses every known device when the list is empty.
     ///   - finder: Reveal the archive in Finder (`--finder` / `--no-finder`); pass `false` for headless runs.
     ///   - keepTempDirectory: Keep the working directory after archiving (`--keep-temp-dir`).
     ///   - archiveDestination: Where to write the ZIP (`--archive-destination`); devicectl defaults to
@@ -96,6 +98,7 @@ extension DeviceCtl {
     ///   - includeHostSysdiagnose: Include the slower host sysdiagnose (`--include-host-sysdiagnose` /
     ///     `--no-include-host-sysdiagnose`).
     public func diagnose(
+        devices: [String] = [],
         finder: Bool? = nil,
         keepTempDirectory: Bool = false,
         archiveDestination: String? = nil,
@@ -103,9 +106,10 @@ extension DeviceCtl {
         includeHostSysdiagnose: Bool? = nil
     ) -> Self {
         var values = ArgumentList(["diagnose"])
+        values.attachEach("--devices", devices)
         values.toggle("finder", finder)
         values.flag("--keep-temp-dir", keepTempDirectory)
-        values.option("--archive-destination", archiveDestination)
+        values.attach("--archive-destination", archiveDestination)
         values.toggle("archive", archive)
         values.toggle("include-host-sysdiagnose", includeHostSysdiagnose)
         return select(values.arguments)

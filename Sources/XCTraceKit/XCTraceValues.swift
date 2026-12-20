@@ -157,26 +157,16 @@ public enum XCTraceListSubject: Sendable, Equatable, Hashable {
     }
 }
 
-/// A recording duration for `xctrace record --time-limit` and `--window`.
-public enum XCTraceDuration: Sendable, Equatable, Hashable {
-    /// Whole milliseconds, rendered `<n>ms`.
-    case milliseconds(Int)
-    /// Whole seconds, rendered `<n>s`.
-    case seconds(Int)
-    /// Whole minutes, rendered `<n>m`.
-    case minutes(Int)
-    /// Whole hours, rendered `<n>h`. `--window` does not accept hours.
-    case hours(Int)
-
-    /// The value `xctrace` expects: an integer followed by `ms`, `s`, `m`, or `h`.
-    public var argumentValue: String {
-        switch self {
-        case .milliseconds(let value): "\(value)ms"
-        case .seconds(let value): "\(value)s"
-        case .minutes(let value): "\(value)m"
-        case .hours(let value): "\(value)h"
-        }
-    }
+/// Renders `duration` as the whole number of milliseconds followed by `ms`, the one unit both
+/// `xctrace record --time-limit` and `--window` accept. A sub-millisecond remainder is dropped, and a
+/// duration too long for 64-bit milliseconds saturates instead of trapping.
+func millisecondsArgument(_ duration: Duration) -> String {
+    let (seconds, attoseconds) = duration.components
+    let (scaled, overflowed) = seconds.multipliedReportingOverflow(by: 1000)
+    guard !overflowed else { return "\(seconds < 0 ? Int64.min : Int64.max)ms" }
+    let (milliseconds, overflowedSum) = scaled.addingReportingOverflow(attoseconds / 1_000_000_000_000_000)
+    guard !overflowedSum else { return "\(seconds < 0 ? Int64.min : Int64.max)ms" }
+    return "\(milliseconds)ms"
 }
 
 /// A count limit for `xctrace triage --limit` and `show --depth`.

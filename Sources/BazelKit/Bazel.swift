@@ -11,6 +11,16 @@ internal import WrapperSupport
 /// which take none of them. Both stay configured when another command is selected, in either call
 /// order. Options only one command takes are parameters of its method.
 ///
+/// `query` and `mod` take the command options too, but accept only Bazel's common options (such
+/// as `--config`, `--color`, and the build event options), the core and package-loading options,
+/// and, for `query`, `--keep_going`. They reject build and test options such as `--test_output`,
+/// so keep those off a value shared with ``query(_:output:orderOutput:options:)`` or
+/// ``mod(_:arguments:output:)``.
+///
+/// ``trailingArguments(_:)`` render after the command options and before the targets. When a
+/// target starts with `-`, such as the negative pattern `-//app/legacy/...`, a `--` precedes the
+/// targets, because Bazel reads anything before it that starts with `-` as an option.
+///
 /// The flags target Bazel 8 and 9. Every flag is in the command-line reference of both, including
 /// ones Bazel 9 deprecates (such as `--batch`); Bazel 7 is not targeted. A flag that a later
 /// release introduced says so in its documentation, and the tool itself rejects a flag its version
@@ -78,12 +88,14 @@ public struct Bazel: RunnableCommandFamily {
 
     // MARK: - Operations
 
-    /// `bazel build <targets>`.
+    /// `bazel build [--] <targets>`. A target that starts with `-` subtracts its pattern from
+    /// the others.
     public func build(_ targets: [String]) -> Self {
         select(Operation(command: ["build"], targets: targets))
     }
 
-    /// `bazel test <targets>`.
+    /// `bazel test [--] <targets>`. A target that starts with `-` subtracts its pattern from the
+    /// others.
     public func test(_ targets: [String]) -> Self {
         select(Operation(command: ["test"], targets: targets))
     }
@@ -107,17 +119,20 @@ public struct Bazel: RunnableCommandFamily {
         var command = ArgumentList(["run"])
         command.equalsOption("--script_path", scriptPath)
         command.flag("--run_in_cwd", runInCWD)
-        return modified(select(Operation(command: command.arguments, targets: [target]))) {
+        return modified(select(Operation(command: command.arguments, targets: [target], separatesTargets: false))) {
             $0.spec.passthroughArguments = arguments
         }
     }
 
-    /// `bazel coverage <targets>`: runs the tests with coverage collection.
+    /// `bazel coverage [--] <targets>`: runs the tests with coverage collection.
     public func coverage(_ targets: [String]) -> Self {
         select(Operation(command: ["coverage"], targets: targets))
     }
 
     /// `bazel query [<query options>] <expression>`.
+    ///
+    /// The configured command options render here too; `query` rejects the build and test ones
+    /// (see ``Bazel``).
     ///
     /// - Parameters:
     ///   - expression: The query expression.
@@ -219,6 +234,9 @@ public struct Bazel: RunnableCommandFamily {
 
     /// `bazel mod <subcommand> [--output=<format>] [<arguments>…]`: queries the Bzlmod external
     /// dependency graph.
+    ///
+    /// The configured command options render here too; `mod` rejects the build and test ones and
+    /// `--keep_going` (see ``Bazel``).
     ///
     /// - Parameters:
     ///   - subcommand: The `mod` subcommand.
@@ -327,8 +345,11 @@ public struct Bazel: RunnableCommandFamily {
     ///   - adbArgs: Extra arguments for `adb` (`--adb_arg`, once per argument).
     ///   - start: How the app starts after installing (`--start`); the tool defaults to
     ///     ``BazelMobileInstallStart/no``.
-    ///   - splitAPKs: Install with split APKs (`--split_apks`).
+    ///   - splitAPKs: Install with split APKs (`--split_apks`). Bazel 8 and 9 accept the flag,
+    ///     but their mobile-install, which runs the `rules_android` aspect, no longer reads it.
     ///   - incremental: Skip work the device's current state makes unnecessary (`--incremental`).
+    ///     Bazel 8 and 9 accept the flag, but their mobile-install, which runs the `rules_android`
+    ///     aspect, no longer reads it.
     public func mobileInstall(
         _ target: String,
         device: String? = nil,
@@ -429,7 +450,7 @@ public struct Bazel: RunnableCommandFamily {
         select(Operation(command: arguments, targets: []))
     }
 
-    /// Sets raw arguments placed after the targets and before any `--` run arguments, replacing
+    /// Sets raw arguments placed after the command options and before the targets, replacing
     /// earlier ones, for a flag this wrapper does not model. Selecting another command drops them.
     public func trailingArguments(_ arguments: [String]) -> Self {
         modified(self) { $0.spec.trailingArguments = arguments }
@@ -447,8 +468,13 @@ public struct Bazel: RunnableCommandFamily {
             if operation.takesCommandOptions {
                 args.append(contentsOf: commandOptions.flatMap(\.arguments))
             }
+            args.append(contentsOf: built.trailingArguments)
+            if operation.separatesTargets && operation.targets.contains(where: { $0.hasPrefix("-") }) {
+                args.append("--")
+            }
             args.append(contentsOf: operation.targets)
             built.arguments = args.arguments
+            built.trailingArguments = []
         }
         .command()
     }
@@ -475,5 +501,8 @@ extension Bazel {
         var targets: [String]
         /// Whether the command accepts the configured command options.
         var takesCommandOptions = true
+        /// Whether a `--` precedes the targets when one starts with `-`; `run` keeps its `--` for
+        /// the target's own arguments.
+        var separatesTargets = true
     }
 }

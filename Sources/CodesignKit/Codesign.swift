@@ -47,6 +47,31 @@ public enum CodesignEntitlementsFormat: String, Sendable, Equatable, Hashable, C
     case der
 }
 
+/// Where `codesign --display --entitlements` writes the embedded entitlements, and in which
+/// representation. Nothing is written when the signature has none.
+public enum CodesignEntitlementsOutput: Sendable, Equatable, Hashable {
+    /// `--entitlements - [--xml|--der]`: standard output.
+    ///
+    /// - Parameter format: XML or DER; `nil` leaves codesign's abstract representation.
+    case standardOutput(format: CodesignEntitlementsFormat? = nil)
+    /// `--entitlements <path> [--xml|--der]`: a file.
+    ///
+    /// - Parameters:
+    ///   - path: The file to write.
+    ///   - format: XML or DER; `nil` leaves codesign's abstract representation.
+    case file(String, format: CodesignEntitlementsFormat? = nil)
+
+    /// The arguments this destination renders.
+    public var arguments: [String] {
+        switch self {
+        case .standardOutput(let format):
+            ["--entitlements", "-"] + (format.map { ["--\($0.rawValue)"] } ?? [])
+        case .file(let path, let format):
+            ["--entitlements", path] + (format.map { ["--\($0.rawValue)"] } ?? [])
+        }
+    }
+}
+
 /// Whether and how `codesign --sign` timestamps a signature.
 public enum CodesignTimestamp: Sendable, Equatable, Hashable {
     /// `--timestamp`: use Apple's default timestamp server.
@@ -333,7 +358,12 @@ public struct Codesign: RunnableCommandFamily {
         return select(values.arguments, paths: [path])
     }
 
-    /// `codesign --display [<options>] -- <path>`; the signing details are written to stderr.
+    /// `codesign --display [<options>] -- <path>`; the signing details are written to stderr, and
+    /// the entitlements, when requested, wherever `entitlements` says.
+    ///
+    /// Every option defaults to codesign's own default and renders nothing then: pass `verbose: 4`
+    /// for the `Authority=` and `TeamIdentifier=` lines, and
+    /// `entitlements: .standardOutput(format: .xml)` for the entitlements as an XML property list.
     ///
     /// - Parameters:
     ///   - path: The bundle or binary to read, or `+<pid>` for a running process.
@@ -344,6 +374,8 @@ public struct Codesign: RunnableCommandFamily {
     ///   - deep: Also list directly nested code (`--deep`).
     ///   - requirements: Write the internal requirements to this file; `-` is standard output
     ///     (`--requirements`).
+    ///   - entitlements: Also write the embedded entitlements here, in this representation
+    ///     (`--entitlements`, `--xml`, `--der`); `nil` leaves them out.
     ///   - extractCertificates: Write each certificate of the embedded chain to `<prefix>0`,
     ///     `<prefix>1`, and so on, in DER (`--extract-certificates=<prefix>`). codesign's own default
     ///     prefix is `codesign`.
@@ -357,6 +389,7 @@ public struct Codesign: RunnableCommandFamily {
         bundleVersion: String? = nil,
         deep: Bool = false,
         requirements: String? = nil,
+        entitlements: CodesignEntitlementsOutput? = nil,
         extractCertificates: String? = nil,
         fileList: String? = nil,
         signatureSlot: Int? = nil
@@ -367,25 +400,10 @@ public struct Codesign: RunnableCommandFamily {
         values.option("--bundle-version", bundleVersion)
         values.flag("--deep", deep)
         values.option("--requirements", requirements)
+        values.append(contentsOf: entitlements?.arguments ?? [])
         values.equalsOption("--extract-certificates", extractCertificates)
         values.option("--file-list", fileList)
         values.option("--signature-slot", signatureSlot)
-        return select(values.arguments, paths: [path])
-    }
-
-    /// `codesign --display --entitlements <output> [--xml|--der] -- <path>`: the embedded
-    /// entitlements. Nothing is written when the signature has none.
-    ///
-    /// - Parameters:
-    ///   - path: The bundle or binary to read.
-    ///   - output: Where to write them; `-` is standard output.
-    ///   - format: XML or DER; `nil` leaves codesign's abstract representation.
-    public func entitlements(_ path: String, output: String = "-", format: CodesignEntitlementsFormat? = nil) -> Self {
-        var values = ArgumentList(["--display"])
-        values.option("--entitlements", output)
-        if let format {
-            values.append("--\(format.rawValue)")
-        }
         return select(values.arguments, paths: [path])
     }
 

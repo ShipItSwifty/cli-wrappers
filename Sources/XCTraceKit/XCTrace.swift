@@ -8,7 +8,8 @@ import XcrunKit
 /// graph, or a hang report.
 ///
 /// ``quiet(_:)`` is configuration: it stays in place when another operation is selected and renders
-/// after the operation's own arguments. ``version()`` takes no option, so it never receives it.
+/// after the operation's own arguments. `xctrace list` and `xctrace version` reject it, so
+/// ``list(_:)`` and ``version()`` never receive it.
 ///
 /// Every operation that reads a trace passes it as `--input <path>`. `command()` renders the
 /// operation, `--quiet`, the ``trailingArguments(_:)``, and then the recording target of
@@ -60,8 +61,8 @@ public struct XCTrace: RunnableCommandFamily {
 
     // MARK: - Options
 
-    /// `--quiet`: less verbose terminal output. ``version()`` does not accept it, so it is not
-    /// rendered there.
+    /// `--quiet`: less verbose terminal output. `xctrace list` and `xctrace version` reject it, so it
+    /// is not rendered for ``list(_:)`` or ``version()``.
     public func quiet(_ enabled: Bool = true) -> Self {
         modified(self) { $0.quietEnabled = enabled }
     }
@@ -81,9 +82,10 @@ public struct XCTrace: RunnableCommandFamily {
     ///     a uniquely named file in the working directory.
     ///   - device: The device name or UDID to record on (`--device`); `nil` records on the host.
     ///   - instruments: Instruments to add to the recording, one `--instrument` each.
-    ///   - timeLimit: Stop recording after this long (`--time-limit`).
-    ///   - window: Keep only the events of this trailing window (`--window`), as a ring buffer.
-    ///     `xctrace` accepts milliseconds, seconds, and minutes here, not hours.
+    ///   - timeLimit: Stop recording after this long (`--time-limit`), rendered in whole
+    ///     milliseconds (`5000ms`); a sub-millisecond remainder is dropped.
+    ///   - window: Keep only the events of this trailing window (`--window`), as a ring buffer,
+    ///     rendered in whole milliseconds like `timeLimit`. `xctrace` rejects a zero window.
     ///   - runName: The name of the run (`--run-name`).
     ///   - appendRun: Add a new run to the existing trace at `output` (`--append-run`); the trace's
     ///     own template is used then.
@@ -99,8 +101,8 @@ public struct XCTrace: RunnableCommandFamily {
         output: String? = nil,
         device: String? = nil,
         instruments: [String] = [],
-        timeLimit: XCTraceDuration? = nil,
-        window: XCTraceDuration? = nil,
+        timeLimit: Duration? = nil,
+        window: Duration? = nil,
         runName: String? = nil,
         appendRun: Bool = false,
         packages: [String] = [],
@@ -113,8 +115,8 @@ public struct XCTrace: RunnableCommandFamily {
         values.option("--output", output)
         values.option("--device", device)
         values.repeated("--instrument", instruments)
-        values.option("--time-limit", timeLimit?.argumentValue)
-        values.option("--window", window?.argumentValue)
+        values.option("--time-limit", timeLimit.map(millisecondsArgument))
+        values.option("--window", window.map(millisecondsArgument))
         values.option("--run-name", runName)
         values.flag("--append-run", appendRun)
         values.repeated("--package", packages)
@@ -203,7 +205,7 @@ public struct XCTrace: RunnableCommandFamily {
     }
 
     /// `xctrace symbolicate --input <trace> [--output <path>] [--dsym <path>]`: adds symbols to a
-    /// trace's addresses. Without `output`, the trace is rewritten in place.
+    /// trace's addresses. **Mutating** without `output`: the trace is rewritten in place.
     ///
     /// - Parameters:
     ///   - trace: The `.trace` to symbolicate (`--input`).
@@ -307,10 +309,11 @@ public struct XCTrace: RunnableCommandFamily {
     }
 
     /// `xctrace list <subject>`: lists devices, templates, instruments, or a trace's runs or tracks.
+    /// ``quiet(_:)`` is not rendered: `xctrace list` rejects `--quiet`.
     ///
     /// - Parameter subject: What to list.
     public func list(_ subject: XCTraceListSubject) -> Self {
-        select(["list"] + subject.arguments)
+        select(["list"] + subject.arguments, acceptsQuiet: false)
     }
 
     /// `xctrace version`. ``quiet(_:)`` is not rendered: `xctrace version` rejects `--quiet`.

@@ -26,13 +26,15 @@ public enum BazelTestTimeout: String, Sendable, Equatable, Hashable, CaseIterabl
 public enum BazelTestSummary: String, Sendable, Equatable, Hashable, CaseIterable {
     /// `short`: every test that ran to completion (the tool's default).
     case short
-    /// `short_uncached`: like ``short``, without cached tests.
+    /// `short_uncached`: like ``short``, without cached tests. Bazel 8.6 and later in the 8.x line,
+    /// and 9.1 and later.
     case shortUncached = "short_uncached"
     /// `terse`: only failed and flaky tests.
     case terse
     /// `detailed`: every test that ran to completion, with its test cases.
     case detailed
-    /// `detailed_uncached`: like ``detailed``, without cached tests.
+    /// `detailed_uncached`: like ``detailed``, without cached tests. Bazel 8.6 and later in the 8.x
+    /// line, and 9.1 and later.
     case detailedUncached = "detailed_uncached"
     /// `testcase`: a summary at test case resolution, without failure details.
     case testcase
@@ -180,9 +182,10 @@ public enum BazelModOutput: String, Sendable, Equatable, Hashable, CaseIterable 
     case json
     /// `graph`: for the graph subcommands, `show_toolchains`, and `show_execution_platforms`.
     case graph
-    /// `streamed_proto`: for `show_repo`.
+    /// `streamed_proto`: for `show_repo`. Bazel 8.6 and later in the 8.x line, and 9.0 and later.
     case streamedProto = "streamed_proto"
-    /// `streamed_jsonproto`: for `show_repo`.
+    /// `streamed_jsonproto`: for `show_repo`. Bazel 8.6 and later in the 8.x line, and 9.0 and
+    /// later.
     case streamedJSONProto = "streamed_jsonproto"
 }
 

@@ -7,7 +7,7 @@ import Foundation
 /// The name of a tool that Xcode's MCP server offers, as passed to `tools/call`.
 ///
 /// The set is open: ``init(_:)`` takes any name. The members below are the 62 tools Xcode 27.3 is known
-/// to offer, with the Xcode mode that offers each. A saved Xcode 27.3 `tools/list` capture from a
+/// to offer, with the Xcode mode that is thought to offer each. A saved Xcode 27.3 `tools/list` capture from a
 /// headless Xcode lists 51 of them and no others. The other 11 (`XcodeGetCurrentFile`, `XcodeGlob`,
 /// `XcodeGrep`, `XcodeLS`, `XcodeListNavigatorIssues`, `XcodeListWindows`, `XcodeMV`, `XcodeMakeDir`,
 /// `XcodeRead`, `XcodeUpdate`, and `XcodeWrite`) come from earlier captures that were not re-verified.
@@ -104,15 +104,15 @@ public struct XcodeMCPToolName: Sendable, Hashable, Codable {
     public static let updateTargetBuildSetting = Self("UpdateTargetBuildSetting")
     /// `XcodeCloseWorkspace` (headless Xcode only).
     public static let xcodeCloseWorkspace = Self("XcodeCloseWorkspace")
-    /// `XcodeGetCurrentFile` (Xcode with UI only).
+    /// `XcodeGetCurrentFile` (probably Xcode with UI only; unverified).
     public static let xcodeGetCurrentFile = Self("XcodeGetCurrentFile")
-    /// `XcodeGlob` (Xcode with UI only).
+    /// `XcodeGlob` (probably Xcode with UI only; unverified).
     public static let xcodeGlob = Self("XcodeGlob")
-    /// `XcodeGrep` (Xcode with UI only).
+    /// `XcodeGrep` (probably Xcode with UI only; unverified).
     public static let xcodeGrep = Self("XcodeGrep")
-    /// `XcodeLS` (Xcode with UI only).
+    /// `XcodeLS` (probably Xcode with UI only; unverified).
     public static let xcodeLS = Self("XcodeLS")
-    /// `XcodeListNavigatorIssues` (Xcode with UI only).
+    /// `XcodeListNavigatorIssues` (probably Xcode with UI only; unverified).
     public static let xcodeListNavigatorIssues = Self("XcodeListNavigatorIssues")
     /// `XcodeListRunDestinations` (Xcode with UI and headless).
     public static let xcodeListRunDestinations = Self("XcodeListRunDestinations")
@@ -124,15 +124,15 @@ public struct XcodeMCPToolName: Sendable, Hashable, Codable {
     public static let xcodeListTemplates = Self("XcodeListTemplates")
     /// `XcodeListTestPlans` (Xcode with UI and headless).
     public static let xcodeListTestPlans = Self("XcodeListTestPlans")
-    /// `XcodeListWindows` (Xcode with UI only).
+    /// `XcodeListWindows` (probably Xcode with UI only; unverified).
     public static let xcodeListWindows = Self("XcodeListWindows")
     /// `XcodeListWorkspaces` (headless Xcode only).
     public static let xcodeListWorkspaces = Self("XcodeListWorkspaces")
-    /// `XcodeMV` (Xcode with UI only).
+    /// `XcodeMV` (probably Xcode with UI only; unverified).
     public static let xcodeMV = Self("XcodeMV")
-    /// `XcodeMakeDir` (Xcode with UI only).
+    /// `XcodeMakeDir` (probably Xcode with UI only; unverified).
     public static let xcodeMakeDir = Self("XcodeMakeDir")
-    /// `XcodeMessageSend` (Xcode with UI and headless).
+    /// `XcodeMessageSend` (offered by headless Xcode; whether Xcode with UI also offers it is unverified).
     public static let xcodeMessageSend = Self("XcodeMessageSend")
     /// `XcodeNewProject` (headless Xcode only).
     public static let xcodeNewProject = Self("XcodeNewProject")
@@ -142,7 +142,7 @@ public struct XcodeMCPToolName: Sendable, Hashable, Codable {
     public static let xcodeOpenWorkspace = Self("XcodeOpenWorkspace")
     /// `XcodeRM` (Xcode with UI and headless).
     public static let xcodeRM = Self("XcodeRM")
-    /// `XcodeRead` (Xcode with UI only).
+    /// `XcodeRead` (probably Xcode with UI only; unverified).
     public static let xcodeRead = Self("XcodeRead")
     /// `XcodeRefreshCodeIssuesInFile` (Xcode with UI and headless).
     public static let xcodeRefreshCodeIssuesInFile = Self("XcodeRefreshCodeIssuesInFile")
@@ -152,9 +152,9 @@ public struct XcodeMCPToolName: Sendable, Hashable, Codable {
     public static let xcodeSwitchScheme = Self("XcodeSwitchScheme")
     /// `XcodeSwitchTestPlan` (Xcode with UI and headless).
     public static let xcodeSwitchTestPlan = Self("XcodeSwitchTestPlan")
-    /// `XcodeUpdate` (Xcode with UI only).
+    /// `XcodeUpdate` (probably Xcode with UI only; unverified).
     public static let xcodeUpdate = Self("XcodeUpdate")
-    /// `XcodeWrite` (Xcode with UI only).
+    /// `XcodeWrite` (probably Xcode with UI only; unverified).
     public static let xcodeWrite = Self("XcodeWrite")
 
     /// Every member above, sorted by name.

@@ -8,7 +8,7 @@ enum TuistCLIKitSnippets {
     static func tuistSample1(shell: ShellContext) async throws {
         let install = try await Tuist(context: shell).path("ExampleApp").install().run()
         let generate = try await Tuist(context: shell).path("ExampleApp").generate(open: false).run()
-        let tests = try await Tuist(context: shell).xcodebuildTest(arguments: ["-scheme", "ExampleApp"]).run()
+        let tests = try await Tuist(context: shell).xcodebuildTest(xcodebuildArguments: ["-scheme", "ExampleApp"]).run()
         _ = install
         _ = generate
         _ = tests

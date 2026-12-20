@@ -35,7 +35,8 @@ struct XCTraceTests {
                 },
                 [
                     "record", "--template", "Time Profiler", "--output", "profile.trace", "--device", "00008110-000000000000001E",
-                    "--instrument", "Hangs", "--instrument", "Points of Interest", "--time-limit", "5s", "--window", "500ms", "--run-name",
+                    "--instrument", "Hangs", "--instrument", "Points of Interest", "--time-limit", "5000ms", "--window", "500ms",
+                    "--run-name",
                     "Run 2", "--append-run", "--package", "A.instrdst", "--package", "B.instrdst", "--no-prompt",
                     "--notify-tracing-started", "com.example.tracing-started", "--recording-options", "options.json", "--attach",
                     "ExampleApp",
@@ -225,11 +226,14 @@ struct XCTraceTests {
         #expect(XCTraceRecordTarget.launch(executable: "ExampleApp.app").arguments == ["--launch", "--", "ExampleApp.app"])
     }
 
-    @Test("quiet persists across operations, in either call order, and skips version")
+    @Test("quiet persists across operations, in either call order, and skips list and version")
     func quietPersists() {
         let quiet = Self.xctrace().quiet()
         #expect(quiet.toc("t.trace").command().arguments == ["xctrace", "toc", "--input", "t.trace", "--quiet"])
-        #expect(Self.xctrace().list(.devices).quiet().command().arguments == ["xctrace", "list", "devices", "--quiet"])
+        #expect(Self.xctrace().toc("t.trace").quiet().command().arguments == ["xctrace", "toc", "--input", "t.trace", "--quiet"])
+        #expect(Self.xctrace().list(.devices).quiet().command().arguments == ["xctrace", "list", "devices"])
+        #expect(quiet.list(.templates(verbose: true)).command().arguments == ["xctrace", "list", "templates", "--verbose"])
+        #expect(quiet.list(.devices).toc("t.trace").command().arguments == ["xctrace", "toc", "--input", "t.trace", "--quiet"])
         #expect(quiet.version().command().arguments == ["xctrace", "version"])
         #expect(quiet.version().symbolicate("t.trace").command().arguments == ["xctrace", "symbolicate", "--input", "t.trace", "--quiet"])
     }
@@ -261,6 +265,27 @@ struct XCTraceTests {
         #expect(show.trailingArguments(["-a"]).trailingArguments([]).command().arguments == base)
     }
 
+    @Test(
+        "Durations render in whole milliseconds, the unit --time-limit and --window both accept",
+        arguments: [
+            (Duration.milliseconds(500), "500ms"),
+            (.seconds(5), "5000ms"),
+            (.seconds(90), "90000ms"),
+            (.seconds(7200), "7200000ms"),
+            (.milliseconds(1500), "1500ms"),
+            (.microseconds(2999), "2ms"),
+            (.nanoseconds(1), "0ms"),
+            (.zero, "0ms"),
+            (.seconds(Int64.max), "\(Int64.max)ms"),
+        ]
+    )
+    func durations(duration: Duration, expected: String) {
+        #expect(
+            Self.xctrace().record(.allProcesses, timeLimit: duration, window: duration).command().arguments == [
+                "xctrace", "record", "--time-limit", expected, "--window", expected, "--all-processes",
+            ])
+    }
+
     @Test("Values with spaces or a leading dash stay single arguments")
     func awkwardValues() {
         #expect(
@@ -270,15 +295,11 @@ struct XCTraceTests {
         #expect(Self.xctrace().record(.attach("-My App")).command().arguments == ["xctrace", "record", "--attach", "-My App"])
     }
 
-    @Test("Raw values and duration rendering match xctrace help")
+    @Test("Raw values match xctrace help")
     func rawValues() {
         #expect(XCTraceTriageStyle.allCases.map(\.rawValue) == ["hangs"])
         #expect(XCTraceTextFormat.allCases.map(\.rawValue) == ["text", "markdown"])
         #expect(XCTraceShowFormat.allCases.map(\.rawValue) == ["text", "markdown", "json"])
-        #expect(XCTraceDuration.milliseconds(500).argumentValue == "500ms")
-        #expect(XCTraceDuration.seconds(5).argumentValue == "5s")
-        #expect(XCTraceDuration.minutes(2).argumentValue == "2m")
-        #expect(XCTraceDuration.hours(1).argumentValue == "1h")
         #expect(XCTraceLimit.count(10).argumentValue == "10")
         #expect(XCTraceLimit.unlimited.argumentValue == "none")
         #expect(XCTraceExportQuery.toc.arguments == ["--toc"])

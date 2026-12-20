@@ -9,8 +9,8 @@ struct JSONRPCMessageTests {
         try JSONRPCMessage.decode(line: Data(line.utf8))
     }
 
-    private static func tree(_ data: Data) throws -> JSONValue {
-        try JSONDecoder().decode(JSONValue.self, from: data)
+    private static func tree(_ data: Data) throws -> MCPJSONValue {
+        try JSONDecoder().decode(MCPJSONValue.self, from: data)
     }
 
     @Test(
@@ -89,9 +89,9 @@ struct JSONRPCMessageTests {
                 .error(id: 7, JSONRPCError(code: 1, message: "m", data: "d")),
                 ["jsonrpc": "2.0", "id": 7, "error": ["code": 1, "message": "m", "data": "d"]]
             ),
-        ] as [(JSONRPCMessage, JSONValue)]
+        ] as [(JSONRPCMessage, MCPJSONValue)]
     )
-    func encoding(message: JSONRPCMessage, expected: JSONValue) throws {
+    func encoding(message: JSONRPCMessage, expected: MCPJSONValue) throws {
         let line = try message.encodedLine()
         #expect(try Self.tree(line) == expected)
         #expect(try JSONRPCMessage.decode(line: line) == message)

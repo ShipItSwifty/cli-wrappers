@@ -20,9 +20,13 @@ let submit = NotaryTool(context: shell)
     .credentials(.keychainProfile("notary-profile"))
     .outputFormat(.json)
     .submit("build/ExampleApp.zip", wait: .timeout(.hours(1)))
-// submit.command().arguments == ["notarytool", "submit", "--keychain-profile", "notary-profile",
-//     "--output-format", "json", "--wait", "--timeout", "1h", "build/ExampleApp.zip"]
+// submit.command().arguments == ["notarytool", "submit", "--keychain-profile=notary-profile",
+//     "--output-format=json", "--wait", "--timeout=1h", "--", "build/ExampleApp.zip"]
 ```
+
+notarytool reads a separate value that starts with `-` as another flag, so every option with a
+value renders as one `--name=value` argument, and the positionals (the file to submit, a
+submission identifier, a profile name) follow a `--`.
 
 The wrapper does not decode notarytool's JSON or property-list output.
 

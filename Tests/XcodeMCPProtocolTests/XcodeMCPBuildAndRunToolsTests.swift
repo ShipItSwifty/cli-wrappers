@@ -5,12 +5,12 @@ import Testing
 
 @Suite("XcodeMCPBuildAndRunTools")
 struct XcodeMCPBuildAndRunToolsTests {
-    private static func arguments(_ call: some XcodeMCPToolCall) throws -> JSONValue {
+    private static func arguments(_ call: some XcodeMCPToolCall) throws -> MCPJSONValue {
         .object(try call.arguments())
     }
 
     private static func output<Call: XcodeMCPToolCall>(_ call: Call.Type, _ json: String) throws -> Call.Output {
-        let structured = try JSONDecoder().decode(JSONValue.self, from: Data(json.utf8))
+        let structured = try JSONDecoder().decode(MCPJSONValue.self, from: Data(json.utf8))
         return try Call.decodeOutput(from: MCPCallToolResult(structuredContent: structured))
     }
 

@@ -14,10 +14,13 @@ let security = SecurityCLI(context: shell)
 let keychain = "build.keychain-db"
 
 let create = try await security.createKeychain(keychain).run()
-let importCertificate = try await security.importItems(
-    "signing.p12", keychain: keychain, type: .certificate, format: .pkcs12, trustedApplications: ["/usr/bin/codesign"]
+let importIdentity = try await security.importItems(
+    "signing.p12", keychain: keychain, type: .aggregate, format: .pkcs12, trustedApplications: ["/usr/bin/codesign"]
 ).run()
 ```
+
+A PKCS #12 file is an aggregate of a certificate and its private key, so it is imported with
+``SecurityImportType/aggregate``. `trustedApplications` (`-T`) applies to the imported keys only.
 
 > Important: `security` takes passwords only as command-line arguments, where every local user can
 > read them from the process list while the command runs. Prefer the prompting forms
@@ -36,13 +39,37 @@ Operations that change a keychain or the search list are marked **Mutating**.
 
 - ``SecurityPasswordSource``
 - ``SecurityPreferenceDomain``
+- ``SecurityLockTarget``
 
-### Importing items
+### Importing and exporting items
 
 - ``SecurityImportType``
 - ``SecurityImportFormat``
+- ``SecurityExportType``
+- ``SecurityExportFormat``
 
-### Key partition lists
+### Keys and key partition lists
 
 - ``SecurityKeyMatch``
 - ``SecurityKeyType``
+
+### Identities and certificates
+
+- ``SecurityIdentityPolicy``
+- ``SecurityCertificateSelector``
+
+### Passwords
+
+- ``SecurityPasswordDisplay``
+- ``SecurityGenericPasswordMatch``
+- ``SecurityInternetPasswordMatch``
+
+### Trust settings and certificate verification
+
+- ``SecurityTrustPolicy``
+- ``SecurityTrustResult``
+- ``SecurityAllowedTrustError``
+- ``SecurityTrustSettingsOption``
+- ``SecurityTrustSettingsDomain``
+- ``SecurityRevocationCheck``
+- ``SecurityVerifyCertOption``

@@ -25,6 +25,11 @@ struct BazelTests {
             ({ @Sendable in $0.build(["//app:ExampleApp"]) }, ["build", "//app:ExampleApp"]),
             ({ @Sendable in $0.build([]) }, ["build"]),
             ({ @Sendable in $0.test(["//app:tests", "//lib:tests"]) }, ["test", "//app:tests", "//lib:tests"]),
+            ({ @Sendable in $0.build(["//...", "-//app/legacy/..."]) }, ["build", "--", "//...", "-//app/legacy/..."]),
+            ({ @Sendable in $0.test(["//...", "-//app:slow_tests"]) }, ["test", "--", "//...", "-//app:slow_tests"]),
+            ({ @Sendable in $0.coverage(["-//app/legacy/...", "//app/..."]) }, ["coverage", "--", "-//app/legacy/...", "//app/..."]),
+            ({ @Sendable in $0.fetch(["//...", "-//third_party/..."]) }, ["fetch", "--", "//...", "-//third_party/..."]),
+            ({ @Sendable in $0.vendor(["//...", "-//app/legacy/..."]) }, ["vendor", "--", "//...", "-//app/legacy/..."]),
             ({ @Sendable in $0.runTarget("//tools:gen") }, ["run", "//tools:gen"]),
             (
                 { @Sendable in $0.runTarget("//tools:gen", arguments: ["--out", "two words", "-dash"]) },
@@ -242,7 +247,7 @@ struct BazelTests {
         #expect(Self.bazel().query("//a", options: [.noToolDeps]).query("//b").command().arguments == ["query", "//b"])
     }
 
-    @Test("Trailing arguments follow the targets, precede run arguments, and a second call replaces the first")
+    @Test("Trailing arguments follow the command options, precede the targets and run arguments, and a second call replaces the first")
     func trailingArguments() {
         let arguments = Self.bazel()
             .option(.keepGoing)
@@ -251,10 +256,18 @@ struct BazelTests {
             .trailingArguments(["--test_arg=two words", "-dash"])
             .command()
             .arguments
-        #expect(arguments == ["test", "--keep_going", "//a", "--test_arg=two words", "-dash"])
+        #expect(arguments == ["test", "--keep_going", "--test_arg=two words", "-dash", "//a"])
+        #expect(
+            Self.bazel().option(.keepGoing).build(["//...", "-//app/legacy/..."]).trailingArguments(["--nobuild"]).command().arguments == [
+                "build", "--keep_going", "--nobuild", "--", "//...", "-//app/legacy/...",
+            ])
         #expect(
             Self.bazel().runTarget("//t", arguments: ["x"]).trailingArguments(["--run_under=echo"]).command().arguments == [
-                "run", "//t", "--run_under=echo", "--", "x",
+                "run", "--run_under=echo", "//t", "--", "x",
+            ])
+        #expect(
+            Self.bazel().runTarget("//t", arguments: ["-x"]).command().arguments == [
+                "run", "//t", "--", "-x",
             ])
         #expect(Self.bazel().version().trailingArguments([]).command().arguments == ["version"])
         #expect(

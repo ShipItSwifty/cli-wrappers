@@ -23,11 +23,12 @@ struct SwiftPMTests {
         "Build, test, and run operations emit their full argv",
         arguments: [
             ({ @Sendable in $0.build() }, ["build"]),
-            ({ @Sendable in $0.build(product: "example-cli", buildTests: true) }, ["build", "--product", "example-cli", "--build-tests"]),
+            ({ @Sendable in $0.build(subset: .product("example-cli")) }, ["build", "--product", "example-cli"]),
+            ({ @Sendable in $0.build(subset: .allIncludingTests) }, ["build", "--build-tests"]),
             (
                 { @Sendable in
                     $0.build(
-                        target: "ExampleCore", codeCoverage: true, staticSwiftStdlib: true, printManifestJobGraph: true,
+                        subset: .target("ExampleCore"), codeCoverage: true, staticSwiftStdlib: true, printManifestJobGraph: true,
                         printPIFManifestGraph: true,
                         sbom: SwiftPMSBOM(specs: [.cyclonedx, .spdx3], outputDir: "sbom dir", filter: .product, warningOnly: true))
                 },
@@ -41,17 +42,20 @@ struct SwiftPMTests {
             ({ @Sendable in $0.build(sbom: SwiftPMSBOM(specs: [])) }, ["build"]),
             ({ @Sendable in $0.binPath() }, ["build", "--show-bin-path"]),
             ({ @Sendable in $0.test() }, ["test"]),
-            ({ @Sendable in $0.test(parallel: false) }, ["test", "--no-parallel"]),
+            ({ @Sendable in $0.test(parallel: .disabled) }, ["test", "--no-parallel"]),
+            ({ @Sendable in $0.test(parallel: .enabled()) }, ["test", "--parallel"]),
             (
                 { @Sendable in
                     $0.test(
-                        parallel: true, numWorkers: 1, maximumRepetitions: 5, repeatUntil: .fail, eventStreamOutputPath: "events.jsonl",
-                        xunitOutput: "xctest.xml", attachmentsPath: "attachments dir", codeCoverage: true, testableImports: false,
+                        parallel: .enabled(workers: 1), maximumRepetitions: 5, repeatUntil: .fail, eventStreamOutputPath: "events.jsonl",
+                        eventStreamVersion: 0, xunitOutput: "xctest.xml", attachmentsPath: "attachments dir", codeCoverage: true,
+                        testableImports: false,
                         xctest: false, swiftTesting: true, skipBuild: true, filter: ["Suite/test", "Other"], skip: ["Integration"])
                 },
                 [
                     "test", "--parallel", "--num-workers", "1", "--maximum-repetitions", "5", "--repeat-until", "fail",
-                    "--event-stream-output-path", "events.jsonl", "--xunit-output", "xctest.xml", "--attachments-path", "attachments dir",
+                    "--event-stream-output-path", "events.jsonl", "--event-stream-version", "0", "--xunit-output", "xctest.xml",
+                    "--attachments-path", "attachments dir",
                     "--enable-code-coverage", "--disable-testable-imports", "--disable-xctest", "--enable-swift-testing", "--skip-build",
                     "--filter", "Suite/test", "--filter", "Other", "--skip", "Integration",
                 ]
@@ -149,9 +153,9 @@ struct SwiftPMTests {
             "--package-path", "package path", "--scratch-path", "scratch path", "--configuration", "release", "--force-resolved-versions",
             "-Xswiftc", "-warnings-as-errors",
         ]
-        #expect(configured.build(product: "cli").command().arguments == ["build"] + global + ["--product", "cli"])
+        #expect(configured.build(subset: .product("cli")).command().arguments == ["build"] + global + ["--product", "cli"])
         #expect(configured.binPath().command().arguments == ["build"] + global + ["--show-bin-path"])
-        #expect(configured.test(parallel: true).command().arguments == ["test"] + global + ["--parallel"])
+        #expect(configured.test(parallel: .enabled()).command().arguments == ["test"] + global + ["--parallel"])
         #expect(configured.codeCoveragePath().command().arguments == ["test"] + global + ["--show-codecov-path"])
         #expect(configured.listTests(skipBuild: true).command().arguments == ["test", "list"] + global + ["--skip-build"])
         #expect(configured.runExecutable("cli", arguments: ["-v"]).command().arguments == ["run"] + global + ["cli", "-v"])

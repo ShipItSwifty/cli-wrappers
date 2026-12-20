@@ -20,8 +20,8 @@ enum NotaryToolKitSnippets {
             .credentials(.keychainProfile("notary-profile"))
             .outputFormat(.json)
             .submit("build/ExampleApp.zip", wait: .timeout(.hours(1)))
-        // submit.command().arguments == ["notarytool", "submit", "--keychain-profile", "notary-profile",
-        //     "--output-format", "json", "--wait", "--timeout", "1h", "build/ExampleApp.zip"]
+        // submit.command().arguments == ["notarytool", "submit", "--keychain-profile=notary-profile",
+        //     "--output-format=json", "--wait", "--timeout=1h", "--", "build/ExampleApp.zip"]
         _ = submit
     }
 }

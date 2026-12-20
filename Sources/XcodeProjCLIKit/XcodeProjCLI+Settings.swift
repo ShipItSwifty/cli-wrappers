@@ -27,9 +27,10 @@ extension XcodeProjCLI {
     /// **Mutating**: writes a build setting verbatim, with no macro substitution or quoting.
     ///
     /// ``XcodeProjSettingValue/string(_:)`` renders `setting set [--target <target>]
-    /// [--config <config>] <key> -- <value>` and ``XcodeProjSettingValue/list(_:)`` renders
-    /// `setting set-multi … <key> -- <values>…`. The `--` is the separator `xcodeproj` documents
-    /// for values that start with a dash (`-Wall`, `-lz`), so every value stays a value.
+    /// [--config <config>] -- <key> <value>` and ``XcodeProjSettingValue/list(_:)`` renders
+    /// `setting set-multi … -- <key> <values>…`. The `--` that precedes every operation's
+    /// positionals is the separator `xcodeproj` documents for values that start with a dash
+    /// (`-Wall`, `-lz`), so every value stays a value. `set-multi` needs at least one value.
     ///
     /// - Parameters:
     ///   - key: The build setting name. `xcodeproj` rejects a key with a `[config=…]` condition.
@@ -40,9 +41,9 @@ extension XcodeProjCLI {
     public func settingSet(_ key: String, value: XcodeProjSettingValue, target: String? = nil, config: String? = nil) -> Self {
         switch value {
         case .string(let string):
-            select(["setting", "set"], scopeFlags(target: target, config: config), positionals: [key, "--", string])
+            select(["setting", "set"], scopeFlags(target: target, config: config), positionals: [key, string])
         case .list(let values):
-            select(["setting", "set-multi"], scopeFlags(target: target, config: config), positionals: [key, "--"] + values)
+            select(["setting", "set-multi"], scopeFlags(target: target, config: config), positionals: [key] + values)
         }
     }
 

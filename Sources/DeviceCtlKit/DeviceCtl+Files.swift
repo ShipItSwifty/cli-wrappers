@@ -10,23 +10,23 @@ extension DeviceCtl {
     /// **Mutating**.
     ///
     /// - Parameters:
+    ///   - device: The device's identifier, ECID, serial number, UDID, name, or DNS name.
     ///   - sources: Host paths to transfer, one `--source` each. An empty list builds an argv
     ///     devicectl rejects.
-    ///   - device: The device's identifier, ECID, serial number, UDID, name, or DNS name.
     ///   - domain: The device file domain and its identifier.
     ///   - destination: The device location, relative to the domain (`--destination`).
     ///   - options: The target user and whether to remove existing content.
     public func copyToDevice(
-        sources: [String],
         device: String,
+        sources: [String],
         domain: DeviceCtlFileDomain,
         destination: String? = nil,
         options: DeviceCtlCopyOptions = DeviceCtlCopyOptions()
     ) -> Self {
         var values = ArgumentList()
-        values.repeated("--source", sources)
+        values.attachEach("--source", sources)
         values.append(contentsOf: domain.arguments)
-        values.option("--destination", destination)
+        values.attach("--destination", destination)
         values.append(contentsOf: options.arguments)
         return deviceOperation(["device", "copy", "to"], device: device, values.arguments)
     }
@@ -34,21 +34,21 @@ extension DeviceCtl {
     /// `device copy from`: copies a file or directory from the device.
     ///
     /// - Parameters:
-    ///   - source: The device path, relative to the domain (`--source`).
     ///   - device: The device's identifier, ECID, serial number, UDID, name, or DNS name.
+    ///   - source: The device path, relative to the domain (`--source`).
     ///   - domain: The device file domain and its identifier.
     ///   - destination: The host location to copy to (`--destination`).
     ///   - options: The target user and whether to remove existing content.
     public func copyFromDevice(
-        source: String,
         device: String,
+        source: String,
         domain: DeviceCtlFileDomain,
         destination: String? = nil,
         options: DeviceCtlCopyOptions = DeviceCtlCopyOptions()
     ) -> Self {
-        var values = ArgumentList(["--source", source])
+        var values = ArgumentList(["--source=\(source)"])
         values.append(contentsOf: domain.arguments)
-        values.option("--destination", destination)
+        values.attach("--destination", destination)
         values.append(contentsOf: options.arguments)
         return deviceOperation(["device", "copy", "from"], device: device, values.arguments)
     }
@@ -63,8 +63,8 @@ extension DeviceCtl {
     ///   - displayUniqueID: A display from ``displays(device:stream:)``; devicectl captures the
     ///     primary display without it.
     public func screenshot(device: String, destination: String, displayUniqueID: String? = nil) -> Self {
-        var values = ArgumentList(["--destination", destination])
-        values.option("--display-unique-id", displayUniqueID)
+        var values = ArgumentList(["--destination=\(destination)"])
+        values.attach("--display-unique-id", displayUniqueID)
         return deviceOperation(["device", "capture", "screenshot"], device: device, values.arguments)
     }
 
@@ -90,11 +90,11 @@ extension DeviceCtl {
         duration: Double? = nil,
         wakeDisplay: Bool? = nil
     ) -> Self {
-        var values = ArgumentList(["--destination", destination])
-        values.option("--display-unique-id", displayUniqueID)
-        values.option("--codec", codec?.rawValue)
-        values.option("--mask-policy", maskPolicy?.rawValue)
-        values.option("--duration", duration)
+        var values = ArgumentList(["--destination=\(destination)"])
+        values.attach("--display-unique-id", displayUniqueID)
+        values.attach("--codec", codec?.rawValue)
+        values.attach("--mask-policy", maskPolicy?.rawValue)
+        values.attach("--duration", duration)
         values.toggle("wake-display", wakeDisplay)
         return deviceOperation(["device", "capture", "screenrecording"], device: device, values.arguments)
     }

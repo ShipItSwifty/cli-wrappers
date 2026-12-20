@@ -166,13 +166,16 @@ struct AltoolTests {
                 AltoolAuthentication.password(username: "user@example.com", password: .plain("secret")),
                 ["--username", "user@example.com", "--password", "secret"]
             ),
-            (AltoolAuthentication.apiKey("KEY1234567", issuer: "issuer-uuid"), ["--api-key", "KEY1234567", "--api-issuer", "issuer-uuid"]),
             (
-                AltoolAuthentication.apiKey("KEY1234567", issuer: "issuer-uuid", privateKey: .p8File("AuthKey.p8")),
+                AltoolAuthentication.apiKey("KEY1234567", apiIssuer: "issuer-uuid"),
+                ["--api-key", "KEY1234567", "--api-issuer", "issuer-uuid"]
+            ),
+            (
+                AltoolAuthentication.apiKey("KEY1234567", apiIssuer: "issuer-uuid", privateKey: .p8File("AuthKey.p8")),
                 ["--api-key", "KEY1234567", "--api-issuer", "issuer-uuid", "--p8-file-path", "AuthKey.p8"]
             ),
             (
-                AltoolAuthentication.apiKey("KEY1234567", issuer: "issuer-uuid", privateKey: .authString("KEYDATA"), userSubject: true),
+                AltoolAuthentication.apiKey("KEY1234567", apiIssuer: "issuer-uuid", privateKey: .authString("KEYDATA"), userSubject: true),
                 ["--api-key", "KEY1234567", "--api-issuer", "issuer-uuid", "--auth-string", "KEYDATA", "--api-key-subject", "user"]
             ),
         ]
@@ -187,7 +190,7 @@ struct AltoolTests {
     func optionsPersist() {
         let configured = Self.altool()
             .verbose()
-            .authentication(.apiKey("KEY1234567", issuer: "issuer-uuid"))
+            .authentication(.apiKey("KEY1234567", apiIssuer: "issuer-uuid"))
             .providerPublicID("provider-1")
             .outputFormat(.json)
             .showProgress()
@@ -210,7 +213,7 @@ struct AltoolTests {
     func optionsThatDoNotApply() {
         let configured = Self.altool()
             .verbose()
-            .authentication(.apiKey("KEY1234567", issuer: "issuer-uuid"))
+            .authentication(.apiKey("KEY1234567", apiIssuer: "issuer-uuid"))
             .providerPublicID("provider-1")
             .outputFormat(.json)
         #expect(
@@ -237,8 +240,8 @@ struct AltoolTests {
     @Test("Setters keep the last value and nil or false removes it")
     func settersAreIdempotent() {
         let twice = Self.altool()
-            .authentication(.apiKey("A", issuer: "I"))
-            .authentication(.apiKey("B", issuer: "J"))
+            .authentication(.apiKey("A", apiIssuer: "I"))
+            .authentication(.apiKey("B", apiIssuer: "J"))
             .providerPublicID("p-1")
             .providerPublicID("p-2")
             .outputFormat(.json)
@@ -295,13 +298,20 @@ struct AltoolTests {
         #expect(AltoolAppFilter().arguments.isEmpty)
     }
 
-    @Test("Values with spaces or a leading dash stay single arguments")
-    func awkwardValues() {
+    @Test("Values with spaces stay single arguments")
+    func valuesWithSpaces() {
         #expect(
-            Self.altool().authentication(.password(username: "-user name", password: .plain("-pass word"))).uploadPackage("-My App.ipa")
+            Self.altool().authentication(.password(username: "user name", password: .plain("pass word"))).uploadPackage("My App.ipa")
                 .command().arguments == [
-                    "altool", "--upload-package", "-My App.ipa", "--username", "-user name", "--password", "-pass word",
+                    "altool", "--upload-package", "My App.ipa", "--username", "user name", "--password", "pass word",
                 ])
+    }
+
+    @Test("altool has no option terminator, so a leading-dash file is passed as ./-name, unchanged")
+    func leadingDashPaths() {
+        #expect(
+            Self.altool().validateApp("./-My App.ipa").command().arguments == ["altool", "--validate-app", "./-My App.ipa"])
+        #expect(Self.altool().uploadApp("./-My App.ipa").command().arguments == ["altool", "--upload-app", "-f", "./-My App.ipa"])
     }
 
     @Test("Raw values match altool help")

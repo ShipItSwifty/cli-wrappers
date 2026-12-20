@@ -25,7 +25,14 @@ let calls = XCTrace(context: shell)
 ```
 
 A recording is long-running: it ends when its time limit passes, the launched process exits, or
-`xctrace` receives SIGINT. Start it with `spawn()` or bound it with a timeout.
+`xctrace` receives SIGINT. Start it with `spawn()` or bound it with a timeout. The time limit and
+window are Swift `Duration` values, rendered in whole milliseconds (`10000ms`), the unit both
+`--time-limit` and `--window` accept.
+
+``XCTrace/quiet(_:)`` persists across operations, but `xctrace list` and `xctrace version` reject
+`--quiet`, so ``XCTrace/list(_:)`` and ``XCTrace/version()`` never render it.
+``XCTrace/symbolicate(_:output:dsym:)`` without an `output` rewrites the trace in place, so it is
+**Mutating** then.
 
 Every operation that reads a trace passes it as `--input`. The recording target renders last,
 because everything after `--launch --` belongs to the launched process. Options of `show` that apply
@@ -43,7 +50,6 @@ The wrapper does not decode `xctrace` output.
 ### Recording
 
 - ``XCTraceRecordTarget``
-- ``XCTraceDuration``
 
 ### Reading traces
 

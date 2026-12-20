@@ -8,7 +8,8 @@ manifest values, DEX contents, and resources.
 ``ApkAnalyzer`` builds one `apkanalyzer` operation. ``ApkManifestQuery`` names the value
 ``ApkAnalyzer/manifest(_:query:)`` prints. The global ``ApkAnalyzer/humanReadable(_:)`` option
 persists across operations; selecting an operation replaces the previous one together with its
-``ApkAnalyzer/trailingArguments(_:)``, which go before the APK.
+``ApkAnalyzer/trailingArguments(_:)``, which go before the APK. When an APK's path starts with `-`,
+`--` goes before the APKs.
 
 `apkanalyzer` is a Java program: it needs a JDK, found through `JAVA_HOME` or `PATH` in the shell
 context's environment.

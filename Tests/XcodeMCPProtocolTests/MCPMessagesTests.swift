@@ -5,8 +5,8 @@ import Testing
 
 @Suite("MCPMessages")
 struct MCPMessagesTests {
-    private static func tree(_ message: JSONRPCMessage) throws -> JSONValue {
-        try JSONDecoder().decode(JSONValue.self, from: message.encodedLine())
+    private static func tree(_ message: JSONRPCMessage) throws -> MCPJSONValue {
+        try JSONDecoder().decode(MCPJSONValue.self, from: message.encodedLine())
     }
 
     private static func value<T: Decodable>(_ type: T.Type, _ json: String) throws -> T {
@@ -111,7 +111,7 @@ struct MCPMessagesTests {
         #expect(list.tools[0].outputSchema == ["type": "object"])
         #expect(list.tools[1].meta == nil)
         #expect(list.nextCursor == nil)
-        let encodedTool = try JSONValue(encoding: list.tools[0])
+        let encodedTool = try MCPJSONValue(encoding: list.tools[0])
         #expect(encodedTool["_meta"] == ["anthropic/alwaysLoad": true])
     }
 
@@ -134,7 +134,7 @@ struct MCPMessagesTests {
                 .other(["type": "text"]),
             ])
         #expect(
-            try JSONValue(encoding: items) == [
+            try MCPJSONValue(encoding: items) == [
                 ["type": "text", "text": "hello"],
                 ["type": "image", "data": "iVBORw0=", "mimeType": "image/png"],
                 ["type": "audio", "data": "AAA=", "mimeType": "audio/wav"],
@@ -175,6 +175,6 @@ struct MCPMessagesTests {
     @Test("Protocol versions match the ones Xcode 27.3 names")
     func versions() throws {
         #expect([MCPProtocolVersion.v20241105, .v20250326, .v20250618].map(\.rawValue) == ["2024-11-05", "2025-03-26", "2025-06-18"])
-        #expect(try JSONValue(encoding: MCPProtocolVersion.v20250326) == "2025-03-26")
+        #expect(try MCPJSONValue(encoding: MCPProtocolVersion.v20250326) == "2025-03-26")
     }
 }

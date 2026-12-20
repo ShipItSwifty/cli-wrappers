@@ -64,8 +64,12 @@ public enum PlutilValue: Sendable, Equatable, Hashable {
     case xml(String)
     /// A JSON fragment for a compound value.
     case json(String)
+    /// An empty array (`-array`).
+    case emptyArray
+    /// An empty dictionary (`-dictionary`).
+    case emptyDictionary
 
-    /// The `-<type> <value>` arguments this value renders.
+    /// The `-<type> [<value>]` arguments this value renders.
     public var arguments: [String] {
         switch self {
         case .bool(let value):
@@ -84,25 +88,22 @@ public enum PlutilValue: Sendable, Equatable, Hashable {
             ["-xml", value]
         case .json(let value):
             ["-json", value]
+        case .emptyArray:
+            ["-array"]
+        case .emptyDictionary:
+            ["-dictionary"]
         }
     }
 }
 
-/// An empty property list collection accepted by `plutil -insert`.
-public enum PlutilEmptyCollection: String, Sendable, Equatable, Hashable, CaseIterable {
-    /// An empty array.
-    case array
-    /// An empty dictionary.
-    case dictionary
-}
-
-/// The destination for a converted property list.
-public enum PlutilConversionOutput: Sendable, Equatable, Hashable {
-    /// Replaces the input file with its converted representation.
+/// Where `plutil` writes the result of a conversion, an extraction, or an edit.
+public enum PlutilOutput: Sendable, Equatable, Hashable {
+    /// **Mutating**: writes the result over the input file. Renders no `-o`, which is `plutil`'s
+    /// default for every verb but `-extract … raw`.
     case replaceInput
-    /// Writes the converted property list to a file.
+    /// `-o <path>`: writes the result to a file and leaves the input unchanged.
     case file(String)
-    /// Writes the converted property list to standard output.
+    /// `-o -`: writes the result to standard output and leaves the input unchanged.
     case standardOutput
 
     /// The `-o <path>` arguments this destination renders; none when the input is replaced.
@@ -166,8 +167,8 @@ public struct Plutil: RunnableCommandFamily {
         select(.lint(paths))
     }
 
-    /// **Mutating**: `plutil -convert <format> [-o <output>] [-r] -- <path>`: converts a property
-    /// list to another representation.
+    /// `plutil -convert <format> [-o <output>] [-r] -- <path>`: converts a property list to another
+    /// representation. **Mutating** with ``PlutilOutput/replaceInput``, the default.
     ///
     /// - Parameters:
     ///   - path: The property list to convert.
@@ -177,31 +178,37 @@ public struct Plutil: RunnableCommandFamily {
     public func convert(
         _ path: String,
         to format: PlutilConversionFormat,
-        output: PlutilConversionOutput = .replaceInput,
+        output: PlutilOutput = .replaceInput,
         prettyPrinted: Bool = false
     ) -> Self {
         select(.convert(path: path, format: format, output: output, prettyPrinted: prettyPrinted))
     }
 
-    /// `plutil -extract <keyPath> <format> [-expect <type>] -- <path>`: extracts a value as a
-    /// standalone property list, optionally asserting its type.
+    /// `plutil -extract <keyPath> <format> [-expect <type>] [-o <output>] -- <path>`: extracts a
+    /// value as a standalone property list, optionally asserting its type.
+    ///
+    /// Like the edit verbs, `plutil -extract` overwrites its input with the result unless `-o` says
+    /// otherwise, so `output` is required: pass ``PlutilOutput/standardOutput`` to read the value.
+    /// **Mutating** with ``PlutilOutput/replaceInput``.
     ///
     /// - Parameters:
     ///   - keyPath: The key path of the value.
     ///   - format: The representation to write.
     ///   - expectedType: Fail unless the value has this type (`-expect`).
     ///   - path: The property list to read.
+    ///   - output: Where the extracted property list goes.
     public func extract(
         _ keyPath: String,
         as format: PlutilExtractionFormat,
         expectedType: PlutilValueType? = nil,
-        path: String
+        path: String,
+        output: PlutilOutput
     ) -> Self {
-        select(.extract(keyPath: keyPath, format: format.rawValue, expectedType: expectedType, path: path))
+        select(.extract(keyPath: keyPath, format: format, expectedType: expectedType, path: path, output: output))
     }
 
-    /// `plutil -extract <keyPath> raw [-expect <type>] [-n] -- <path>`: extracts the unencapsulated
-    /// representation of a value.
+    /// `plutil -extract <keyPath> raw [-expect <type>] [-n] -- <path>`: prints the unencapsulated
+    /// representation of a value to standard output.
     ///
     /// - Parameters:
     ///   - keyPath: The key path of the value.
@@ -223,33 +230,51 @@ public struct Plutil: RunnableCommandFamily {
             ))
     }
 
-    /// **Mutating**: `plutil -insert <keyPath> -<type> <value> -- <path>`: inserts a typed value at a
-    /// key path that does not already exist.
-    public func insert(_ value: PlutilValue, at keyPath: String, path: String) -> Self {
-        select(.insert(keyPath: keyPath, value: value, path: path, append: false))
+    /// `plutil -insert <keyPath> -<type> [<value>] [-append] [-o <output>] -- <path>`: inserts a typed
+    /// value at a key path that does not already exist, or appends it to the array there.
+    /// **Mutating** with ``PlutilOutput/replaceInput``, the default.
+    ///
+    /// - Parameters:
+    ///   - value: The value to insert; ``PlutilValue/emptyArray`` and
+    ///     ``PlutilValue/emptyDictionary`` insert an empty collection.
+    ///   - keyPath: The key path to insert at. A numeric last component inserts into an array at
+    ///     that index.
+    ///   - path: The property list to edit.
+    ///   - append: Append `value` to the array at `keyPath` instead (`-append`).
+    ///   - output: Where the edited property list goes; by default it replaces the input file.
+    public func insert(
+        _ value: PlutilValue,
+        at keyPath: String,
+        path: String,
+        append: Bool = false,
+        output: PlutilOutput = .replaceInput
+    ) -> Self {
+        select(.insert(keyPath: keyPath, value: value, path: path, append: append, output: output))
     }
 
-    /// **Mutating**: `plutil -insert <keyPath> -<type> <value> -append -- <path>`: appends a typed
-    /// value to the array at a key path.
-    public func append(_ value: PlutilValue, toArrayAt keyPath: String, path: String) -> Self {
-        select(.insert(keyPath: keyPath, value: value, path: path, append: true))
+    /// `plutil -replace <keyPath> -<type> [<value>] [-o <output>] -- <path>`: replaces the value at
+    /// a key path, or inserts it when the key path does not exist. **Mutating** with
+    /// ``PlutilOutput/replaceInput``, the default.
+    ///
+    /// - Parameters:
+    ///   - value: The new value; ``PlutilValue/emptyArray`` and ``PlutilValue/emptyDictionary``
+    ///     store an empty collection.
+    ///   - keyPath: The key path to replace.
+    ///   - path: The property list to edit.
+    ///   - output: Where the edited property list goes; by default it replaces the input file.
+    public func replace(_ value: PlutilValue, at keyPath: String, path: String, output: PlutilOutput = .replaceInput) -> Self {
+        select(.replace(keyPath: keyPath, value: value, path: path, output: output))
     }
 
-    /// **Mutating**: `plutil -insert <keyPath> -array|-dictionary -- <path>`: inserts an empty
-    /// collection at a key path that does not already exist.
-    public func insertEmpty(_ collection: PlutilEmptyCollection, at keyPath: String, path: String) -> Self {
-        select(.insertEmpty(keyPath: keyPath, collection: collection, path: path))
-    }
-
-    /// **Mutating**: `plutil -replace <keyPath> -<type> <value> -- <path>`: replaces the value at a
-    /// key path, or inserts it when the key path does not exist.
-    public func replace(_ value: PlutilValue, at keyPath: String, path: String) -> Self {
-        select(.replace(keyPath: keyPath, value: value, path: path))
-    }
-
-    /// **Mutating**: `plutil -remove <keyPath> -- <path>`: removes the value at a key path.
-    public func remove(_ keyPath: String, path: String) -> Self {
-        select(.remove(keyPath: keyPath, path: path))
+    /// `plutil -remove <keyPath> [-o <output>] -- <path>`: removes the value at a key path.
+    /// **Mutating** with ``PlutilOutput/replaceInput``, the default.
+    ///
+    /// - Parameters:
+    ///   - keyPath: The key path to remove.
+    ///   - path: The property list to edit.
+    ///   - output: Where the edited property list goes; by default it replaces the input file.
+    public func remove(_ keyPath: String, path: String, output: PlutilOutput = .replaceInput) -> Self {
+        select(.remove(keyPath: keyPath, path: path, output: output))
     }
 
     // MARK: - Escape hatches
@@ -295,18 +320,12 @@ public struct Plutil: RunnableCommandFamily {
 extension Plutil {
     private enum Operation: Sendable {
         case lint([String])
-        case convert(
-            path: String,
-            format: PlutilConversionFormat,
-            output: PlutilConversionOutput,
-            prettyPrinted: Bool
-        )
-        case extract(keyPath: String, format: String, expectedType: PlutilValueType?, path: String)
+        case convert(path: String, format: PlutilConversionFormat, output: PlutilOutput, prettyPrinted: Bool)
+        case extract(keyPath: String, format: PlutilExtractionFormat, expectedType: PlutilValueType?, path: String, output: PlutilOutput)
         case extractRaw(keyPath: String, expectedType: PlutilValueType?, path: String, omitTrailingNewline: Bool)
-        case insert(keyPath: String, value: PlutilValue, path: String, append: Bool)
-        case insertEmpty(keyPath: String, collection: PlutilEmptyCollection, path: String)
-        case replace(keyPath: String, value: PlutilValue, path: String)
-        case remove(keyPath: String, path: String)
+        case insert(keyPath: String, value: PlutilValue, path: String, append: Bool, output: PlutilOutput)
+        case replace(keyPath: String, value: PlutilValue, path: String, output: PlutilOutput)
+        case remove(keyPath: String, path: String, output: PlutilOutput)
         case custom([String])
 
         /// The arguments that precede the `--` separator.
@@ -319,26 +338,29 @@ extension Plutil {
                 args.append(contentsOf: output.arguments)
                 args.flag("-r", prettyPrinted)
                 return args.arguments
-            case .extract(let keyPath, let format, let expectedType, _):
-                var args = ArgumentList(["-extract", keyPath, format])
+            case .extract(let keyPath, let format, let expectedType, _, let output):
+                var args = ArgumentList(["-extract", keyPath, format.rawValue])
                 args.option("-expect", expectedType?.rawValue)
+                args.append(contentsOf: output.arguments)
                 return args.arguments
             case .extractRaw(let keyPath, let expectedType, _, let omitTrailingNewline):
                 var args = ArgumentList(["-extract", keyPath, "raw"])
                 args.option("-expect", expectedType?.rawValue)
                 args.flag("-n", omitTrailingNewline)
                 return args.arguments
-            case .insert(let keyPath, let value, _, let append):
+            case .insert(let keyPath, let value, _, let append, let output):
                 var args = ArgumentList(["-insert", keyPath])
                 args.append(contentsOf: value.arguments)
                 args.flag("-append", append)
+                args.append(contentsOf: output.arguments)
                 return args.arguments
-            case .insertEmpty(let keyPath, let collection, _):
-                return ["-insert", keyPath, "-\(collection.rawValue)"]
-            case .replace(let keyPath, let value, _):
-                return ["-replace", keyPath] + value.arguments
-            case .remove(let keyPath, _):
-                return ["-remove", keyPath]
+            case .replace(let keyPath, let value, _, let output):
+                var args = ArgumentList(["-replace", keyPath])
+                args.append(contentsOf: value.arguments)
+                args.append(contentsOf: output.arguments)
+                return args.arguments
+            case .remove(let keyPath, _, let output):
+                return ["-remove", keyPath] + output.arguments
             case .custom(let arguments):
                 return arguments
             }
@@ -349,8 +371,8 @@ extension Plutil {
             switch self {
             case .lint(let paths):
                 paths
-            case .convert(let path, _, _, _), .extract(_, _, _, let path), .extractRaw(_, _, let path, _),
-                .insert(_, _, let path, _), .insertEmpty(_, _, let path), .replace(_, _, let path), .remove(_, let path):
+            case .convert(let path, _, _, _), .extract(_, _, _, let path, _), .extractRaw(_, _, let path, _),
+                .insert(_, _, let path, _, _), .replace(_, _, let path, _), .remove(_, let path, _):
                 [path]
             case .custom:
                 nil

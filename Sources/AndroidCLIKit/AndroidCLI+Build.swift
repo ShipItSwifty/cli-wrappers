@@ -14,7 +14,7 @@ extension AndroidCLI {
     ///   - buildArguments: Arguments passed verbatim to the build system after `--`, e.g.
     ///     `["--offline"]`.
     public func build(reference: AndroidCLIBuildReference? = nil, buildArguments: [String] = []) -> Self {
-        operation(["build"] + (reference.map { [$0.rawValue] } ?? []), passthrough: buildArguments)
+        operation(["build"] + (reference?.arguments ?? []), passthrough: buildArguments)
     }
 
     /// `android analyze [--analysis=<categories>] [--format=<format>] <path>…` — Report build,
@@ -55,9 +55,7 @@ extension AndroidCLI {
         var args = ArgumentList(["preview", "list"])
         args.flag("--all", all)
         args.equalsOption("--format", format?.rawValue)
-        if let reference {
-            args.append(reference.rawValue)
-        }
+        args.append(contentsOf: reference?.arguments ?? [])
         return operation(args.arguments, passthrough: buildArguments)
     }
 
@@ -92,9 +90,7 @@ extension AndroidCLI {
         args.equalsOption("--output", output)
         args.flag("--daemon", daemon)
         args.equalsOption("--format", format?.rawValue)
-        if let reference {
-            args.append(reference.rawValue)
-        }
+        args.append(contentsOf: reference?.arguments ?? [])
         return operation(args.arguments, passthrough: buildArguments)
     }
 }
@@ -122,7 +118,8 @@ public struct AndroidCLIBuildReference: Sendable, Equatable, Hashable {
     }
 
     /// Creates a reference from its parts. The `?` separator is added whenever `system` or `path`
-    /// is set, because without it the tool reads the whole reference as a target.
+    /// is set, because without it the tool reads the whole reference as a target. With no parts the
+    /// reference is empty and renders no argument.
     ///
     /// - Parameters:
     ///   - system: The build system to use instead of the one detected from the workspace.
@@ -137,6 +134,12 @@ public struct AndroidCLIBuildReference: Sendable, Equatable, Hashable {
             let scheme = system.map { "\($0.rawValue)://" } ?? ""
             self.rawValue = scheme + (path ?? "") + "?" + (target ?? "")
         }
+    }
+
+    /// The reference as an argument, or none when ``rawValue`` is empty, so the tool falls back to
+    /// the workspace in the current directory instead of receiving an empty argument.
+    public var arguments: [String] {
+        rawValue.isEmpty ? [] : [rawValue]
     }
 }
 

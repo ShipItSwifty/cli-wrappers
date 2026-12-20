@@ -27,11 +27,13 @@ let set = XcodeProjCLI(context: shell)
 This produces the following command.
 
 ```text
-xcrun xcodeproj setting set-multi --project /tmp/ExampleApp/ExampleApp.xcodeproj --target ExampleApp OTHER_LDFLAGS -- -ObjC -lz
+xcrun xcodeproj setting set-multi --project /tmp/ExampleApp/ExampleApp.xcodeproj --target ExampleApp -- OTHER_LDFLAGS -ObjC -lz
 ```
 
-`xcodeproj` prints human-readable text only, so the wrapper decodes none of its output. Operations
-that change the project file are marked **Mutating** in their documentation.
+Every operation's positionals follow a `--`, after its flags and any
+``XcodeProjCLI/trailingArguments(_:)``, so a name, path, or value that starts with `-` stays a
+positional. `xcodeproj` prints human-readable text only, so the wrapper decodes none of its output.
+Operations that change the project file are marked **Mutating** in their documentation.
 
 ## Topics
 

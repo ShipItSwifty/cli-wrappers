@@ -130,14 +130,14 @@ extension XcodeMCPTools {
                 /// `byLocale`: counts per locale; absent for `extraction`.
                 public var byLocale: [LocaleCounts]?
                 /// `catalogCounts`: key counts per bucket label (for example `translation.new`), as sent; a label is a ``StringCatalogRead/query``.
-                public var catalogCounts: JSONValue?
+                public var catalogCounts: MCPJSONValue?
                 /// `filePath`.
                 public var filePath: String
 
                 /// An item of `byLocale`.
                 public struct LocaleCounts: Sendable, Hashable, Decodable {
                     /// `counts`: key counts per bucket label, as sent.
-                    public var counts: JSONValue
+                    public var counts: MCPJSONValue
                     /// `localeIdentifier`.
                     public var localeIdentifier: String
                 }
@@ -287,7 +287,7 @@ extension XcodeMCPTools {
             /// An item of `metadata`.
             public struct StringMetadata: Sendable, Hashable, Decodable {
                 /// `appearances`.
-                public var appearances: [JSONValue]?
+                public var appearances: [MCPJSONValue]?
                 /// `comment`.
                 public var comment: String?
                 /// `extractionState`.
@@ -305,11 +305,11 @@ extension XcodeMCPTools {
                 /// `symbolUnavailableReason`.
                 public var symbolUnavailableReason: String?
                 /// `translation`: the translation, as sent.
-                public var translation: JSONValue?
+                public var translation: MCPJSONValue?
                 /// `translationStates`.
                 public var translationStates: [String]?
                 /// `usageLocations`.
-                public var usageLocations: [JSONValue]?
+                public var usageLocations: [MCPJSONValue]?
                 /// `validationIssues`.
                 public var validationIssues: [XcodeMCPTools.StringCatalogValidationIssue]?
             }
@@ -360,7 +360,7 @@ extension XcodeMCPTools {
         /// The structured result of `StringCatalogTranslationContext`.
         public struct Output: Sendable, Hashable, Decodable {
             /// `appearances`.
-            public var appearances: [JSONValue]?
+            public var appearances: [MCPJSONValue]?
             /// `comment`.
             public var comment: String?
             /// `isStringSet`.
@@ -372,7 +372,7 @@ extension XcodeMCPTools {
             /// `shouldTranslate`.
             public var shouldTranslate: Bool
             /// `similarStrings`.
-            public var similarStrings: [JSONValue]
+            public var similarStrings: [MCPJSONValue]
             /// `sourcePluralCasesToAdd`.
             public var sourcePluralCasesToAdd: [String]?
             /// `sourceValues`: the text to translate.
@@ -380,11 +380,11 @@ extension XcodeMCPTools {
             /// `supportedDevices`.
             public var supportedDevices: [String]?
             /// `translations`.
-            public var translations: [JSONValue]
+            public var translations: [MCPJSONValue]
             /// `usageDataUnavailable`.
             public var usageDataUnavailable: String?
             /// `usageLocations`.
-            public var usageLocations: [JSONValue]
+            public var usageLocations: [MCPJSONValue]
         }
     }
 

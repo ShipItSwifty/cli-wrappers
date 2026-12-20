@@ -8,9 +8,10 @@ internal import WrapperSupport
 /// or ``analyze(_:compilerLogPath:compileCommands:)``. Options stay configured when another
 /// subcommand is selected, in either call order, and render after `lint` or `analyze` (and after
 /// the arguments of ``custom(_:)``), never for the other subcommands. Options only one subcommand
-/// takes are parameters of its method. Paths, `--config` files and the default `.swiftlint.yml`
-/// resolve against the process working directory, so set that (`workingDirectory(_:)` from
-/// `CommandFamily`) to lint another directory.
+/// takes are parameters of its method. The paths of `lint` and `analyze` render last, after a
+/// `--`, so a path that starts with `-` stays a path. Paths, `--config` files and the default
+/// `.swiftlint.yml` resolve against the process working directory, so set that
+/// (`workingDirectory(_:)` from `CommandFamily`) to lint another directory.
 ///
 /// ```swift
 /// let output = try await SwiftLint(context: shell)
@@ -66,7 +67,7 @@ public struct SwiftLint: RunnableCommandFamily {
 
     // MARK: - Operations
 
-    /// `swiftlint lint [<options>] [<paths>…]`: lints files and prints violations. With
+    /// `swiftlint lint [<options>] [-- <paths>…]`: lints files and prints violations. With
     /// ``SwiftLintOption/fix(format:)`` configured it also corrects them, so the run then
     /// **mutates** the linted files.
     ///
@@ -100,7 +101,7 @@ public struct SwiftLint: RunnableCommandFamily {
         return select(.lintOrAnalyze(subcommand: "lint", ownOptions: args.arguments, paths: paths))
     }
 
-    /// `swiftlint analyze [<options>] [<paths>…]`: runs the analyzer rules, which need the compiler
+    /// `swiftlint analyze [<options>] [-- <paths>…]`: runs the analyzer rules, which need the compiler
     /// invocations from a full `xcodebuild` log or a compilation database. With
     /// ``SwiftLintOption/fix(format:)`` configured it also corrects violations, so the run then
     /// **mutates** the analyzed files.
@@ -253,8 +254,9 @@ public struct SwiftLint: RunnableCommandFamily {
         select(.custom(arguments))
     }
 
-    /// Sets raw arguments placed after the subcommand, its options, and its paths, replacing earlier
-    /// ones, for a flag this wrapper does not model. Selecting another subcommand drops them.
+    /// Sets raw arguments placed after the subcommand and its options, and before the `--` that
+    /// precedes the paths of `lint` and `analyze`, replacing earlier ones, for a flag this wrapper
+    /// does not model. Selecting another subcommand drops them.
     public func trailingArguments(_ arguments: [String]) -> Self {
         modified(self) { $0.spec.trailingArguments = arguments }
     }
@@ -268,7 +270,7 @@ public struct SwiftLint: RunnableCommandFamily {
                 args.append(subcommand)
                 args.append(contentsOf: options.flatMap(\.arguments))
                 args.append(contentsOf: ownOptions)
-                args.append(contentsOf: paths)
+                built.passthroughArguments = paths
             case .plain(let arguments):
                 args.append(contentsOf: arguments)
             case .custom(let arguments):
@@ -291,7 +293,8 @@ public struct SwiftLint: RunnableCommandFamily {
 
 extension SwiftLint {
     private enum Operation: Sendable {
-        /// `lint` or `analyze`: takes the configured options, then its own options, then paths.
+        /// `lint` or `analyze`: takes the configured options, then its own options, then `--` and
+        /// the paths.
         case lintOrAnalyze(subcommand: String, ownOptions: [String], paths: [String])
         /// A subcommand that takes none of the configured options, with its own arguments.
         case plain([String])

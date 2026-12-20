@@ -15,8 +15,11 @@ lookup on every call.
 
 The output options (`--json-output`, `--timeout`, `--quiet`, `--verbose`,
 `--omit-deprecated-fields-in-json`, `--log-output`) persist across operations. Every positional
-(an app path, a bundle identifier and the app's arguments, a URL, profile paths) follows a `--`, so a
-value that starts with a dash stays a positional.
+(an app path, a bundle identifier and the app's arguments, a URL, profile paths) follows a `--`, and
+every option value is attached to its option as one `--name=value` argument, so a value that starts
+with a dash (a device named `-Lab`, a latitude of `-33.8`) is never read as an option.
+
+Every operation that addresses a device takes `device:` as its first parameter.
 
 ``DeviceCtl/displays(device:stream:)`` has a typed result, ``DeviceCtlDisplays``, for its JSON output. The
 `--stream` form prints human-readable text instead, which it does not decode.

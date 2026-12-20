@@ -10,6 +10,11 @@ import XcrunKit
 /// launcher and the shared configuration. List parameters (`languages`, `stringsdata`) repeat
 /// their flag once per value.
 ///
+/// `xcstringstool` reads a separate value that starts with `-` as another flag, so every option
+/// with a value renders as one `--name=value` argument, and the files an operation acts on follow
+/// a `--` after every option and the ``trailingArguments(_:)``. A file or directory whose name starts
+/// with a dash is still read as a file.
+///
 /// ```swift
 /// let output = try await XCStringsTool(context: shell)
 ///     .compile("Localizable.xcstrings", outputDirectory: "build/strings", dryRun: true)
@@ -49,16 +54,16 @@ public struct XCStringsTool: RunnableCommandFamily {
 
     // MARK: - Operations
 
-    /// `xcstringstool print <path>`: prints every string key in a string catalog.
+    /// `xcstringstool print -- <path>`: prints every string key in a string catalog.
     ///
     /// - Parameter path: The `.xcstrings` file to read.
     public func printKeys(_ path: String) -> Self {
-        operation(["print", path])
+        operation(["print"], files: [path])
     }
 
-    /// `xcstringstool compile <path> --output-directory <dir> [--format <format>]
-    /// [--language <language>]… [--serialization-format <format>] [--dry-run]`: produces the
-    /// `.strings` and `.stringsdict` build products of a string catalog.
+    /// `xcstringstool compile --output-directory=<dir> [--format=<format>] [--language=<language>]…
+    /// [--serialization-format=<format>] [--dry-run] -- <path>`: produces the `.strings` and
+    /// `.stringsdict` build products of a string catalog.
     ///
     /// - Parameters:
     ///   - path: The `.xcstrings` file to compile.
@@ -78,18 +83,22 @@ public struct XCStringsTool: RunnableCommandFamily {
         serializationFormat: XCStringsSerializationFormat? = nil,
         dryRun: Bool = false
     ) -> Self {
-        var values = ArgumentList(["compile", path])
-        values.option("--output-directory", outputDirectory)
-        values.option("--format", format?.rawValue)
-        values.repeated("--language", languages)
-        values.option("--serialization-format", serializationFormat?.rawValue)
+        var values = ArgumentList(["compile"])
+        values.equalsOption("--output-directory", outputDirectory)
+        values.equalsOption("--format", format?.rawValue)
+        for language in languages {
+            values.equalsOption("--language", language)
+        }
+        values.equalsOption("--serialization-format", serializationFormat?.rawValue)
         values.flag("--dry-run", dryRun)
-        return operation(values.arguments)
+        return operation(values.arguments, files: [path])
     }
 
-    /// **Mutating**: `xcstringstool sync <catalog>… --stringsdata <file>…
-    /// [--skip-marking-strings-stale]`: updates string catalogs in place from the strings the
-    /// `.stringsdata` files list.
+    /// **Mutating**: `xcstringstool sync --stringsdata=<file>… [--skip-marking-strings-stale] --
+    /// <catalog>…`: updates string catalogs in place from the strings the `.stringsdata` files list.
+    ///
+    /// xcstringstool requires at least one catalog and one `.stringsdata` file, and reports a
+    /// missing argument when either list is empty.
     ///
     /// - Parameters:
     ///   - catalogs: The `.xcstrings` files to merge into.
@@ -99,13 +108,14 @@ public struct XCStringsTool: RunnableCommandFamily {
     ///     of marking them stale or removing them (`--skip-marking-strings-stale`).
     public func sync(_ catalogs: [String], stringsdata: [String], skipMarkingStringsStale: Bool = false) -> Self {
         var values = ArgumentList(["sync"])
-        values.append(contentsOf: catalogs)
-        values.repeated("--stringsdata", stringsdata)
+        for file in stringsdata {
+            values.equalsOption("--stringsdata", file)
+        }
         values.flag("--skip-marking-strings-stale", skipMarkingStringsStale)
-        return operation(values.arguments)
+        return operation(values.arguments, files: catalogs)
     }
 
-    /// `xcstringstool extract <options> <source-file>… --output-directory <dir>`: extracts
+    /// `xcstringstool extract <options> --output-directory=<dir> -- <source-file>…`: extracts
     /// localizable strings from source files with lightweight parsing, without the compiler.
     ///
     /// Writes into `outputDirectory`; with ``XCStringsExtractOption/outputFormat(_:)`` set to
@@ -121,12 +131,11 @@ public struct XCStringsTool: RunnableCommandFamily {
         for option in options {
             values.append(contentsOf: option.arguments)
         }
-        values.append(contentsOf: sourceFiles)
-        values.option("--output-directory", outputDirectory)
-        return operation(values.arguments)
+        values.equalsOption("--output-directory", outputDirectory)
+        return operation(values.arguments, files: sourceFiles)
     }
 
-    /// `xcstringstool generate-symbols <path> --output-directory <dir> --language <language>…`:
+    /// `xcstringstool generate-symbols --output-directory=<dir> --language=<language>… -- <path>`:
     /// generates code symbols for the manually defined strings of a catalog. A catalog without such
     /// strings produces an empty file.
     ///
@@ -134,17 +143,19 @@ public struct XCStringsTool: RunnableCommandFamily {
     ///   - path: The `.xcstrings` file to generate symbols for.
     ///   - outputDirectory: The directory to place output files in.
     ///   - languages: The languages to generate symbols in, one `--language` per value.
-    ///     xcstringstool requires at least one.
+    ///     xcstringstool requires at least one and reports a missing argument for an empty list.
     public func generateSymbols(_ path: String, outputDirectory: String, languages: [XCStringsSymbolLanguage]) -> Self {
-        var values = ArgumentList(["generate-symbols", path])
-        values.option("--output-directory", outputDirectory)
-        values.repeated("--language", languages.map(\.rawValue))
-        return operation(values.arguments)
+        var values = ArgumentList(["generate-symbols"])
+        values.equalsOption("--output-directory", outputDirectory)
+        for language in languages {
+            values.equalsOption("--language", language.rawValue)
+        }
+        return operation(values.arguments, files: [path])
     }
 
-    /// `xcstringstool installloc <input-directory> --output-directory <dir> [--no-binary]
-    /// [--no-xcstrings-sources] [--languages <language>]…`: copies the string catalogs and the
-    /// contents of `.lproj` directories from one directory to another, compiling them on the way.
+    /// `xcstringstool installloc --output-directory=<dir> [--no-binary] [--no-xcstrings-sources]
+    /// [--languages=<language>]… -- <input-directory>`: copies the string catalogs and the contents
+    /// of `.lproj` directories from one directory to another, compiling them on the way.
     ///
     /// - Parameters:
     ///   - inputDirectory: The source directory.
@@ -162,12 +173,14 @@ public struct XCStringsTool: RunnableCommandFamily {
         xcstringsSources: Bool = true,
         languages: [String] = []
     ) -> Self {
-        var values = ArgumentList(["installloc", inputDirectory])
-        values.option("--output-directory", outputDirectory)
+        var values = ArgumentList(["installloc"])
+        values.equalsOption("--output-directory", outputDirectory)
         values.flag("--no-binary", !binary)
         values.flag("--no-xcstrings-sources", !xcstringsSources)
-        values.repeated("--languages", languages)
-        return operation(values.arguments)
+        for language in languages {
+            values.equalsOption("--languages", language)
+        }
+        return operation(values.arguments, files: [inputDirectory])
     }
 
     // MARK: - Decoders
@@ -186,13 +199,17 @@ public struct XCStringsTool: RunnableCommandFamily {
 
     // MARK: - Escape hatches
 
-    /// Selects an operation this wrapper does not model. `arguments` replace the current operation.
+    /// Selects an operation this wrapper does not model. `arguments` replace the current operation
+    /// and are passed as given, with no `--` added.
     public func custom(_ arguments: [String]) -> Self {
-        operation(arguments)
+        operation(arguments, files: [])
     }
 
-    /// Sets raw arguments placed after the selected operation's own, replacing earlier ones, for a
-    /// flag this wrapper does not model. Selecting another operation drops them.
+    /// Sets raw arguments placed after the selected operation's own options, replacing earlier
+    /// ones, for a flag this wrapper does not model. Selecting another operation drops them.
+    ///
+    /// For a modelled operation they go before the `--` that precedes its files, so they are read
+    /// as options. Pass a value that may start with a dash in the same argument, as `--name=value`.
     public func trailingArguments(_ arguments: [String]) -> Self {
         modified(self) { $0.spec.trailingArguments = arguments }
     }
@@ -202,7 +219,10 @@ public struct XCStringsTool: RunnableCommandFamily {
         spec.command()
     }
 
-    private func operation(_ values: [String]) -> Self {
-        modified(self) { $0.spec.select(values) }
+    private func operation(_ values: [String], files: [String]) -> Self {
+        modified(self) {
+            $0.spec.select(values)
+            $0.spec.passthroughArguments = files
+        }
     }
 }

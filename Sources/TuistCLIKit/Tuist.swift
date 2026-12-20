@@ -12,8 +12,15 @@ internal import WrapperSupport
 /// ```swift
 /// let install = try await Tuist(context: shell).path("ExampleApp").install().run()
 /// let generate = try await Tuist(context: shell).path("ExampleApp").generate(open: false).run()
-/// let tests = try await Tuist(context: shell).xcodebuildTest(arguments: ["-scheme", "ExampleApp"]).run()
+/// let tests = try await Tuist(context: shell).xcodebuildTest(xcodebuildArguments: ["-scheme", "ExampleApp"]).run()
 /// ```
+///
+/// `tuist test`, `tuist build`, and `tuist generate` are command groups whose default subcommand is
+/// `run`, so ``test(scheme:testPlan:options:xcodebuildArguments:)``, ``build(scheme:clean:)``, and
+/// ``generate(open:binaryCache:focusTargets:cacheProfile:destination:)`` render `run` explicitly: a
+/// scheme or focus target named like another subcommand of the group, such as `list` or `xcode`,
+/// then stays a scheme or target. This needs Tuist 4.136 or later, the first release with all
+/// three `run` subcommands.
 ///
 /// Commands that manage Tuist accounts, organizations, projects, tokens, runners, sandboxes, or the
 /// server's build and test dashboards are not modelled; select them with ``custom(_:)``.
@@ -123,9 +130,9 @@ public struct Tuist: RunnableCommandFamily {
         return select(Operation(leading: args.arguments, shared: [.path], tail: swiftPackageArguments))
     }
 
-    /// **Mutating**: `tuist generate [--open | --no-open] [--binary-cache | --no-binary-cache]
+    /// **Mutating**: `tuist generate run [--open | --no-open] [--binary-cache | --no-binary-cache]
     /// [--cache-profile <profile>] [--destination <destination>] [<focusTargets>…]`: generates the
-    /// Xcode workspace.
+    /// Xcode workspace. Needs Tuist 4.136 or later.
     ///
     /// - Parameters:
     ///   - open: Open the generated project in Xcode (`--open`) or not (`--no-open`); `nil` keeps
@@ -145,7 +152,7 @@ public struct Tuist: RunnableCommandFamily {
         cacheProfile: TuistCacheProfile? = nil,
         destination: TuistCacheDestination? = nil
     ) -> Self {
-        var args = ArgumentList(["generate"])
+        var args = ArgumentList(["generate", "run"])
         args.toggle("open", open)
         args.toggle("binary-cache", binaryCache)
         args.option("--cache-profile", cacheProfile?.rawValue)
@@ -228,25 +235,26 @@ public struct Tuist: RunnableCommandFamily {
 
     // MARK: - Build, test, and run
 
-    /// `tuist build [--clean] [<scheme>]`: builds the project.
+    /// `tuist build run [--clean] [<scheme>]`: builds the project. Needs Tuist 4.134 or later.
     ///
-    /// Tuist deprecates and hides `tuist build` in favour of `tuist xcodebuild build`
-    /// (``xcodebuildBuild(arguments:runReportPath:)``), so this method models no further flags.
+    /// Tuist deprecates and hides `tuist build run` in favour of `tuist xcodebuild build`
+    /// (``xcodebuildBuild(xcodebuildArguments:runReportPath:)``), so this method models no further
+    /// flags.
     ///
     /// - Parameters:
     ///   - scheme: The scheme to build; every buildable scheme when `nil`.
     ///   - clean: Clean the project before building (`--clean`).
     public func build(scheme: String? = nil, clean: Bool = false) -> Self {
-        var args = ArgumentList(["build"])
+        var args = ArgumentList(["build", "run"])
         args.flag("--clean", clean)
         return select(
             Operation(leading: args.arguments, shared: [.path, .configuration, .platform, .destination], tail: scheme.map { [$0] } ?? []))
     }
 
-    /// `tuist test [<scheme>] [--test-plan <name>] [<options>…] [-- <xcodebuildArguments>…]`: tests
-    /// the project.
+    /// `tuist test run [<scheme>] [--test-plan <name>] [<options>…] [-- <xcodebuildArguments>…]`:
+    /// tests the project. Needs Tuist 4.131 or later.
     ///
-    /// The scheme renders right after `test`, because `--test-targets`, `--skip-test-targets`,
+    /// The scheme renders right after `test run`, because `--test-targets`, `--skip-test-targets`,
     /// `--filter-configurations`, and `--skip-configurations` take every value up to the next
     /// option.
     ///
@@ -262,7 +270,7 @@ public struct Tuist: RunnableCommandFamily {
         options: TuistTestOptions = TuistTestOptions(),
         xcodebuildArguments: [String] = []
     ) -> Self {
-        var args = ArgumentList(["test"])
+        var args = ArgumentList(["test", "run"])
         args.append(contentsOf: scheme.map { [$0] } ?? [])
         args.option("--test-plan", testPlan)
         args.append(contentsOf: options.arguments)
@@ -279,8 +287,8 @@ public struct Tuist: RunnableCommandFamily {
     /// a scheme of a generated project, or downloads and runs a preview. Named `runApp` because
     /// `run()` executes the command.
     ///
-    /// Tuist forwards everything after `runnable` to the app, so ``trailingArguments(_:)`` reach
-    /// the app as well.
+    /// Tuist forwards everything after `runnable` to the app, so ``trailingArguments(_:)`` render
+    /// before `runnable` and reach `tuist run` itself.
     ///
     /// - Parameters:
     ///   - runnable: A scheme, a preview URL, or an app name with a specifier (`ExampleApp@latest`).
@@ -304,7 +312,8 @@ public struct Tuist: RunnableCommandFamily {
                 leading: args.arguments,
                 shared: [.path, .configuration, .destination],
                 tail: [runnable],
-                passthrough: arguments
+                passthrough: arguments,
+                trailingBeforeTail: true
             )
         )
     }
@@ -325,8 +334,10 @@ public struct Tuist: RunnableCommandFamily {
 
     /// Sets raw arguments placed after the subcommand, its options, and its positionals, replacing
     /// earlier ones, for a flag this wrapper does not model. Selecting another subcommand drops them.
-    /// For subcommands that forward everything after their first positional (``runApp(_:arguments:generate:clean:rosetta:)``,
-    /// ``install(update:swiftPackageArguments:)``, the `xcodebuild` subcommands), these are forwarded too.
+    /// For ``install(update:swiftPackageArguments:)`` and the `xcodebuild` subcommands, which
+    /// forward everything after their first positional, these are forwarded too.
+    /// ``runApp(_:arguments:generate:clean:rosetta:)`` renders them before the runnable instead, so
+    /// they reach `tuist run` rather than the app.
     public func trailingArguments(_ arguments: [String]) -> Self {
         modified(self) { $0.spec.trailingArguments = arguments }
     }
@@ -335,6 +346,8 @@ public struct Tuist: RunnableCommandFamily {
     ///
     /// Renders the subcommand and its own options, the configured options it takes, the global
     /// flags, its positionals, the trailing arguments, then `--` and any pass-through arguments.
+    /// For ``runApp(_:arguments:generate:clean:rosetta:)`` the trailing arguments precede the
+    /// runnable.
     public func command() -> Command {
         modified(spec) { built in
             let selected = operation ?? Operation(leading: [])
@@ -354,6 +367,10 @@ public struct Tuist: RunnableCommandFamily {
             }
             args.flag("--verbose", isVerbose)
             args.flag("--quiet", isQuiet)
+            if selected.trailingBeforeTail {
+                args.append(contentsOf: built.trailingArguments)
+                built.trailingArguments = []
+            }
             args.append(contentsOf: selected.tail)
             built.arguments = args.arguments
             built.passthroughArguments = selected.passthrough
@@ -388,5 +405,8 @@ extension Tuist {
         var tail: [String] = []
         /// Arguments rendered after a `--` separator.
         var passthrough: [String] = []
+        /// Whether the trailing arguments render before ``tail``, for a subcommand that forwards
+        /// everything after its first positional.
+        var trailingBeforeTail = false
     }
 }

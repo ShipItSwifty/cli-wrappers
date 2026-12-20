@@ -77,7 +77,7 @@ struct EmulatorTests {
             ({ @Sendable in $0.help() }, ["-help"]),
             ({ @Sendable in $0.help(.all) }, ["-help-all"]),
             ({ @Sendable in $0.help(.diskImages) }, ["-help-disk-images"]),
-            ({ @Sendable in $0.help(.option("gpu")) }, ["-help-gpu"]),
+            ({ @Sendable in $0.help(EmulatorHelpTopic("gpu")) }, ["-help-gpu"]),
             ({ @Sendable in $0.qemuHelp() }, ["-qemu", "-h"]),
         ] as [(@Sendable (Emulator) -> Emulator, [String])]
     )

@@ -229,6 +229,28 @@ public struct FlutterBuildTarget: Sendable, Equatable, Hashable {
     }
 
     /// `flutter build macos`: a macOS desktop application.
+    ///
+    /// - Parameters:
+    ///   - mode: The build mode (`--debug`, `--profile`, or `--release`); `nil` leaves Flutter's default.
+    ///   - flavor: A custom app flavor (`--flavor`).
+    ///   - target: The Dart entry point (`--target`); Flutter defaults to `lib/main.dart`.
+    ///   - buildName: Overrides the `pubspec.yaml` version name (`--build-name`).
+    ///   - buildNumber: Overrides the `pubspec.yaml` build number (`--build-number`).
+    ///   - dartDefines: Compile-time constants, one `--dart-define=<name>=<value>` each, rendered in key
+    ///     order.
+    ///   - dartDefineFromFiles: .json or .env files of compile-time constants, one
+    ///     `--dart-define-from-file=<path>` each, in order. `dartDefines` win over the files.
+    ///   - pub: `false` skips the `flutter pub get` Flutter runs first (`--no-pub`).
+    ///   - treeShakeIcons: `false` keeps every glyph of icon fonts (`--no-tree-shake-icons`).
+    ///   - splitDebugInfo: A directory that receives the Dart symbols instead of the app
+    ///     (`--split-debug-info`).
+    ///   - obfuscate: Rename Dart identifiers (`--obfuscate`); Flutter requires `splitDebugInfo` with it.
+    ///   - analyzeSize: Write size analysis for a release build (`--analyze-size`).
+    ///   - codeSizeDirectory: Where `analyzeSize` writes its files (`--code-size-directory`).
+    ///   - trackWidgetCreation: `false` stops tracking widget creation locations in debug builds
+    ///     (`--no-track-widget-creation`).
+    ///   - configOnly: `true` updates the project configuration without building (`--config-only`), `false`
+    ///     passes `--no-config-only`, and `nil` leaves Flutter's default.
     public static func macos(
         mode: FlutterBuildMode? = nil,
         flavor: String? = nil,
@@ -259,6 +281,32 @@ public struct FlutterBuildTarget: Sendable, Equatable, Hashable {
     /// `flutter build macos-framework`: XCFrameworks for embedding Flutter in an existing macOS
     /// project. It builds every mode unless `debug`, `profile`, or `release` is `false`, and takes
     /// no flavor.
+    ///
+    /// - Parameters:
+    ///   - debug: `false` skips the debug mode (`--no-debug`), `true` passes `--debug`, and `nil` leaves
+    ///     Flutter's default (included).
+    ///   - profile: `false` skips the profile mode (`--no-profile`), `true` passes `--profile`, and `nil`
+    ///     leaves Flutter's default (included).
+    ///   - release: `false` skips the release mode (`--no-release`), `true` passes `--release`, and `nil`
+    ///     leaves Flutter's default (included).
+    ///   - target: The Dart entry point (`--target`); Flutter defaults to `lib/main.dart`.
+    ///   - output: The directory that receives the frameworks (`--output`); Flutter defaults to
+    ///     `build/macos/framework`.
+    ///   - dartDefines: Compile-time constants, one `--dart-define=<name>=<value>` each, rendered in key
+    ///     order.
+    ///   - dartDefineFromFiles: .json or .env files of compile-time constants, one
+    ///     `--dart-define-from-file=<path>` each, in order. `dartDefines` win over the files.
+    ///   - pub: `false` skips the `flutter pub get` Flutter runs first (`--no-pub`).
+    ///   - treeShakeIcons: `false` keeps every glyph of icon fonts (`--no-tree-shake-icons`).
+    ///   - splitDebugInfo: A directory that receives the Dart symbols instead of the app
+    ///     (`--split-debug-info`).
+    ///   - obfuscate: Rename Dart identifiers (`--obfuscate`); Flutter requires `splitDebugInfo` with it.
+    ///   - codesign: `false` skips code signing (`--no-codesign`), `true` passes `--codesign`, and `nil`
+    ///     leaves Flutter's default (signed).
+    ///   - codesignIdentity: The identity that signs the XCFrameworks (`--codesign-identity`).
+    ///   - cocoapods: Produce a `FlutterMacOS.podspec` instead of an engine XCFramework (`--cocoapods`).
+    ///   - plugins: `false` skips the plugin frameworks (`--no-plugins`).
+    ///   - static: Build plugins as static frameworks (`--static`).
     public static func macosFramework(
         debug: Bool? = nil,
         profile: Bool? = nil,
@@ -686,6 +734,27 @@ public struct FlutterBuildTarget: Sendable, Equatable, Hashable {
     }
 
     /// `flutter build windows`: a Windows desktop application. Flutter has no flavors for Windows.
+    ///
+    /// - Parameters:
+    ///   - mode: The build mode (`--debug`, `--profile`, or `--release`); `nil` leaves Flutter's default.
+    ///   - target: The Dart entry point (`--target`); Flutter defaults to `lib/main.dart`.
+    ///   - buildName: Overrides the `pubspec.yaml` version name (`--build-name`).
+    ///   - buildNumber: Overrides the `pubspec.yaml` build number (`--build-number`).
+    ///   - dartDefines: Compile-time constants, one `--dart-define=<name>=<value>` each, rendered in key
+    ///     order.
+    ///   - dartDefineFromFiles: .json or .env files of compile-time constants, one
+    ///     `--dart-define-from-file=<path>` each, in order. `dartDefines` win over the files.
+    ///   - pub: `false` skips the `flutter pub get` Flutter runs first (`--no-pub`).
+    ///   - treeShakeIcons: `false` keeps every glyph of icon fonts (`--no-tree-shake-icons`).
+    ///   - splitDebugInfo: A directory that receives the Dart symbols instead of the app
+    ///     (`--split-debug-info`).
+    ///   - obfuscate: Rename Dart identifiers (`--obfuscate`); Flutter requires `splitDebugInfo` with it.
+    ///   - analyzeSize: Write size analysis for a release build (`--analyze-size`).
+    ///   - codeSizeDirectory: Where `analyzeSize` writes its files (`--code-size-directory`).
+    ///   - trackWidgetCreation: `false` stops tracking widget creation locations in debug builds
+    ///     (`--no-track-widget-creation`).
+    ///   - configOnly: `true` updates the project configuration without building (`--config-only`), `false`
+    ///     passes `--no-config-only`, and `nil` leaves Flutter's default.
     public static func windows(
         mode: FlutterBuildMode? = nil,
         target: String? = nil,

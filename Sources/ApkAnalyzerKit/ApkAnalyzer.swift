@@ -28,9 +28,11 @@ public enum ApkManifestQuery: String, Sendable, Equatable, Hashable, CaseIterabl
 /// `apkanalyzer` is a Java program: it needs a JDK, found through `JAVA_HOME` or `PATH` in the
 /// shell context's environment.
 ///
-/// Every operation renders `apkanalyzer [--human-readable] <subject> <verb> [options] <apk>`. The
-/// global ``humanReadable(_:)`` option persists across operations; selecting an operation replaces
-/// the previous one together with its ``trailingArguments(_:)``, which go before the APK.
+/// Every operation renders `apkanalyzer [--human-readable] <subject> <verb> [options] [--] <apk>`,
+/// with `--` before the APKs when one of their paths starts with `-`, so `apkanalyzer` does not
+/// read it as an option. The global ``humanReadable(_:)`` option persists across operations;
+/// selecting an operation replaces the previous one together with its ``trailingArguments(_:)``,
+/// which go before the APK.
 ///
 /// ```swift
 /// let output = try await ApkAnalyzer(context: shell)
@@ -44,7 +46,7 @@ public struct ApkAnalyzer: RunnableCommandFamily {
     private var isHumanReadable = false
 
     /// Candidate locations under the SDK root, newest layout first.
-    public static let sdkRelativePaths = ["cmdline-tools/latest/bin/apkanalyzer", "tools/bin/apkanalyzer"]
+    static let sdkRelativePaths = ["cmdline-tools/latest/bin/apkanalyzer", "tools/bin/apkanalyzer"]
 
     /// The shell context used when running this command family.
     public var context: ShellContext { spec.config.context }
@@ -55,9 +57,9 @@ public struct ApkAnalyzer: RunnableCommandFamily {
     ///   - context: The shell context that supplies the executor, environment, and search paths
     ///     used at runtime.
     ///   - executablePath: The `apkanalyzer` executable. The bare name `apkanalyzer` (the default)
-    ///     is looked up under ``sdkRelativePaths`` in `ANDROID_HOME` or `ANDROID_SDK_ROOT` from the
-    ///     shell context's environment and otherwise left to `PATH`; any other value is used
-    ///     unchanged.
+    ///     is looked up as `cmdline-tools/latest/bin/apkanalyzer`, then `tools/bin/apkanalyzer`,
+    ///     under `ANDROID_HOME` or `ANDROID_SDK_ROOT` from the shell context's environment and
+    ///     otherwise left to `PATH`; any other value is used unchanged.
     public init(context: ShellContext = ShellContext(), executablePath: String = "apkanalyzer") {
         self.spec = CommandSpec(
             executable: Self.resolveExecutable(executablePath, environment: context.environment),
@@ -144,7 +146,7 @@ public struct ApkAnalyzer: RunnableCommandFamily {
     ///     the raw difference.
     public func apkCompare(
         _ oldPath: String,
-        _ newPath: String,
+        to newPath: String,
         differentOnly: Bool = false,
         filesOnly: Bool = false,
         patchSize: Bool = false
@@ -347,6 +349,7 @@ public struct ApkAnalyzer: RunnableCommandFamily {
             built.globalArguments = flag("--human-readable", isHumanReadable)
             var arguments = ArgumentList(built.arguments)
             arguments.append(contentsOf: built.trailingArguments)
+            arguments.flag("--", paths.contains { $0.hasPrefix("-") })
             arguments.append(contentsOf: paths)
             built.arguments = arguments.arguments
             built.trailingArguments = []

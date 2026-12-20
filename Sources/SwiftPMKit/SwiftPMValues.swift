@@ -113,6 +113,72 @@ public struct SwiftPMBuildSystem: Sendable, Equatable, Hashable {
     public static let swiftbuild = Self("swiftbuild")
 }
 
+/// What `swift build` builds when it does not build the whole package without its tests. The
+/// tool rejects more than one of `--product`, `--target`, and `--build-tests`.
+public enum SwiftPMBuildSubset: Sendable, Equatable, Hashable {
+    /// `--product <product>`: one product and its dependencies.
+    case product(String)
+    /// `--target <target>`: one target and its dependencies.
+    case target(String)
+    /// `--build-tests`: every target, the test targets included.
+    case allIncludingTests
+
+    /// The arguments this subset renders.
+    public var arguments: [String] {
+        switch self {
+        case .product(let product):
+            return ["--product", product]
+        case .target(let target):
+            return ["--target", target]
+        case .allIncludingTests:
+            return ["--build-tests"]
+        }
+    }
+}
+
+/// Whether `swift test` runs XCTest cases in parallel worker processes. The tool rejects
+/// `--num-workers` without `--parallel`.
+public enum SwiftPMParallelism: Sendable, Equatable, Hashable {
+    /// `--parallel [--num-workers <workers>]`: parallel workers, as many as the tool chooses when
+    /// `workers` is `nil`.
+    case enabled(workers: Int? = nil)
+    /// `--no-parallel`: one process (the tool's default).
+    case disabled
+
+    /// The arguments this choice renders.
+    public var arguments: [String] {
+        switch self {
+        case .enabled(let workers):
+            return ["--parallel"] + (workers.map { ["--num-workers", String($0)] } ?? [])
+        case .disabled:
+            return ["--no-parallel"]
+        }
+    }
+}
+
+/// The state `swift package resolve` pins one dependency at. SwiftPM reads one of `--version`,
+/// `--branch`, and `--revision`, in that order of precedence, so a pin is exactly one of them.
+public enum SwiftPMPin: Sendable, Equatable, Hashable {
+    /// `--version <version>`: an exact version.
+    case version(String)
+    /// `--branch <branch>`: the tip of a branch.
+    case branch(String)
+    /// `--revision <revision>`: a commit.
+    case revision(String)
+
+    /// The arguments this pin renders.
+    public var arguments: [String] {
+        switch self {
+        case .version(let version):
+            return ["--version", version]
+        case .branch(let branch):
+            return ["--branch", branch]
+        case .revision(let revision):
+            return ["--revision", revision]
+        }
+    }
+}
+
 /// Values accepted by `swift test --repeat-until`.
 public enum SwiftPMRepeatCondition: String, Sendable, Equatable, Hashable, CaseIterable {
     /// `pass`: stop repeating a test once it passes.
@@ -154,7 +220,7 @@ public enum SwiftPMSBOMFilter: String, Sendable, Equatable, Hashable, CaseIterab
     case package
 }
 
-/// Software Bill of Materials options, for ``SwiftPM/build(product:target:buildTests:codeCoverage:staticSwiftStdlib:printManifestJobGraph:printPIFManifestGraph:sbom:)``
+/// Software Bill of Materials options, for ``SwiftPM/build(subset:codeCoverage:staticSwiftStdlib:printManifestJobGraph:printPIFManifestGraph:sbom:)``
 /// and ``SwiftPM/generateSBOM(_:product:)``.
 public struct SwiftPMSBOM: Sendable, Equatable, Hashable {
     /// The specifications to generate, one `--sbom-spec` each.

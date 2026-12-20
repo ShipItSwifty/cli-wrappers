@@ -8,7 +8,8 @@ import XcrunKit
 ///
 /// `merge` produces the `.profdata` file that `LLVMCov` in `LLVMCovKit` reads. `llvm-profdata` has
 /// no global options, so selecting an operation replaces everything but the launcher and the
-/// shared configuration.
+/// shared configuration. The input files of `merge` and `show` render last, after a `--`, so a
+/// path that starts with `-` stays a path.
 ///
 /// ```swift
 /// let merge = LLVMProfdata(context: shell)
@@ -48,7 +49,8 @@ public struct LLVMProfdata: RunnableCommandFamily {
 
     // MARK: - Operations
 
-    /// `llvm-profdata merge <options> --output=<output> <input>…`: merges several profiles into one.
+    /// `llvm-profdata merge <options> --output=<output> -- <input>…`: merges several profiles into
+    /// one.
     ///
     /// - Parameters:
     ///   - inputs: The profiles to merge (`.profraw` or `.profdata`).
@@ -61,11 +63,10 @@ public struct LLVMProfdata: RunnableCommandFamily {
             values.append(contentsOf: option.arguments)
         }
         values.equalsOption("--output", output)
-        values.append(contentsOf: inputs)
-        return operation(values.arguments)
+        return operation(values.arguments, inputs: inputs)
     }
 
-    /// `llvm-profdata show <options> <path>`: displays the profiles in a profile data file.
+    /// `llvm-profdata show <options> -- <path>`: displays the profiles in a profile data file.
     ///
     /// - Parameters:
     ///   - path: The profile data file to show.
@@ -75,8 +76,7 @@ public struct LLVMProfdata: RunnableCommandFamily {
         for option in options {
             values.append(contentsOf: option.arguments)
         }
-        values.append(path)
-        return operation(values.arguments)
+        return operation(values.arguments, inputs: [path])
     }
 
     // MARK: - Escape hatches
@@ -87,8 +87,9 @@ public struct LLVMProfdata: RunnableCommandFamily {
         operation(arguments)
     }
 
-    /// Sets raw arguments placed after the selected operation's own, replacing earlier ones, for a
-    /// flag this wrapper does not model. Selecting another operation drops them.
+    /// Sets raw arguments placed after the selected operation's own options and before the `--`
+    /// that precedes its input files, replacing earlier ones, for a flag this wrapper does not
+    /// model. Selecting another operation drops them.
     public func trailingArguments(_ arguments: [String]) -> Self {
         modified(self) { $0.spec.trailingArguments = arguments }
     }
@@ -98,7 +99,10 @@ public struct LLVMProfdata: RunnableCommandFamily {
         spec.command()
     }
 
-    private func operation(_ values: [String]) -> Self {
-        modified(self) { $0.spec.select(values) }
+    private func operation(_ values: [String], inputs: [String] = []) -> Self {
+        modified(self) {
+            $0.spec.select(values)
+            $0.spec.passthroughArguments = inputs
+        }
     }
 }

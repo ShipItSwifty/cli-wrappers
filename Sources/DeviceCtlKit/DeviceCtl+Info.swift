@@ -16,7 +16,7 @@ extension DeviceCtl {
         filter: DeviceCtlFilterOptions = DeviceCtlFilterOptions()
     ) -> Self {
         var values = ArgumentList(options.arguments)
-        values.option("--bundle-id", bundleID)
+        values.attach("--bundle-id", bundleID)
         values.append(contentsOf: filter.arguments)
         return deviceOperation(["device", "info", "apps"], device: device, values.arguments)
     }
@@ -56,8 +56,8 @@ extension DeviceCtl {
         filter: DeviceCtlFilterOptions = DeviceCtlFilterOptions()
     ) -> Self {
         var values = ArgumentList(domain.arguments)
-        values.option("--username", username)
-        values.option("--subdirectory", subdirectory)
+        values.attach("--username", username)
+        values.attach("--subdirectory", subdirectory)
         values.toggle("recurse", recurse)
         values.append(contentsOf: filter.arguments)
         return deviceOperation(["device", "info", "files"], device: device, values.arguments)
@@ -86,11 +86,11 @@ extension DeviceCtl {
         destination: String? = nil
     ) -> Self {
         var values = ArgumentList(app.arguments)
-        values.trueFalse("--allow-placeholder", allowPlaceholder)
-        values.option("--width", width)
-        values.option("--height", height)
-        values.option("--scale", scale)
-        values.option("--destination", destination)
+        values.attachTrueFalse("--allow-placeholder", allowPlaceholder)
+        values.attach("--width", width)
+        values.attach("--height", height)
+        values.attach("--scale", scale)
+        values.attach("--destination", destination)
         return deviceOperation(["device", "info", "appIcon"], device: device, values.arguments)
     }
 

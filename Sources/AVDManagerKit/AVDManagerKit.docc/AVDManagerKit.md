@@ -6,8 +6,9 @@ Devices.
 ## Overview
 
 ``AVDManager`` takes the `avdmanager` executable as `executablePath`. The bare name (the default)
-is looked up under ``AVDManager/sdkRelativePaths`` in `ANDROID_HOME` or `ANDROID_SDK_ROOT` from the
-shell context's environment and otherwise left to `PATH`; any other value is used unchanged.
+is looked up as `cmdline-tools/latest/bin/avdmanager`, then `tools/bin/avdmanager`, under `ANDROID_HOME`
+or `ANDROID_SDK_ROOT` from the shell context's environment and otherwise left to `PATH`; any other value
+is used unchanged.
 
 The global options (``AVDManager/silent(_:)``, ``AVDManager/verbose(_:)``,
 ``AVDManager/clearCache(_:)``) render before the action and persist when another action is

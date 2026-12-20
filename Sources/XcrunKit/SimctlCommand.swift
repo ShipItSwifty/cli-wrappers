@@ -9,7 +9,12 @@ internal import WrapperSupport
 /// A `device` is a device UDID, a device name, or `booted`.
 public struct SimctlCommand: Sendable, Equatable, Hashable {
     /// The arguments after `simctl`: the subcommand and its arguments.
-    public let arguments: [String]
+    public var arguments: [String] { leadingArguments + operands }
+    /// The subcommand and its options; ``Simctl/trailingArguments(_:)`` go right after these.
+    let leadingArguments: [String]
+    /// The operands of `launch` and `spawn`: the device, the app or executable, and the arguments
+    /// passed to it. They follow the trailing arguments so those reach simctl, not the app.
+    let operands: [String]
     let childEnvironment: [String: String]
 
     /// Creates a `simctl` command the factories below do not model.
@@ -17,8 +22,9 @@ public struct SimctlCommand: Sendable, Equatable, Hashable {
         self.init(arguments: [subcommand] + arguments)
     }
 
-    init(arguments: [String], childEnvironment: [String: String] = [:]) {
-        self.arguments = arguments
+    init(arguments: [String], operands: [String] = [], childEnvironment: [String: String] = [:]) {
+        self.leadingArguments = arguments
+        self.operands = operands
         self.childEnvironment = childEnvironment
     }
 
@@ -225,9 +231,7 @@ public struct SimctlCommand: Sendable, Equatable, Hashable {
         args.append(contentsOf: output?.arguments ?? [])
         args.flag("--terminate-running-process", terminateRunning)
         args.flag("--checked-allocations", checkedAllocations)
-        args.append(contentsOf: [device, bundleID])
-        args.append(contentsOf: arguments)
-        return Self(arguments: args.arguments, childEnvironment: environment)
+        return Self(arguments: args.arguments, operands: [device, bundleID] + arguments, childEnvironment: environment)
     }
 
     /// **Mutating**: `terminate <device> <bundle id>`.
@@ -260,9 +264,7 @@ public struct SimctlCommand: Sendable, Equatable, Hashable {
         args.flag("--wait-for-debugger", waitForDebugger)
         args.equalsOption("--arch", arch?.rawValue)
         args.flag("--checked-allocations", checkedAllocations)
-        args.append(contentsOf: [device, executable])
-        args.append(contentsOf: arguments)
-        return Self(arguments: args.arguments, childEnvironment: environment)
+        return Self(arguments: args.arguments, operands: [device, executable] + arguments, childEnvironment: environment)
     }
 
     /// **Mutating**: `openurl <device> <url>`.
@@ -352,16 +354,10 @@ public struct SimctlCommand: Sendable, Equatable, Hashable {
     ///
     /// - Parameters:
     ///   - device: A device UDID, a device name, or `booted`.
-    ///   - action: Whether to grant, revoke, or reset the permission.
+    ///   - action: Whether to grant, revoke, or reset the permission, and the app it applies to.
     ///   - service: The protected service.
-    ///   - bundleID: Required by simctl for `grant` and `revoke`; optional for `reset`.
-    public static func privacy(
-        device: String,
-        action: SimctlPrivacyAction,
-        service: SimctlPrivacyService,
-        bundleID: String? = nil
-    ) -> Self {
-        Self(arguments: ["privacy", device, action.rawValue, service.rawValue] + (bundleID.map { [$0] } ?? []))
+    public static func privacy(device: String, action: SimctlPrivacyAction, service: SimctlPrivacyService) -> Self {
+        Self(arguments: ["privacy", device, action.name, service.rawValue] + (action.bundleID.map { [$0] } ?? []))
     }
 
     /// `status_bar <device> <action>`. **Mutating** unless the action is ``SimctlStatusBarAction/list``.

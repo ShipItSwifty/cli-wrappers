@@ -36,6 +36,10 @@ public enum ZipalignPageAlignment: Sendable, Equatable, Hashable {
 /// every operation renders its own flags, then ``verbose(_:)``'s `-v`, then
 /// ``trailingArguments(_:)``, and the alignment and files last. ``verbose(_:)`` persists across operations.
 ///
+/// When a file's path starts with `-`, `--` goes before the alignment so `zipalign` does not read
+/// the path as an option. `zipalign` accepts `--` from build-tools 33.0.0; older releases reject
+/// it, so `--` is left out for every other path.
+///
 /// ```swift
 /// let aligned = try await Zipalign(context: shell, buildToolsVersion: "37.0.0")
 ///     .align("app-unaligned.apk", output: "app-aligned.apk", alignment: 4, pageAlignment: .sharedLibraries(.kb16))
@@ -177,6 +181,7 @@ public struct Zipalign: RunnableCommandFamily {
             var arguments = ArgumentList(selection.flags)
             arguments.flag("-v", isVerbose)
             arguments.append(contentsOf: built.trailingArguments)
+            arguments.flag("--", selection.operands.contains { $0.hasPrefix("-") })
             arguments.append(contentsOf: selection.operands)
             built.arguments = arguments.arguments
             built.trailingArguments = []

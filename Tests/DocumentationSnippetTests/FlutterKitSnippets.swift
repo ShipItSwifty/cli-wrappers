@@ -13,7 +13,7 @@ enum FlutterKitSnippets {
         let events = try await Flutter(context: shell).test(machine: true).run()
 
         // fvm flutter pub get
-        let pinned = try await Flutter(context: shell, prefix: ["fvm"]).pubGet().run()
+        let pinned = try await Flutter(context: shell, launcher: ["fvm"]).pubGet().run()
         _ = dependencies
         _ = app
         _ = events
@@ -44,7 +44,7 @@ enum FlutterKitSnippets {
 
     /// A sample in `Sources/FlutterKit/FlutterKit.docc/FlutterKit.md`.
     static func flutterKitCatalogSample1(shell: ShellContext) async throws {
-        let flutter = Flutter(context: shell, prefix: ["fvm"])
+        let flutter = Flutter(context: shell, launcher: ["fvm"])
 
         let dependencies = try await flutter.pubGet(enforceLockfile: true).run()
         let ipa = try await flutter.build(

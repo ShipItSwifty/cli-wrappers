@@ -11,9 +11,25 @@ struct AndroidCLITests {
 
     // MARK: - Executable and global options
 
-    @Test("The executable path is used unchanged")
+    @Test("The bare default resolves cmdline-tools/latest under the SDK, then PATH")
+    func executableResolution() {
+        let exists: (String) -> Bool = { $0 == "/sdk/cmdline-tools/latest/bin/android" }
+        #expect(
+            AndroidCLI.resolveExecutable(environment: ["ANDROID_HOME": "/sdk"], fileExists: exists)
+                == "/sdk/cmdline-tools/latest/bin/android")
+        #expect(
+            AndroidCLI.resolveExecutable(environment: ["ANDROID_SDK_ROOT": "/sdk"], fileExists: exists)
+                == "/sdk/cmdline-tools/latest/bin/android")
+        #expect(AndroidCLI.resolveExecutable(environment: ["ANDROID_HOME": "/other"], fileExists: exists) == "android")
+        #expect(AndroidCLI.resolveExecutable(environment: [:], fileExists: exists) == "android")
+    }
+
+    @Test("An explicit executable path is used unchanged")
     func executablePath() {
         #expect(Self.cli().version().command().executableName == "android")
+        #expect(
+            AndroidCLI.resolveExecutable("/opt/android", environment: ["ANDROID_HOME": "/sdk"], fileExists: { _ in true })
+                == "/opt/android")
         #expect(
             AndroidCLI(context: ShellContext(environment: [:]), executablePath: "/opt/android").version().command().executableName
                 == "/opt/android")
@@ -55,7 +71,8 @@ struct AndroidCLITests {
         arguments: [
             ({ @Sendable in $0.version() }, ["--version"]),
             ({ @Sendable in $0.help() }, ["help"]),
-            ({ @Sendable in $0.help(command: ["emulator", "start"]) }, ["help", "emulator", "start"]),
+            ({ @Sendable in $0.help("emulator") }, ["help", "emulator"]),
+            ({ @Sendable in $0.custom(["emulator", "start", "--help"]) }, ["emulator", "start", "--help"]),
             ({ @Sendable in $0.update() }, ["update"]),
             ({ @Sendable in $0.create() }, ["create"]),
             (
@@ -275,13 +292,74 @@ struct AndroidCLITests {
             ])
     }
 
-    @Test("The layout parser tolerates unknown fields")
+    @Test("The layout parser decodes windows with nested elements and the tool's key names")
     func layoutParser() throws {
-        let elements = try AndroidCLIOutputParser.layoutElements(
+        let windows = try AndroidCLIOutputParser.layoutWindows(
             from: """
-                [{"text":"Run","resourceId":"run","center":"[1,2]","off-screen":false,"future":1}]
+                [
+                  {
+                    "window-title": "ExampleApp",
+                    "type": "APPLICATION",
+                    "active": true,
+                    "focused": true,
+                    "layer": 1,
+                    "bounds": "[0,0][1080,2400]",
+                    "content": [
+                      {
+                        "class": "android.widget.FrameLayout",
+                        "bounds": "[0,0][1080,2400]",
+                        "center": "[540,1200]",
+                        "children": [
+                          {
+                            "class": "android.widget.Button",
+                            "resource-id": "com.example.app:id/sign_in",
+                            "text": "Sign in",
+                            "content-desc": "Sign in, button",
+                            "interactions": ["clickable", "focusable"],
+                            "state": ["focused"],
+                            "bounds": "[40,2000][1040,2160]",
+                            "center": "[540,2080]",
+                            "future": 1
+                          },
+                          {"class": "android.widget.TextView", "text": "Footer", "off-screen": true, "hidden": true}
+                        ]
+                      }
+                    ]
+                  },
+                  {"window-title": "Keyboard", "type": "INPUT_METHOD", "layer": 2, "bounds": "[0,1600][1080,2400]", "content": []}
+                ]
                 """)
-        #expect(elements == [AndroidLayoutElement(text: "Run", resourceId: "run", center: "[1,2]", offScreen: false)])
+        let button = AndroidLayoutElement(
+            className: "android.widget.Button", resourceID: "com.example.app:id/sign_in", text: "Sign in",
+            contentDescription: "Sign in, button", interactions: ["clickable", "focusable"], state: ["focused"],
+            bounds: "[40,2000][1040,2160]", center: "[540,2080]")
+        let footer = AndroidLayoutElement(className: "android.widget.TextView", text: "Footer", isOffScreen: true, isHidden: true)
+        let root = AndroidLayoutElement(
+            className: "android.widget.FrameLayout", bounds: "[0,0][1080,2400]", center: "[540,1200]", children: [button, footer])
+        #expect(
+            windows == [
+                AndroidLayoutWindow(
+                    title: "ExampleApp", type: "APPLICATION", isActive: true, isFocused: true, layer: 1, bounds: "[0,0][1080,2400]",
+                    content: [root]),
+                AndroidLayoutWindow(title: "Keyboard", type: "INPUT_METHOD", layer: 2, bounds: "[0,1600][1080,2400]"),
+            ])
+        #expect(windows[0].flattenedElements == [root, button, footer])
+        #expect(windows[1].flattenedElements.isEmpty)
+        #expect(root.flattened.map(\.text) == [nil, "Sign in", "Footer"])
+    }
+
+    @Test("The layout parser reads a flat layout and a window without optional keys")
+    func layoutParserFlat() throws {
+        let windows = try AndroidCLIOutputParser.layoutWindows(
+            from: """
+                [{"content": [{"text": "A"}, {"text": "B"}]}, {}]
+                """)
+        #expect(
+            windows == [
+                AndroidLayoutWindow(content: [AndroidLayoutElement(text: "A"), AndroidLayoutElement(text: "B")]),
+                AndroidLayoutWindow(),
+            ])
+        #expect(windows.flatMap(\.flattenedElements).map(\.text) == ["A", "B"])
     }
 
     @Test("The key-value parser splits on the first colon only")

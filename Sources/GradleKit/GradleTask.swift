@@ -35,10 +35,12 @@ public struct GradleTask: Sendable, Equatable, Hashable {
     /// `assembleDebug` — Build a debug APK.
     public static let assembleDebug = GradleTask("assembleDebug")
 
-    /// `assembleRelease` — Build a signed release APK.
+    /// `assembleRelease` — Build the release APK. It is signed only when the release build type
+    /// has a signing config; otherwise the Android Gradle Plugin writes an unsigned APK.
     public static let assembleRelease = GradleTask("assembleRelease")
 
-    /// `bundleRelease` — Build a signed release AAB (preferred for Play Store).
+    /// `bundleRelease` — Build the release AAB, the format Google Play takes. It is signed only when
+    /// the release build type has a signing config.
     public static let bundleRelease = GradleTask("bundleRelease")
 
     /// `bundleDebug` — Build a debug AAB.
@@ -47,7 +49,8 @@ public struct GradleTask: Sendable, Equatable, Hashable {
     /// `clean` — Clean all build outputs.
     public static let clean = GradleTask("clean")
 
-    /// `build` — Build all variants (assembleDebug + assembleRelease).
+    /// `build` — Gradle's lifecycle task: `assemble` (every variant) plus `check` (verification
+    /// tasks such as unit tests and lint).
     public static let build = GradleTask("build")
 
     // MARK: - Test Tasks
@@ -83,36 +86,29 @@ public struct GradleTask: Sendable, Equatable, Hashable {
     /// `signingReport` — Print signing key fingerprints for all variants.
     public static let signingReport = GradleTask("signingReport")
 
-    // MARK: - Flavored Task Helpers
+    // MARK: - Variant Task Helpers
 
-    /// Builds a flavor+variant assemble task such as `assembleFreeRelease`.
+    /// `assemble<Flavor><Variant>` — e.g. `assemble(variant: "stagingRelease")` →
+    /// `assembleStagingRelease`, `assemble(variant: "release", flavor: "free")` →
+    /// `assembleFreeRelease`.
     ///
     /// - Parameters:
-    ///   - flavor: Product flavor (e.g. `"free"`, `"paid"`).
-    ///   - variant: Build variant (e.g. `"release"`, `"debug"`).
-    public static func assemble(flavor: String, variant: String) -> GradleTask {
+    ///   - variant: Build type or full variant name (e.g. `"release"`, `"freeRelease"`).
+    ///   - flavor: Product flavor placed before `variant` (e.g. `"free"`). `nil` or empty means no
+    ///     flavor segment.
+    public static func assemble(variant: String, flavor: String? = nil) -> GradleTask {
         variantTask(prefix: "assemble", flavor: flavor, variant: variant)
     }
 
-    /// Builds a flavor+variant bundle task such as `bundleFreeRelease`.
+    /// `bundle<Flavor><Variant>` — e.g. `bundle(variant: "prodRelease")` → `bundleProdRelease`,
+    /// `bundle(variant: "release", flavor: "free")` → `bundleFreeRelease`.
     ///
     /// - Parameters:
-    ///   - flavor: Product flavor (e.g. `"free"`, `"paid"`).
-    ///   - variant: Build variant (e.g. `"release"`, `"debug"`).
-    public static func bundle(flavor: String, variant: String) -> GradleTask {
+    ///   - variant: Build type or full variant name (e.g. `"release"`, `"freeRelease"`).
+    ///   - flavor: Product flavor placed before `variant` (e.g. `"free"`). `nil` or empty means no
+    ///     flavor segment.
+    public static func bundle(variant: String, flavor: String? = nil) -> GradleTask {
         variantTask(prefix: "bundle", flavor: flavor, variant: variant)
-    }
-
-    // MARK: - Variant Task Helpers
-
-    /// `assemble<Variant>` — e.g. `assemble(variant: "stagingRelease")` → `assembleStagingRelease`.
-    public static func assemble(variant: String) -> GradleTask {
-        variantTask(prefix: "assemble", variant: variant)
-    }
-
-    /// `bundle<Variant>` — e.g. `bundle(variant: "prodRelease")` → `bundleProdRelease`.
-    public static func bundle(variant: String) -> GradleTask {
-        variantTask(prefix: "bundle", variant: variant)
     }
 
     /// `lint<Variant>` — e.g. `lint(variant: "debug")` → `lintDebug`.

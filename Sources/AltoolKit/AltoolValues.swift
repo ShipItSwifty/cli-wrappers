@@ -13,12 +13,12 @@ public enum AltoolAuthentication: Sendable, Equatable, Hashable {
     /// [--api-key-subject user]`: an App Store Connect API key.
     ///
     /// - Parameters:
-    ///   - apiKey: The API key identifier.
-    ///   - issuer: The issuer identifier.
+    ///   - apiKey: The API key identifier (`--api-key`).
+    ///   - apiIssuer: The issuer identifier (`--api-issuer`).
     ///   - privateKey: The private key; `nil` lets altool search its default key folders for
     ///     `AuthKey_<apiKey>.p8`.
     ///   - userSubject: Pass `--api-key-subject user`, for key files without the `ApiKey_` prefix.
-    case apiKey(String, issuer: String, privateKey: AltoolPrivateKey? = nil, userSubject: Bool = false)
+    case apiKey(String, apiIssuer: String, privateKey: AltoolPrivateKey? = nil, userSubject: Bool = false)
 
     /// The arguments this authentication renders.
     public var arguments: [String] {
@@ -27,9 +27,9 @@ public enum AltoolAuthentication: Sendable, Equatable, Hashable {
         case .password(let username, let password):
             values.option("--username", username)
             values.option("--password", password?.argumentValue)
-        case .apiKey(let apiKey, let issuer, let privateKey, let userSubject):
+        case .apiKey(let apiKey, let apiIssuer, let privateKey, let userSubject):
             values.option("--api-key", apiKey)
-            values.option("--api-issuer", issuer)
+            values.option("--api-issuer", apiIssuer)
             values.append(contentsOf: privateKey?.arguments ?? [])
             if userSubject {
                 values.append(contentsOf: ["--api-key-subject", "user"])

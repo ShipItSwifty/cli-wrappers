@@ -637,7 +637,8 @@ public struct EmulatorHelpTopic: Sendable, Equatable, Hashable {
     /// The topic name after `-help-`.
     public let rawValue: String
 
-    /// Creates a topic the members below do not model.
+    /// Creates a topic the members below do not model, or one option's help, e.g.
+    /// `EmulatorHelpTopic("gpu")` for `-help-gpu`.
     public init(_ rawValue: String) {
         self.rawValue = rawValue
     }
@@ -659,6 +660,4 @@ public struct EmulatorHelpTopic: Sendable, Equatable, Hashable {
     /// `build-images`: disk images when building Android.
     public static let buildImages = Self("build-images")
 
-    /// One option's help, e.g. `option("gpu")` for `-help-gpu`.
-    public static func option(_ name: String) -> Self { Self(name) }
 }
