@@ -40,11 +40,11 @@ struct LLVMCovGcovTests {
     @Test(
         "gcov and version emit their full argv",
         arguments: [
-            ({ @Sendable in $0.gcov(["main.c"]) }, ["gcov", "main.c"]),
-            ({ @Sendable in $0.gcov(["main.c", "-My File.c"], options: []) }, ["gcov", "main.c", "-My File.c"]),
+            ({ @Sendable in $0.gcov(["main.c"]) }, ["gcov", "--", "main.c"]),
+            ({ @Sendable in $0.gcov(["main.c", "-My File.c"], options: []) }, ["gcov", "--", "main.c", "-My File.c"]),
             (
                 { @Sendable in $0.gcov(["main.c"], options: [.branchProbabilities, .branchCounts, .objectDirectory("obj")]) },
-                ["gcov", "-b", "-c", "-o", "obj", "main.c"]
+                ["gcov", "-b", "-c", "-o", "obj", "--", "main.c"]
             ),
             ({ @Sendable in $0.gcov([]) }, ["gcov"]),
             ({ @Sendable in $0.version() }, ["--version"]),
@@ -56,19 +56,22 @@ struct LLVMCovGcovTests {
 
     @Test("Shared coverage options never reach gcov or --version, and stay configured for later subcommands")
     func sharedOptionsSkipped() {
-        let configured = Self.llvmCov().option(.emptyProfile)
-        #expect(configured.gcov(["main.c"], options: [.stdout]).command().arguments == ["llvm-cov", "gcov", "-t", "main.c"])
+        let configured = Self.llvmCov().option(.checkBinaryIDs)
+        #expect(configured.gcov(["main.c"], options: [.stdout]).command().arguments == ["llvm-cov", "gcov", "-t", "--", "main.c"])
         #expect(configured.version().command().arguments == ["llvm-cov", "--version"])
-        #expect(configured.version().report(binary: "App").command().arguments == ["llvm-cov", "report", "-empty-profile", "App"])
+        #expect(
+            configured.version().report(binary: "App", profile: .emptyProfile).command().arguments == [
+                "llvm-cov", "report", "-empty-profile", "-check-binary-ids", "--", "App",
+            ])
     }
 
     @Test("Selecting gcov drops the previous operation's positionals and trailing arguments")
     func replacesOperation() {
-        let command = Self.llvmCov().report(binary: "App").trailingArguments(["-x"]).gcov(["main.c"]).command()
-        #expect(command.arguments == ["llvm-cov", "gcov", "main.c"])
+        let command = Self.llvmCov().report(binary: "App", profile: .emptyProfile).trailingArguments(["-x"]).gcov(["main.c"]).command()
+        #expect(command.arguments == ["llvm-cov", "gcov", "--", "main.c"])
         #expect(
             Self.llvmCov().gcov(["main.c"]).trailingArguments(["--gcda=a.gcda"]).command().arguments == [
-                "llvm-cov", "gcov", "main.c", "--gcda=a.gcda",
+                "llvm-cov", "gcov", "--gcda=a.gcda", "--", "main.c",
             ])
     }
 }

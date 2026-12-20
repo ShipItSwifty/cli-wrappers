@@ -15,7 +15,6 @@ struct LLVMCovOptionTests {
         arguments: [
             (LLVMCovOption.object("Other App"), ["-object=Other App"]),
             (.arch("arm64"), ["-arch=arm64"]),
-            (.emptyProfile, ["-empty-profile"]),
             (.compilationDir("/src"), ["-compilation-dir=/src"]),
             (.pathEquivalence(from: "/ci/src", to: "/My Src"), ["-path-equivalence=/ci/src,/My Src"]),
             (.debugFileDirectory("/dbg"), ["-debug-file-directory=/dbg"]),
@@ -32,8 +31,8 @@ struct LLVMCovOptionTests {
             (.regionCoverageLt(99.5), ["-region-coverage-lt=99.5"]),
             (.showRegionSummary(false), ["-show-region-summary=false"]),
             (.showBranchSummary(false), ["-show-branch-summary=false"]),
-            (.showInstantiationSummary(true), ["-show-instantiation-summary=true"]),
-            (.showMCDCSummary(true), ["-show-mcdc-summary=true"]),
+            (.showInstantiationSummary, ["-show-instantiation-summary"]),
+            (.showMCDCSummary, ["-show-mcdc-summary"]),
             (.useColor(false), ["-use-color=false"]),
             (.useColor(true), ["-use-color=true"]),
             (.xdemangler("c++filt"), ["-Xdemangler=c++filt"]),
@@ -51,19 +50,19 @@ struct LLVMCovOptionTests {
     }
 
     @Test(
-        "Options render after the subcommand's flags and before the binary and sources",
+        "Options render after the subcommand's flags and before the -- that precedes the binary and sources",
         arguments: [
             (
-                { @Sendable in $0.report(binary: "App", instrumentProfile: "c.profdata", sources: ["Sources"]) },
-                ["report", "-instr-profile=c.profdata", "-object=Lib", "-name=main", "App", "Sources"]
+                { @Sendable in $0.report(binary: "App", profile: .instrProfile("c.profdata"), sources: ["Sources"]) },
+                ["report", "-instr-profile=c.profdata", "-object=Lib", "-name=main", "--", "App", "Sources"]
             ),
             (
-                { @Sendable in $0.show(binary: "App") },
-                ["show", "-object=Lib", "-name=main", "App"]
+                { @Sendable in $0.show(binary: "App", profile: .emptyProfile) },
+                ["show", "-empty-profile", "-object=Lib", "-name=main", "--", "App"]
             ),
             (
-                { @Sendable in $0.export(binary: "App", format: .lcov) },
-                ["export", "-format=lcov", "-object=Lib", "-name=main", "App"]
+                { @Sendable in $0.export(binary: "App", profile: .emptyProfile, format: .lcov) },
+                ["export", "-empty-profile", "-format=lcov", "-object=Lib", "-name=main", "--", "App"]
             ),
         ] as [(@Sendable (LLVMCov) -> LLVMCov, [String])]
     )
@@ -74,10 +73,12 @@ struct LLVMCovOptionTests {
 
     @Test("Options persist across operation changes in either call order")
     func persistence() {
-        let optionsFirst = Self.llvmCov().options([.emptyProfile, .useColor(false)]).report(binary: "A").show(binary: "B")
-        #expect(optionsFirst.command().arguments == ["llvm-cov", "show", "-empty-profile", "-use-color=false", "B"])
-        let operationFirst = Self.llvmCov().report(binary: "A").options([.emptyProfile, .useColor(false)])
-        #expect(operationFirst.command().arguments == ["llvm-cov", "report", "-empty-profile", "-use-color=false", "A"])
+        let optionsFirst = Self.llvmCov().options([.checkBinaryIDs, .useColor(false)]).report(binary: "A", profile: .emptyProfile)
+            .show(binary: "B", profile: .emptyProfile)
+        #expect(optionsFirst.command().arguments == ["llvm-cov", "show", "-empty-profile", "-check-binary-ids", "-use-color=false", "--", "B"])
+        let operationFirst = Self.llvmCov().report(binary: "A", profile: .emptyProfile).options([.checkBinaryIDs, .useColor(false)])
+        #expect(
+            operationFirst.command().arguments == ["llvm-cov", "report", "-empty-profile", "-check-binary-ids", "-use-color=false", "--", "A"])
     }
 
     @Test("Repeated options render once per call, in order")
@@ -86,16 +87,22 @@ struct LLVMCovOptionTests {
             .option(.ignoreFilenameRegex("Tests"))
             .option(.ignoreFilenameRegex("Generated"))
             .options([])
-            .report(binary: "App")
+            .report(binary: "App", profile: .emptyProfile)
             .command()
-        #expect(command.arguments == ["llvm-cov", "report", "-ignore-filename-regex=Tests", "-ignore-filename-regex=Generated", "App"])
+        #expect(
+            command.arguments == [
+                "llvm-cov", "report", "-empty-profile", "-ignore-filename-regex=Tests", "-ignore-filename-regex=Generated", "--", "App",
+            ])
     }
 
     @Test("Options never reach custom operations or an unselected command")
     func notRenderedElsewhere() {
-        let configured = Self.llvmCov().option(.emptyProfile)
+        let configured = Self.llvmCov().option(.checkBinaryIDs)
         #expect(configured.custom(["capi"]).command().arguments == ["llvm-cov", "capi"])
         #expect(configured.command().arguments == ["llvm-cov"])
-        #expect(configured.custom(["capi"]).report(binary: "App").command().arguments == ["llvm-cov", "report", "-empty-profile", "App"])
+        #expect(
+            configured.custom(["capi"]).report(binary: "App", profile: .emptyProfile).command().arguments == [
+                "llvm-cov", "report", "-empty-profile", "-check-binary-ids", "--", "App",
+            ])
     }
 }

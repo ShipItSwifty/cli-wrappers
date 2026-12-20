@@ -35,13 +35,13 @@ struct LLVMCovShowOptionTests {
         #expect(option.arguments == expected)
     }
 
-    @Test("Show options render after format and output directory, before shared options and the binary")
+    @Test("Show options render after format and output directory, before shared options and the -- before the binary")
     func placement() {
         let command = Self.llvmCov()
             .option(.useColor(false))
             .show(
                 binary: "App",
-                instrumentProfile: "c.profdata",
+                profile: .instrProfile("c.profdata"),
                 sources: ["Sources"],
                 format: .html,
                 outputDir: "My Coverage",
@@ -51,15 +51,15 @@ struct LLVMCovShowOptionTests {
         #expect(
             command.arguments == [
                 "llvm-cov", "show", "-instr-profile=c.profdata", "-format=html", "-output-dir=My Coverage", "-show-branches=count",
-                "-show-created-time=false", "-use-color=false", "App", "Sources",
+                "-show-created-time=false", "-use-color=false", "--", "App", "Sources",
             ])
     }
 
     @Test("Show options belong to one call and are dropped when another subcommand is selected")
     func droppedOnOperationChange() {
-        let show = Self.llvmCov().show(binary: "App", format: .html, options: [.showMCDC])
-        #expect(show.report(binary: "App").command().arguments == ["llvm-cov", "report", "App"])
-        #expect(show.show(binary: "App").command().arguments == ["llvm-cov", "show", "App"])
+        let show = Self.llvmCov().show(binary: "App", profile: .emptyProfile, format: .html, options: [.showMCDC])
+        #expect(show.report(binary: "App", profile: .emptyProfile).command().arguments == ["llvm-cov", "report", "-empty-profile", "--", "App"])
+        #expect(show.show(binary: "App", profile: .emptyProfile).command().arguments == ["llvm-cov", "show", "-empty-profile", "--", "App"])
     }
 
     @Test("Raw values match llvm-cov show help")
