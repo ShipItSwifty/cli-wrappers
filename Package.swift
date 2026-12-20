@@ -46,6 +46,7 @@ let wrappers: [(name: String, dependencies: [Target.Dependency])] = [
     ("ReactNativeKit", []),
     ("SwiftPMKit", []),
     ("BazelKit", []),
+    ("FastlaneKit", []),
 ]
 
 /// `swift-docc-plugin` (and its SymbolKit dependency) is only needed to build the documentation
