@@ -19,7 +19,9 @@ public struct XCResultTool: RunnableCommandFamily {
 
     /// Creates an `xcresulttool` command family bound to a shell context.
     ///
-    /// - Parameter launcher: How `xcresulttool` is started; by default `xcrun xcresulttool`.
+    /// - Parameters:
+    ///   - context: The shell context that runs the command.
+    ///   - launcher: How `xcresulttool` is started; by default `xcrun xcresulttool`.
     public init(context: ShellContext = ShellContext(), launcher: XcrunLauncher = .xcrun()) {
         self.spec = CommandSpec(executable: launcher.executable, prefix: launcher.prefix(tool: "xcresulttool"), context: context)
     }
@@ -53,7 +55,10 @@ public struct XCResultTool: RunnableCommandFamily {
 
     /// `get test-results test-details --test-id <id> --path <path> [--compact]`: one test in detail.
     ///
-    /// - Parameter testID: A test identifier URL or identifier string.
+    /// - Parameters:
+    ///   - testID: A test identifier URL or identifier string.
+    ///   - path: The `.xcresult` bundle.
+    ///   - compact: Pass `--compact` for compact JSON formatting.
     public func testDetails(testID: String, path: String, compact: Bool = false) -> Self {
         get(["test-results", "test-details", "--test-id", testID], path: path, compact: compact)
     }
@@ -71,7 +76,10 @@ public struct XCResultTool: RunnableCommandFamily {
 
     /// `get test-results metrics [--test-id <id>] --path <path> [--compact]`: performance metrics.
     ///
-    /// - Parameter testID: Limits the metrics to one test; `nil` reads every test's.
+    /// - Parameters:
+    ///   - path: The `.xcresult` bundle.
+    ///   - testID: Limits the metrics to one test; `nil` reads every test's.
+    ///   - compact: Pass `--compact` for compact JSON formatting.
     public func testMetrics(path: String, testID: String? = nil, compact: Bool = false) -> Self {
         get(["test-results", "metrics"] + option("--test-id", testID), path: path, compact: compact)
     }
@@ -85,7 +93,10 @@ public struct XCResultTool: RunnableCommandFamily {
 
     /// `get log [--type <type>] --path <path> [--compact]`.
     ///
-    /// - Parameter type: The log to read; `nil` reads xcresulttool's default, the build log.
+    /// - Parameters:
+    ///   - path: The `.xcresult` bundle.
+    ///   - type: The log to read; `nil` reads xcresulttool's default, the build log.
+    ///   - compact: Pass `--compact` for compact JSON formatting.
     public func log(path: String, type: XCResultLogType? = nil, compact: Bool = false) -> Self {
         get(["log"] + option("--type", type?.rawValue), path: path, compact: compact)
     }
@@ -99,6 +110,7 @@ public struct XCResultTool: RunnableCommandFamily {
     /// object graph.
     ///
     /// - Parameters:
+    ///   - path: The `.xcresult` bundle.
     ///   - id: The object to read; `nil` reads the root object.
     ///   - format: The output format; `nil` uses xcresulttool's default, `raw`.
     public func legacyObject(path: String, id: String? = nil, format: XCResultObjectFormat? = nil) -> Self {

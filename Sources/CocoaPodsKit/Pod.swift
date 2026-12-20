@@ -28,6 +28,7 @@ public struct Pod: RunnableCommandFamily {
     /// Creates a `pod` command family bound to a shell context.
     ///
     /// - Parameters:
+    ///   - context: The shell context that runs the command.
     ///   - executablePath: The `pod` executable, resolved through `PATH` when it has no slash.
     ///   - bundlerPath: Run `pod` through Bundler as `<bundlerPath> exec <executablePath>`, so the
     ///     version locked in the project's `Gemfile.lock` is used. `nil` runs `pod` directly.

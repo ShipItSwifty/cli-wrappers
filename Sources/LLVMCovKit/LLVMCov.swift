@@ -19,8 +19,10 @@ public struct LLVMCov: RunnableCommandFamily {
 
     /// Creates an `llvm-cov` command family bound to a shell context.
     ///
-    /// - Parameter launcher: How `llvm-cov` is started; by default `xcrun llvm-cov`. Use
-    ///   `.direct(path:)` on a host without `xcrun`, such as Linux.
+    /// - Parameters:
+    ///   - context: The shell context that runs the command.
+    ///   - launcher: How `llvm-cov` is started; by default `xcrun llvm-cov`. Use
+    ///     `.direct(path:)` on a host without `xcrun`, such as Linux.
     public init(context: ShellContext = ShellContext(), launcher: XcrunLauncher = .xcrun()) {
         self.spec = CommandSpec(executable: launcher.executable, prefix: launcher.prefix(tool: "llvm-cov"), context: context)
     }

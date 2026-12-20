@@ -27,8 +27,10 @@ public struct Bazel: RunnableCommandFamily {
 
     /// Creates a `bazel` command family bound to a shell context.
     ///
-    /// - Parameter executablePath: `bazel`, `bazelisk`, or a workspace-local wrapper such as
-    ///   `./tools/bazel`, resolved through `PATH` when it has no slash.
+    /// - Parameters:
+    ///   - context: The shell context that runs the command.
+    ///   - executablePath: `bazel`, `bazelisk`, or a workspace-local wrapper such as
+    ///     `./tools/bazel`, resolved through `PATH` when it has no slash.
     public init(context: ShellContext = ShellContext(), executablePath: String = "bazel") {
         self.spec = CommandSpec(executable: executablePath, context: context)
     }
@@ -95,21 +97,27 @@ public struct Bazel: RunnableCommandFamily {
 
     /// `bazel query [--output=<format>] <expression>`.
     ///
-    /// - Parameter output: The output format; `nil` keeps the tool's default, labels.
+    /// - Parameters:
+    ///   - expression: The query expression.
+    ///   - output: The output format; `nil` keeps the tool's default, labels.
     public func query(_ expression: String, output: BazelQueryOutput? = nil) -> Self {
         select(Operation(command: ["query"] + equalsOption("--output", output?.rawValue), targets: [expression]))
     }
 
     /// `bazel cquery [--output=<format>] <expression>`: queries with the build configuration applied.
     ///
-    /// - Parameter output: The output format; `nil` keeps the tool's default, labels.
+    /// - Parameters:
+    ///   - expression: The query expression.
+    ///   - output: The output format; `nil` keeps the tool's default, labels.
     public func cquery(_ expression: String, output: BazelCQueryOutput? = nil) -> Self {
         select(Operation(command: ["cquery"] + equalsOption("--output", output?.rawValue), targets: [expression]))
     }
 
     /// `bazel aquery [--output=<format>] <expression>`: queries the action graph.
     ///
-    /// - Parameter output: The output format; `nil` keeps the tool's default, text.
+    /// - Parameters:
+    ///   - expression: The query expression.
+    ///   - output: The output format; `nil` keeps the tool's default, text.
     public func aquery(_ expression: String, output: BazelAQueryOutput? = nil) -> Self {
         select(Operation(command: ["aquery"] + equalsOption("--output", output?.rawValue), targets: [expression]))
     }

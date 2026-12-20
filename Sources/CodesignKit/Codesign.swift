@@ -65,7 +65,9 @@ public struct Codesign: RunnableCommandFamily {
 
     /// Creates a `codesign` command family bound to a shell context.
     ///
-    /// - Parameter executablePath: The executable to run, resolved through `PATH` when it has no slash.
+    /// - Parameters:
+    ///   - context: The shell context that runs the command.
+    ///   - executablePath: The executable to run, resolved through `PATH` when it has no slash.
     public init(context: ShellContext = ShellContext(), executablePath: String = "codesign") {
         self.spec = CommandSpec(executable: executablePath, context: context)
     }
@@ -151,7 +153,9 @@ public struct Codesign: RunnableCommandFamily {
 
     /// `codesign --display [--verbose=<level>] -- <path>`; the signing details are written to stderr.
     ///
-    /// - Parameter verbose: The verbosity level (`--verbose=<level>`); higher levels print more.
+    /// - Parameters:
+    ///   - path: The bundle or binary to display.
+    ///   - verbose: The verbosity level (`--verbose=<level>`); higher levels print more.
     public func display(_ path: String, verbose: Int? = nil) -> Self {
         var values = ArgumentList(["--display"])
         values.equalsOption("--verbose", verbose)

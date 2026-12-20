@@ -11,7 +11,9 @@ public struct XcodeSelect: RunnableCommandFamily {
 
     /// Creates a `xcode-select` command family bound to a shell context.
     ///
-    /// - Parameter executablePath: The executable to run, resolved through `PATH` when it has no slash.
+    /// - Parameters:
+    ///   - context: The shell context that runs the command.
+    ///   - executablePath: The executable to run, resolved through `PATH` when it has no slash.
     public init(context: ShellContext = ShellContext(), executablePath: String = "xcode-select") {
         self.spec = CommandSpec(executable: executablePath, context: context)
     }

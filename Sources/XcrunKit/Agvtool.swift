@@ -16,7 +16,9 @@ public struct Agvtool: RunnableCommandFamily {
 
     /// Creates an `agvtool` command family bound to a shell context.
     ///
-    /// - Parameter launcher: How `agvtool` is started; by default `xcrun agvtool`.
+    /// - Parameters:
+    ///   - context: The shell context that runs the command.
+    ///   - launcher: How `agvtool` is started; by default `xcrun agvtool`.
     public init(context: ShellContext = ShellContext(), launcher: XcrunLauncher = .xcrun()) {
         self.spec = CommandSpec(executable: launcher.executable, prefix: launcher.prefix(tool: "agvtool"), context: context)
     }
@@ -63,7 +65,9 @@ public struct Agvtool: RunnableCommandFamily {
 
     /// **Mutating**: `agvtool new-version [-all] <version>`: sets the build version.
     ///
-    /// - Parameter all: Pass `-all` to also update `CFBundleVersion` in the `Info.plist` files.
+    /// - Parameters:
+    ///   - version: The new build version.
+    ///   - all: Pass `-all` to also update `CFBundleVersion` in the `Info.plist` files.
     public func newVersion(_ version: String, all: Bool = false) -> Self {
         operation(["new-version"] + flag("-all", all) + [version])
     }
