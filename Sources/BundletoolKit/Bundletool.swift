@@ -7,6 +7,11 @@ internal import WrapperSupport
 /// `bundletool` ships as a JAR run with `java -jar bundletool.jar`, or as a native `bundletool`
 /// launcher (for example from Homebrew).
 ///
+/// Each command's flags are parameters of its method. A flag bundletool accepts only in some
+/// modes is part of that mode's value (``BundletoolBuildMode``, ``BundletoolTransparencyMode``,
+/// ``BundletoolTransparencyCheck``, ``BundletoolDumpTarget``), so a combination bundletool rejects
+/// does not compile.
+///
 /// ## Usage
 /// ```swift
 /// // Build an APK set for the connected device, then install it
@@ -84,13 +89,13 @@ public struct Bundletool: RunnableCommandFamily {
     }
 
     /// Sets raw arguments placed after the selected operation's own, replacing earlier ones, for a
-    /// flag this wrapper does not model (`--adb=<path>`, `--modules=<list>`, …). Selecting another
-    /// operation drops them.
+    /// flag this wrapper does not model, such as `build-apks --system-apk-options=<list>`. Selecting
+    /// another operation drops them.
     public func trailingArguments(_ arguments: [String]) -> Self {
         modified(self) { $0.spec.trailingArguments = arguments }
     }
 
-    // MARK: - Operations
+    // MARK: - Operations: building
 
     /// `bundletool build-apks --bundle=<aab> --output=<apks> [options]` — Build an APK set from an AAB.
     ///
@@ -107,28 +112,210 @@ public struct Bundletool: RunnableCommandFamily {
     ///
     /// - Parameters:
     ///   - bundle: Path to the `.aab` file.
-    ///   - output: Path for the output `.apks` archive.
-    ///   - mode: Which APKs to generate. The default, ``BundletoolBuildMode/default``, passes nothing.
+    ///   - output: Path for the output `.apks` archive, or the output directory with
+    ///     ``BundletoolOutputFormat/directory``.
+    ///   - mode: Which APKs to generate, with the device targeting and module options that mode
+    ///     takes. The default, ``BundletoolBuildMode/default``, passes nothing.
+    ///   - outputFormat: Pass `--output-format`; `nil` keeps bundletool's default, an APK set archive.
     ///   - signing: Keystore signing. `nil` lets bundletool use the debug keystore when it exists.
     ///     A ``BundletoolPassword/plain(_:)`` password is visible to other local users in the
     ///     process list; prefer ``BundletoolPassword/file(_:)`` or leave it `nil` to be prompted.
+    ///   - keyRotation: Signing-key rotation options (`--lineage`, `--oldest-signer`, and the
+    ///     minimum versions).
+    ///   - stamp: Pass `--create-stamp` and the stamp signing options to embed a source stamp.
     ///   - overwrite: Pass `--overwrite` to replace an existing output file.
     ///   - localTesting: Pass `--local-testing` to build the set in local testing mode.
+    ///   - aapt2: Pass `--aapt2` with the `aapt2` binary to use.
+    ///   - maxThreads: Pass `--max-threads` to cap the worker threads.
+    ///   - verbose: Pass `--verbose` to print extra information.
+    ///   - sevenZip: Pass `--7zip` with the 7-Zip binary, which bundles that need 7-Zip
+    ///     compression require.
+    ///   - injectMinSDK: Pass `--inject-min-sdk` to write each variant's `minSdk` into the manifests
+    ///     of the generated APKs.
+    ///   - enableSparseEncoding: Pass `--enable-sparse-encoding` to add a sparse-encoded variant for
+    ///     Android 12 and later.
+    ///   - runtimeEnabledSDKs: The SDK bundles or archives of the runtime-enabled SDKs the app
+    ///     depends on.
     public func buildApks(
         bundle: String,
         output: String,
         mode: BundletoolBuildMode = .default,
+        outputFormat: BundletoolOutputFormat? = nil,
         signing: BundletoolSigning? = nil,
+        keyRotation: BundletoolKeyRotation? = nil,
+        stamp: BundletoolStamp? = nil,
         overwrite: Bool = false,
-        localTesting: Bool = false
+        localTesting: Bool = false,
+        aapt2: String? = nil,
+        maxThreads: Int? = nil,
+        verbose: Bool = false,
+        sevenZip: String? = nil,
+        injectMinSDK: Bool = false,
+        enableSparseEncoding: Bool = false,
+        runtimeEnabledSDKs: BundletoolRuntimeEnabledSDKs? = nil
     ) -> Self {
         var args = ArgumentList(["build-apks", "--bundle=\(bundle)", "--output=\(output)"])
         args.append(contentsOf: mode.arguments)
+        args.equalsOption("--output-format", outputFormat?.rawValue)
         args.append(contentsOf: signing?.arguments ?? [])
+        args.append(contentsOf: keyRotation?.arguments ?? [])
+        args.append(contentsOf: stamp?.arguments ?? [])
         args.flag("--overwrite", overwrite)
         args.flag("--local-testing", localTesting)
+        args.equalsOption("--aapt2", aapt2)
+        args.equalsOption("--max-threads", maxThreads)
+        args.flag("--verbose", verbose)
+        args.equalsOption("--7zip", sevenZip)
+        args.flag("--inject-min-sdk", injectMinSDK)
+        args.flag("--enable-sparse-encoding", enableSparseEncoding)
+        args.append(contentsOf: runtimeEnabledSDKs?.arguments ?? [])
         return operation(args.arguments)
     }
+
+    /// `bundletool build-bundle --modules=<zips> --output=<aab> [options]` — Build an Android App
+    /// Bundle from module ZIP files.
+    ///
+    /// - Parameters:
+    ///   - modules: The module ZIP files, joined with commas.
+    ///   - output: Path for the output `.aab`.
+    ///   - config: Pass `--config` with a `BundleConfig.pb.json` merged with bundletool's defaults.
+    ///   - metadataFiles: Files to include as bundle metadata, one `--metadata-file` each.
+    ///   - overwrite: Pass `--overwrite` to replace an existing output file.
+    public func buildBundle(
+        modules: [String],
+        output: String,
+        config: String? = nil,
+        metadataFiles: [BundletoolMetadataFile] = [],
+        overwrite: Bool = false
+    ) -> Self {
+        var args = ArgumentList(["build-bundle", "--modules=\(modules.joined(separator: ","))", "--output=\(output)"])
+        args.equalsOption("--config", config)
+        args.append(contentsOf: metadataFiles.flatMap(\.arguments))
+        args.flag("--overwrite", overwrite)
+        return operation(args.arguments)
+    }
+
+    /// `bundletool build-sdk-bundle --modules=<zips> --sdk-modules-config=<json> --output=<asb> [options]`
+    /// — Build an Android SDK Bundle.
+    ///
+    /// - Parameters:
+    ///   - modules: The module ZIP files, joined with commas.
+    ///   - sdkModulesConfig: The `SdkModulesConfig.pb.json` describing the SDK modules.
+    ///   - output: Path for the output `.asb`.
+    ///   - sdkBundleConfig: Pass `--sdk-bundle-config` with an `SdkBundleConfig.pb.json`.
+    ///   - sdkInterfaceDescriptors: Pass `--sdk-interface-descriptors` with the SDK's packaged
+    ///     public API stubs.
+    ///   - metadataFiles: Files to include as bundle metadata, one `--metadata-file` each.
+    ///   - overwrite: Pass `--overwrite` to replace an existing output file.
+    public func buildSDKBundle(
+        modules: [String],
+        sdkModulesConfig: String,
+        output: String,
+        sdkBundleConfig: String? = nil,
+        sdkInterfaceDescriptors: String? = nil,
+        metadataFiles: [BundletoolMetadataFile] = [],
+        overwrite: Bool = false
+    ) -> Self {
+        var args = ArgumentList(["build-sdk-bundle", "--modules=\(modules.joined(separator: ","))"])
+        args.append("--sdk-modules-config=\(sdkModulesConfig)")
+        args.append("--output=\(output)")
+        args.equalsOption("--sdk-bundle-config", sdkBundleConfig)
+        args.equalsOption("--sdk-interface-descriptors", sdkInterfaceDescriptors)
+        args.append(contentsOf: metadataFiles.flatMap(\.arguments))
+        args.flag("--overwrite", overwrite)
+        return operation(args.arguments)
+    }
+
+    /// `bundletool build-sdk-apks (--sdk-bundle=<asb> | --sdk-archive=<asar>) --output=<apks> --ks=… [options]`
+    /// — Build an APK set from an SDK bundle or archive.
+    ///
+    /// - Parameters:
+    ///   - input: The SDK bundle or SDK archive.
+    ///   - output: Path for the output `.apks` archive, or the output directory with
+    ///     ``BundletoolOutputFormat/directory``.
+    ///   - signing: Keystore signing, which this command requires. A
+    ///     ``BundletoolPassword/plain(_:)`` password is visible to other local users in the
+    ///     process list.
+    ///   - versionCode: Pass `--version-code` with the SDK version code.
+    ///   - outputFormat: Pass `--output-format`; `nil` keeps bundletool's default, an APK set archive.
+    ///   - overwrite: Pass `--overwrite` to replace an existing output file.
+    ///   - aapt2: Pass `--aapt2` with the `aapt2` binary to use.
+    ///   - verbose: Pass `--verbose` to print extra information.
+    public func buildSDKApks(
+        _ input: BundletoolSDKInput,
+        output: String,
+        signing: BundletoolSigning,
+        versionCode: Int? = nil,
+        outputFormat: BundletoolOutputFormat? = nil,
+        overwrite: Bool = false,
+        aapt2: String? = nil,
+        verbose: Bool = false
+    ) -> Self {
+        var args = ArgumentList(["build-sdk-apks"])
+        args.append(contentsOf: input.arguments)
+        args.append("--output=\(output)")
+        args.append(contentsOf: signing.arguments)
+        args.equalsOption("--version-code", versionCode)
+        args.equalsOption("--output-format", outputFormat?.rawValue)
+        args.flag("--overwrite", overwrite)
+        args.equalsOption("--aapt2", aapt2)
+        args.flag("--verbose", verbose)
+        return operation(args.arguments)
+    }
+
+    /// `bundletool build-sdk-apks-for-app (--sdk-bundle=<asb> | --sdk-archive=<asar>) --app-properties=<json> --output=<apks> [options]`
+    /// — Build app-specific split APKs from an SDK, for apps that do not use the SDK runtime.
+    ///
+    /// - Parameters:
+    ///   - input: The SDK bundle or SDK archive.
+    ///   - appProperties: The JSON app properties the SDK split inherits.
+    ///   - output: Path for the output `.apks` archive, or the output directory with
+    ///     ``BundletoolOutputFormat/directory``.
+    ///   - outputFormat: Pass `--output-format`; `nil` keeps bundletool's default, an APK set archive.
+    ///   - aapt2: Pass `--aapt2` with the `aapt2` binary to use.
+    ///   - signing: Keystore signing. `nil` lets bundletool use the debug keystore when it exists.
+    ///     A ``BundletoolPassword/plain(_:)`` password is visible to other local users in the
+    ///     process list.
+    public func buildSDKApksForApp(
+        _ input: BundletoolSDKInput,
+        appProperties: String,
+        output: String,
+        outputFormat: BundletoolOutputFormat? = nil,
+        aapt2: String? = nil,
+        signing: BundletoolSigning? = nil
+    ) -> Self {
+        var args = ArgumentList(["build-sdk-apks-for-app"])
+        args.append(contentsOf: input.arguments)
+        args.append("--app-properties=\(appProperties)")
+        args.append("--output=\(output)")
+        args.equalsOption("--output-format", outputFormat?.rawValue)
+        args.equalsOption("--aapt2", aapt2)
+        args.append(contentsOf: signing?.arguments ?? [])
+        return operation(args.arguments)
+    }
+
+    /// `bundletool build-sdk-asar --sdk-bundle=<asb> --apk-signing-key-certificate=<crt> --output=<asar> [--overwrite]`
+    /// — Build an SDK archive from an SDK bundle.
+    ///
+    /// - Parameters:
+    ///   - sdkBundle: Path to the `.asb`.
+    ///   - apkSigningKeyCertificate: The SDK's APK signing certificate.
+    ///   - output: Path for the output `.asar`.
+    ///   - overwrite: Pass `--overwrite` to replace an existing output file.
+    public func buildSDKAsar(
+        sdkBundle: String,
+        apkSigningKeyCertificate: String,
+        output: String,
+        overwrite: Bool = false
+    ) -> Self {
+        var args = ArgumentList(["build-sdk-asar", "--sdk-bundle=\(sdkBundle)"])
+        args.append("--apk-signing-key-certificate=\(apkSigningKeyCertificate)")
+        args.append("--output=\(output)")
+        args.flag("--overwrite", overwrite)
+        return operation(args.arguments)
+    }
+
+    // MARK: - Operations: devices
 
     /// **Mutating**: `bundletool install-apks --apks=<path> [options]` — Install an APK set on a
     /// connected device.
@@ -140,38 +327,184 @@ public struct Bundletool: RunnableCommandFamily {
     ///   - allowTestOnly: Pass `--allow-test-only` to install `android:testOnly` APKs.
     ///   - grantRuntimePermissions: Pass `--grant-runtime-permissions` to grant every runtime
     ///     permission at install.
+    ///   - adb: Pass `--adb` with the `adb` binary to use.
+    ///   - modules: Pass `--modules` with the modules to install, or `["_ALL_"]` for every module.
+    ///   - deviceTier: Pass `--device-tier` with the device's tier for tier-targeted APKs.
+    ///   - deviceGroups: Pass `--device-groups` with the device's groups for group-targeted modules.
+    ///   - countrySet: Pass `--country-set` with the account's country set.
+    ///   - additionalLocalTestingFiles: Pass `--additional-local-testing-files` with extra files
+    ///     to push to the local testing folder of a set built with `localTesting`.
+    ///   - timeoutMillis: Pass `--timeout-millis` with the timeout passed to `adb`.
     public func installApks(
         apks: String,
         device: String? = nil,
         allowDowngrade: Bool = false,
         allowTestOnly: Bool = false,
-        grantRuntimePermissions: Bool = false
+        grantRuntimePermissions: Bool = false,
+        adb: String? = nil,
+        modules: [String] = [],
+        deviceTier: Int? = nil,
+        deviceGroups: [String] = [],
+        countrySet: String? = nil,
+        additionalLocalTestingFiles: [String] = [],
+        timeoutMillis: Int? = nil
     ) -> Self {
         var args = ArgumentList(["install-apks", "--apks=\(apks)"])
         args.equalsOption("--device-id", device)
         args.flag("--allow-downgrade", allowDowngrade)
         args.flag("--allow-test-only", allowTestOnly)
         args.flag("--grant-runtime-permissions", grantRuntimePermissions)
+        args.equalsOption("--adb", adb)
+        args.equalsOption("--modules", commaList(modules))
+        args.equalsOption("--device-tier", deviceTier)
+        args.equalsOption("--device-groups", commaList(deviceGroups))
+        args.equalsOption("--country-set", countrySet)
+        args.equalsOption("--additional-local-testing-files", commaList(additionalLocalTestingFiles))
+        args.equalsOption("--timeout-millis", timeoutMillis)
         return operation(args.arguments)
     }
+
+    /// **Mutating**: `bundletool install-multi-apks (--apks=<list> | --apks-zip=<zip>) [options]` —
+    /// Install several APK sets atomically.
+    ///
+    /// - Parameters:
+    ///   - source: The `.apks` files, or a ZIP containing them.
+    ///   - device: Pass `--device-id` with the target device serial when several are connected.
+    ///   - adb: Pass `--adb` with the `adb` binary to use.
+    ///   - staged: Pass `--staged` to apply the install on the next reboot.
+    ///   - enableRollback: Pass `--enable-rollback` to allow rolling back the whole install.
+    ///   - updateOnly: Pass `--update-only` to update installed packages only.
+    ///   - allowDowngrade: Pass `--allow-downgrade` to install over a newer version.
+    ///   - aapt2: Pass `--aapt2` with the `aapt2` binary to use.
+    ///   - timeoutMillis: Pass `--timeout-millis` with the timeout passed to
+    ///     `adb install-multi-package`.
+    public func installMultiApks(
+        _ source: BundletoolMultiApksSource,
+        device: String? = nil,
+        adb: String? = nil,
+        staged: Bool = false,
+        enableRollback: Bool = false,
+        updateOnly: Bool = false,
+        allowDowngrade: Bool = false,
+        aapt2: String? = nil,
+        timeoutMillis: Int? = nil
+    ) -> Self {
+        var args = ArgumentList(["install-multi-apks"])
+        args.append(contentsOf: source.arguments)
+        args.equalsOption("--device-id", device)
+        args.equalsOption("--adb", adb)
+        args.flag("--staged", staged)
+        args.flag("--enable-rollback", enableRollback)
+        args.flag("--update-only", updateOnly)
+        args.flag("--allow-downgrade", allowDowngrade)
+        args.equalsOption("--aapt2", aapt2)
+        args.equalsOption("--timeout-millis", timeoutMillis)
+        return operation(args.arguments)
+    }
+
+    /// `bundletool extract-apks --apks=<path> --device-spec=<json> [options]` — Extract the APKs a
+    /// device spec matches from an APK set.
+    ///
+    /// - Parameters:
+    ///   - apks: Path to the `.apks` archive.
+    ///   - deviceSpec: The device spec JSON written by ``getDeviceSpec(output:device:overwrite:adb:deviceTier:deviceGroups:countrySet:)``.
+    ///   - outputDir: Pass `--output-dir` with the extraction directory; `nil` extracts into a
+    ///     temporary directory.
+    ///   - modules: Pass `--modules` with the modules to extract, or `["_ALL_"]` for every module.
+    ///   - instant: Pass `--instant` to extract the instant APKs instead of the installable ones.
+    ///   - includeMetadata: Pass `--include-metadata` to write a `metadata.json` describing the
+    ///     extracted APKs.
+    public func extractApks(
+        apks: String,
+        deviceSpec: String,
+        outputDir: String? = nil,
+        modules: [String] = [],
+        instant: Bool = false,
+        includeMetadata: Bool = false
+    ) -> Self {
+        var args = ArgumentList(["extract-apks", "--apks=\(apks)", "--device-spec=\(deviceSpec)"])
+        args.equalsOption("--output-dir", outputDir)
+        args.equalsOption("--modules", commaList(modules))
+        args.flag("--instant", instant)
+        args.flag("--include-metadata", includeMetadata)
+        return operation(args.arguments)
+    }
+
+    /// `bundletool get-device-spec --output=<path> [options]` — Write a connected device's spec to
+    /// a JSON file.
+    ///
+    /// - Parameters:
+    ///   - output: Path for the device spec JSON.
+    ///   - device: Pass `--device-id` with the device serial when several are connected.
+    ///   - overwrite: Pass `--overwrite` to replace an existing output file.
+    ///   - adb: Pass `--adb` with the `adb` binary to use.
+    ///   - deviceTier: Pass `--device-tier` with the device's tier.
+    ///   - deviceGroups: Pass `--device-groups` with the device's groups.
+    ///   - countrySet: Pass `--country-set` with the account's country set.
+    public func getDeviceSpec(
+        output: String,
+        device: String? = nil,
+        overwrite: Bool = false,
+        adb: String? = nil,
+        deviceTier: Int? = nil,
+        deviceGroups: [String] = [],
+        countrySet: String? = nil
+    ) -> Self {
+        var args = ArgumentList(["get-device-spec", "--output=\(output)"])
+        args.equalsOption("--device-id", device)
+        args.flag("--overwrite", overwrite)
+        args.equalsOption("--adb", adb)
+        args.equalsOption("--device-tier", deviceTier)
+        args.equalsOption("--device-groups", commaList(deviceGroups))
+        args.equalsOption("--country-set", countrySet)
+        return operation(args.arguments)
+    }
+
+    /// `bundletool print-device-targeting-config --config=<json>` — Print a device targeting
+    /// configuration in a readable form.
+    public func printDeviceTargetingConfig(config: String) -> Self {
+        operation(["print-device-targeting-config", "--config=\(config)"])
+    }
+
+    /// `bundletool evaluate-device-targeting-config --config=<json> (--device-properties=<json> | --connected-device) [options]`
+    /// — Print the device groups and tier a device falls into under a targeting configuration.
+    ///
+    /// - Parameters:
+    ///   - config: The device targeting configuration JSON.
+    ///   - device: The device to evaluate: a device properties JSON or the connected device.
+    ///   - countryCode: Pass `--country-code` with the account's ISO 3166 alpha-2 country, to
+    ///     derive its country set.
+    public func evaluateDeviceTargetingConfig(
+        config: String,
+        device: BundletoolTargetedDevice,
+        countryCode: String? = nil
+    ) -> Self {
+        var args = ArgumentList(["evaluate-device-targeting-config", "--config=\(config)"])
+        args.append(contentsOf: device.arguments)
+        args.equalsOption("--country-code", countryCode)
+        return operation(args.arguments)
+    }
+
+    // MARK: - Operations: inspection
 
     /// `bundletool validate --bundle=<path>` — Validate an AAB file.
     public func validate(bundle: String) -> Self {
         operation(["validate", "--bundle=\(bundle)"])
     }
 
-    /// `bundletool get-device-spec --output=<path> [--device-id=<serial>] [--overwrite]` — Write a
-    /// connected device's spec to a JSON file.
+    /// `bundletool dump <target> --bundle=<path> [options]` — Print a file or values from an AAB.
     ///
-    /// - Parameters:
-    ///   - output: Path for the device spec JSON.
-    ///   - device: Pass `--device-id` with the device serial when several are connected.
-    ///   - overwrite: Pass `--overwrite` to replace an existing output file.
-    public func getDeviceSpec(output: String, device: String? = nil, overwrite: Bool = false) -> Self {
-        var args = ArgumentList(["get-device-spec", "--output=\(output)"])
-        args.equalsOption("--device-id", device)
-        args.flag("--overwrite", overwrite)
-        return operation(args.arguments)
+    /// ```swift
+    /// Bundletool(context: shell).dump(.manifest(xpath: "/manifest/@android:versionCode"), bundle: "app.aab")
+    /// ```
+    public func dump(_ target: BundletoolDumpTarget, bundle: String) -> Self {
+        operation(["dump", target.subcommand, "--bundle=\(bundle)"] + target.options)
+    }
+
+    /// `bundletool dump-sdk-bundle <target> --bundle=<path> [options]` — Print a file or values
+    /// from an SDK bundle.
+    public func dumpSDKBundle(_ target: BundletoolSDKDumpTarget, bundle: String) -> Self {
+        operation(["dump-sdk-bundle", target.subcommand, "--bundle=\(bundle)"] + target.options)
     }
 
     /// `bundletool get-size total --apks=<path> [options]` — Estimate the download size of an APK set.
@@ -180,16 +513,75 @@ public struct Bundletool: RunnableCommandFamily {
     ///   - apks: Path to the `.apks` archive.
     ///   - deviceSpec: Pass `--device-spec` with a device spec JSON to size for that device.
     ///   - humanReadableSizes: Pass `--human-readable-sizes` to print sizes in KB/MB instead of bytes.
-    public func getSize(apks: String, deviceSpec: String? = nil, humanReadableSizes: Bool = false) -> Self {
+    ///   - modules: Pass `--modules` with the modules to size.
+    ///   - instant: Pass `--instant` to size the instant APKs instead of the installable ones.
+    ///   - dimensions: Pass `--dimensions` to break the sizes down by these dimensions.
+    public func getSize(
+        apks: String,
+        deviceSpec: String? = nil,
+        humanReadableSizes: Bool = false,
+        modules: [String] = [],
+        instant: Bool = false,
+        dimensions: [BundletoolSizeDimension] = []
+    ) -> Self {
         var args = ArgumentList(["get-size", "total", "--apks=\(apks)"])
         args.equalsOption("--device-spec", deviceSpec)
         args.flag("--human-readable-sizes", humanReadableSizes)
+        args.equalsOption("--modules", commaList(modules))
+        args.flag("--instant", instant)
+        args.equalsOption("--dimensions", commaList(dimensions.map(\.rawValue)))
         return operation(args.arguments)
     }
+
+    // MARK: - Operations: code transparency
+
+    /// `bundletool add-transparency --bundle=<aab> --output=<path> [mode options]` — Add a code
+    /// transparency file to an AAB, or generate one for external signing.
+    ///
+    /// - Parameters:
+    ///   - bundle: Path to the `.aab`.
+    ///   - output: Path for the output `.aab`, or the `.jwe` transparency file with
+    ///     ``BundletoolTransparencyMode/generateCodeTransparencyFile(transparencyKeyCertificate:)``.
+    ///   - mode: What to add, with the inputs that mode requires.
+    ///   - allowSharedUserID: Pass `--allow-shared-user-id` to allow a bundle that declares
+    ///     `sharedUserId`.
+    public func addTransparency(
+        bundle: String,
+        output: String,
+        mode: BundletoolTransparencyMode,
+        allowSharedUserID: Bool = false
+    ) -> Self {
+        var args = ArgumentList(["add-transparency", "--bundle=\(bundle)", "--output=\(output)"])
+        args.append(contentsOf: mode.arguments)
+        args.flag("--allow-shared-user-id", allowSharedUserID)
+        return operation(args.arguments)
+    }
+
+    /// `bundletool check-transparency --mode=<mode> [mode options]` — Verify the code transparency
+    /// of an installed app, an AAB, or a set of device APKs.
+    ///
+    /// - Parameters:
+    ///   - check: What to verify, with the inputs that mode requires.
+    ///   - transparencyKeyCertificate: Pass `--transparency-key-certificate` with the certificate to
+    ///     verify the transparency signature against; `nil` prints the certificate fingerprint
+    ///     instead.
+    public func checkTransparency(_ check: BundletoolTransparencyCheck, transparencyKeyCertificate: String? = nil) -> Self {
+        var args = ArgumentList(["check-transparency"])
+        args.append(contentsOf: check.arguments)
+        args.equalsOption("--transparency-key-certificate", transparencyKeyCertificate)
+        return operation(args.arguments)
+    }
+
+    // MARK: - Operations: information
 
     /// `bundletool version` — Report the bundletool version.
     public func version() -> Self {
         operation(["version"])
+    }
+
+    /// `bundletool help [<command>]` — Print the command list, or one command's flags.
+    public func help(_ command: String? = nil) -> Self {
+        operation(["help"] + (command.map { [$0] } ?? []))
     }
 
     // MARK: - Private
@@ -199,100 +591,7 @@ public struct Bundletool: RunnableCommandFamily {
     }
 }
 
-/// A keystore or key password source for ``BundletoolSigning``.
-public enum BundletoolPassword: Sendable, Equatable, Hashable {
-    /// The password itself, passed as `pass:<value>`. Other local users can read it from the
-    /// process list.
-    case plain(String)
-    /// A file whose first line is the password, passed as `file:<path>`.
-    case file(String)
-
-    /// The value bundletool expects after `--ks-pass=` / `--key-pass=`.
-    public var argumentValue: String {
-        switch self {
-        case .plain(let value): "pass:\(value)"
-        case .file(let path): "file:\(path)"
-        }
-    }
-}
-
-/// Keystore signing for ``Bundletool/buildApks(bundle:output:mode:signing:overwrite:localTesting:)``.
-public struct BundletoolSigning: Sendable, Equatable, Hashable {
-    /// Path to the keystore (`--ks`).
-    public var keystorePath: String
-    /// Alias of the signing key (`--ks-key-alias`). bundletool requires it with `--ks`.
-    public var keyAlias: String
-    /// Keystore password source (`--ks-pass`). `nil` makes bundletool prompt for it on stdin.
-    public var keystorePassword: BundletoolPassword?
-    /// Key password source (`--key-pass`). `nil` makes bundletool try the keystore password, then
-    /// prompt.
-    public var keyPassword: BundletoolPassword?
-
-    /// Creates a signing configuration.
-    public init(
-        keystorePath: String,
-        keyAlias: String,
-        keystorePassword: BundletoolPassword? = nil,
-        keyPassword: BundletoolPassword? = nil
-    ) {
-        self.keystorePath = keystorePath
-        self.keyAlias = keyAlias
-        self.keystorePassword = keystorePassword
-        self.keyPassword = keyPassword
-    }
-
-    /// The `--ks`, `--ks-pass`, `--ks-key-alias`, and `--key-pass` arguments this configuration renders.
-    public var arguments: [String] {
-        var args = ArgumentList(["--ks=\(keystorePath)"])
-        args.equalsOption("--ks-pass", keystorePassword?.argumentValue)
-        args.append("--ks-key-alias=\(keyAlias)")
-        args.equalsOption("--key-pass", keyPassword?.argumentValue)
-        return args.arguments
-    }
-}
-
-/// Which APKs `bundletool build-apks` generates.
-///
-/// Device targeting is part of the mode because bundletool only accepts it with some modes:
-/// `--connected-device` with the default mode, and `--device-spec` with the default mode or (where
-/// it is required) `system`.
-public enum BundletoolBuildMode: Sendable, Equatable, Hashable {
-    /// Split, standalone, and instant APKs for every device: bundletool's default, passes nothing.
-    case `default`
-    /// APKs optimized for the connected device: `--connected-device [--device-id=<serial>]`.
-    case connectedDevice(device: String? = nil)
-    /// APKs optimized for a spec written by `get-device-spec`: `--device-spec=<path>`.
-    case deviceSpec(String)
-    /// A single universal APK: `--mode=universal`.
-    case universal
-    /// APKs for a system image: `--mode=system --device-spec=<path>`.
-    case system(deviceSpec: String)
-    /// `--mode=persistent`.
-    case persistent
-    /// APKs for instant-app delivery: `--mode=instant`.
-    case instant
-    /// The archived APK: `--mode=archive`.
-    case archive
-
-    /// The arguments this mode renders.
-    public var arguments: [String] {
-        switch self {
-        case .default:
-            []
-        case .connectedDevice(let device):
-            ["--connected-device"] + equalsOption("--device-id", device)
-        case .deviceSpec(let path):
-            ["--device-spec=\(path)"]
-        case .universal:
-            ["--mode=universal"]
-        case .system(let deviceSpec):
-            ["--mode=system", "--device-spec=\(deviceSpec)"]
-        case .persistent:
-            ["--mode=persistent"]
-        case .instant:
-            ["--mode=instant"]
-        case .archive:
-            ["--mode=archive"]
-        }
-    }
+/// `values` joined with commas, or `nil` when empty so the flag is left out.
+func commaList(_ values: [String]) -> String? {
+    values.isEmpty ? nil : values.joined(separator: ",")
 }
