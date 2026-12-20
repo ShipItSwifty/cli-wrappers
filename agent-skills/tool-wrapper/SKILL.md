@@ -1,6 +1,6 @@
 ---
 name: tool-wrapper
-description: Add a new command-line tool wrapper to cli-wrappers, or extend an existing one (XcodeBuildKit, XcrunKit, LLVMCovKit, DeviceCtlKit, XcodeMCPKit, XcodeGenKit, TuistCLIKit, CocoaPodsKit, PlutilKit, AltoolKit, SecurityKit, CodesignKit, NotaryToolKit, StaplerKit, XCSigningToolKit, IProxyKit, FrameitKit, XCStringsToolKit, SwiftLintKit, GradleKit, AdbKit, EmulatorKit, AVDManagerKit, SDKManagerKit, BundletoolKit, AndroidCLIKit, ApkAnalyzerKit, ApkSignerKit, ZipalignKit, AAPT2Kit, FlutterKit, ReactNativeKit, SwiftPMKit, BazelKit, XCTraceKit). Use when a consumer needs a flag, subcommand, or tool the wrappers do not model yet, or when a wrapper's argv looks wrong.
+description: Add a new command-line tool wrapper to cli-wrappers, or extend an existing one (XcodeBuildKit, XcrunKit, LLVMCovKit, LLVMProfdataKit, LLDBDAPKit, DeviceCtlKit, XcodeMCPKit, XcodeMCPProtocol, XcodeGenKit, XcodeProjCLIKit, TuistCLIKit, CocoaPodsKit, PlutilKit, AltoolKit, SecurityKit, CodesignKit, NotaryToolKit, StaplerKit, XCSigningToolKit, IProxyKit, FrameitKit, XCStringsToolKit, SwiftLintKit, GradleKit, AdbKit, EmulatorKit, AVDManagerKit, SDKManagerKit, BundletoolKit, AndroidCLIKit, ApkAnalyzerKit, ApkSignerKit, ZipalignKit, AAPT2Kit, FlutterKit, ReactNativeKit, SwiftPMKit, BazelKit, FastlaneKit, XCTraceKit). Use when a consumer needs a flag, subcommand, or tool the wrappers do not model yet, or when a wrapper's argv looks wrong.
 ---
 
 # Add or extend a tool wrapper

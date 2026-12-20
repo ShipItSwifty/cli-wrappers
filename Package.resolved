@@ -1,5 +1,5 @@
 {
-  "originHash" : "90490502b28ea7ce63c8fb6292f1b03a6580b5fee3ff01bceb5c068110b2c1a3",
+  "originHash" : "6b602c0b618595f2da8424b971b4316cb19d445247bd4a10c98ba0badb071dd8",
   "pins" : [
     {
       "identity" : "swift-subprocess",
