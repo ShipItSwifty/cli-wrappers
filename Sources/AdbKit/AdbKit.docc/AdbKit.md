@@ -129,6 +129,7 @@ named.
 - ``AdbDumpsysTimeout``
 - ``AdbDumpsysPriority``
 - ``AdbDumpsysMode``
+- ``AdbUimodeNight``
 - ``AdbUimodeTimeBoundary``
 
 ### Values

@@ -117,9 +117,9 @@ struct AdbTests {
                 { @Sendable in $0.shellPkill(signal: AdbSignal("9"), process: "screenrecord") },
                 ["shell", "pkill", "-9", "screenrecord"]
             ),
-            ({ @Sendable in $0.inputKeyevent(.home) }, ["shell", "input", "keyevent", "KEYCODE_HOME"]),
-            ({ @Sendable in $0.inputKeyevent(AdbKeycode(code: 3)) }, ["shell", "input", "keyevent", "3"]),
-            ({ @Sendable in $0.inputKeyevent(AdbKeycode("KEYCODE_CAMERA")) }, ["shell", "input", "keyevent", "KEYCODE_CAMERA"]),
+            ({ @Sendable in $0.inputKeyevent([.home]) }, ["shell", "input", "keyevent", "KEYCODE_HOME"]),
+            ({ @Sendable in $0.inputKeyevent([AdbKeycode(code: 3)]) }, ["shell", "input", "keyevent", "3"]),
+            ({ @Sendable in $0.inputKeyevent([AdbKeycode("KEYCODE_CAMERA")]) }, ["shell", "input", "keyevent", "KEYCODE_CAMERA"]),
             ({ @Sendable in $0.inputTap(x: 10, y: 20) }, ["shell", "input", "tap", "10", "20"]),
             ({ @Sendable in $0.inputText("hello%sworld") }, ["shell", "input", "text", "hello%sworld"]),
             (
@@ -355,9 +355,9 @@ struct AdbIntentTests {
         #expect(keycode.rawValue == expected)
     }
 
-    @Test("UimodeNight lists every value the tool takes")
+    @Test("AdbUimodeNight lists every value the tool takes")
     func uimodeNight() {
         #expect(
-            Adb.UimodeNight.allCases.map(\.rawValue) == ["yes", "no", "auto", "custom_schedule", "custom_bedtime"])
+            AdbUimodeNight.allCases.map(\.rawValue) == ["yes", "no", "auto", "custom_schedule", "custom_bedtime"])
     }
 }

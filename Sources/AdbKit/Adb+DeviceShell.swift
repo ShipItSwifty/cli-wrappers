@@ -124,7 +124,7 @@ extension Adb {
     ///   - source: The input source; `nil` leaves `input`'s default, `keyboard`.
     ///   - display: Pass `-d` to target a display.
     public func inputKeyevent(
-        _ keycodes: AdbKeycode...,
+        _ keycodes: [AdbKeycode],
         press: AdbKeyPress? = nil,
         doubleTap: Bool = false,
         async: Bool = false,
@@ -150,7 +150,7 @@ extension Adb {
     ///   - source: The input source; `nil` leaves `input`'s default, `keyboard`.
     ///   - display: Pass `-d` to target a display.
     public func inputKeyCombination(
-        _ keycodes: AdbKeycode...,
+        _ keycodes: [AdbKeycode],
         durationMilliseconds: Int? = nil,
         source: AdbInputSource? = nil,
         display: Int? = nil
@@ -497,22 +497,8 @@ extension Adb {
     /// mode.
     ///
     /// **Mutating** when `value` is set.
-    public func cmdUimodeNight(_ value: UimodeNight? = nil) -> Self {
+    public func cmdUimodeNight(_ value: AdbUimodeNight? = nil) -> Self {
         shellOperation(["cmd", "uimode", "night"] + (value.map { [$0.rawValue] } ?? []))
-    }
-
-    /// Values accepted by ``cmdUimodeNight(_:)``.
-    public enum UimodeNight: String, Sendable, Equatable, Hashable, CaseIterable {
-        /// Dark mode (`yes`).
-        case yes
-        /// Light mode (`no`).
-        case no
-        /// System auto (`auto`).
-        case auto
-        /// Dark mode on a custom schedule (`custom_schedule`). Older Android releases reject it.
-        case customSchedule = "custom_schedule"
-        /// Dark mode at bedtime (`custom_bedtime`). Older Android releases reject it.
-        case customBedtime = "custom_bedtime"
     }
 
     /// `adb shell cmd uimode car [yes|no]` — Print or set car mode.
@@ -523,7 +509,7 @@ extension Adb {
     }
 
     /// **Mutating**: `adb shell cmd uimode time start|end <time>` — Set the custom dark mode schedule;
-    /// it applies once night mode is ``UimodeNight/customSchedule``.
+    /// it applies once night mode is ``AdbUimodeNight/customSchedule``.
     ///
     /// - Parameters:
     ///   - boundary: Whether `time` starts or ends the schedule.
