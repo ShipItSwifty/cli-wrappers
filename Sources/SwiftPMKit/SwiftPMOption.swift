@@ -21,33 +21,33 @@ public struct SwiftPMOption: Sendable, Equatable, Hashable {
 
     /// `--cache-path <path>`: the shared cache directory.
     public static func cachePath(_ path: String) -> Self {
-        Self("--cache-path", path)
+        Self("--cache-path=\(path)")
     }
 
     /// `--config-path <path>`: the shared configuration directory.
     public static func configPath(_ path: String) -> Self {
-        Self("--config-path", path)
+        Self("--config-path=\(path)")
     }
 
     /// `--security-path <path>`: the shared security directory.
     public static func securityPath(_ path: String) -> Self {
-        Self("--security-path", path)
+        Self("--security-path=\(path)")
     }
 
     /// `--swift-sdks-path <path>`: the directory of installed Swift SDKs.
     public static func swiftSDKsPath(_ path: String) -> Self {
-        Self("--swift-sdks-path", path)
+        Self("--swift-sdks-path=\(path)")
     }
 
     /// `--toolset <path>`: a toolset JSON file. Add it several times to merge toolsets in order.
     public static func toolset(_ path: String) -> Self {
-        Self("--toolset", path)
+        Self("--toolset=\(path)")
     }
 
     /// `--pkg-config-path <path>`: an extra directory to search for `.pc` files. Add it several
     /// times for several directories.
     public static func pkgConfigPath(_ path: String) -> Self {
-        Self("--pkg-config-path", path)
+        Self("--pkg-config-path=\(path)")
     }
 
     // MARK: - Caching
@@ -67,7 +67,7 @@ public struct SwiftPMOption: Sendable, Equatable, Hashable {
     /// `--manifest-cache <mode>`: where evaluated manifests are cached (the tool defaults to
     /// ``SwiftPMManifestCacheMode/shared``).
     public static func manifestCache(_ mode: SwiftPMManifestCacheMode) -> Self {
-        Self("--manifest-cache", mode.rawValue)
+        Self("--manifest-cache=\(mode.rawValue)")
     }
 
     // MARK: - Logging
@@ -103,7 +103,7 @@ public struct SwiftPMOption: Sendable, Equatable, Hashable {
 
     /// `--netrc-file <path>`: the netrc file to read.
     public static func netrcFile(_ path: String) -> Self {
-        Self("--netrc-file", path)
+        Self("--netrc-file=\(path)")
     }
 
     /// `--enable-keychain` or `--disable-keychain`: whether credentials are looked up in the macOS
@@ -115,13 +115,13 @@ public struct SwiftPMOption: Sendable, Equatable, Hashable {
     /// `--resolver-fingerprint-checking <mode>` (the tool defaults to
     /// ``SwiftPMCheckingMode/strict``).
     public static func resolverFingerprintChecking(_ mode: SwiftPMCheckingMode) -> Self {
-        Self("--resolver-fingerprint-checking", mode.rawValue)
+        Self("--resolver-fingerprint-checking=\(mode.rawValue)")
     }
 
     /// `--resolver-signing-entity-checking <mode>` (the tool defaults to
     /// ``SwiftPMCheckingMode/warn``).
     public static func resolverSigningEntityChecking(_ mode: SwiftPMCheckingMode) -> Self {
-        Self("--resolver-signing-entity-checking", mode.rawValue)
+        Self("--resolver-signing-entity-checking=\(mode.rawValue)")
     }
 
     /// `--enable-signature-validation` or `--disable-signature-validation`: whether signatures of
@@ -158,7 +158,7 @@ public struct SwiftPMOption: Sendable, Equatable, Hashable {
 
     /// `--default-registry-url <url>`: the registry to use instead of `registries.json`.
     public static func defaultRegistryURL(_ url: String) -> Self {
-        Self("--default-registry-url", url)
+        Self("--default-registry-url=\(url)")
     }
 
     // MARK: - Build
@@ -185,27 +185,27 @@ public struct SwiftPMOption: Sendable, Equatable, Hashable {
 
     /// `--triple <triple>`: the target triple, such as `arm64-apple-macosx`.
     public static func triple(_ triple: String) -> Self {
-        Self("--triple", triple)
+        Self("--triple=\(triple)")
     }
 
     /// `--sdk <path>`: the SDK to compile against.
     public static func sdk(_ path: String) -> Self {
-        Self("--sdk", path)
+        Self("--sdk=\(path)")
     }
 
     /// `--toolchain <path>`: the toolchain to compile with.
     public static func toolchain(_ path: String) -> Self {
-        Self("--toolchain", path)
+        Self("--toolchain=\(path)")
     }
 
     /// `--swift-sdk <selector>`: the installed Swift SDK to build with.
     public static func swiftSDK(_ selector: String) -> Self {
-        Self("--swift-sdk", selector)
+        Self("--swift-sdk=\(selector)")
     }
 
     /// `--sanitize <sanitizer>`. Add it several times for several sanitizers.
     public static func sanitize(_ sanitizer: SwiftPMSanitizer) -> Self {
-        Self("--sanitize", sanitizer.rawValue)
+        Self("--sanitize=\(sanitizer.rawValue)")
     }
 
     /// `--auto-index-store`: index while building when the tool decides to (the tool's default).
@@ -223,23 +223,23 @@ public struct SwiftPMOption: Sendable, Equatable, Hashable {
     /// `--jobs <count>`: the number of parallel build jobs (the tool defaults to the number of
     /// cores).
     public static func jobs(_ count: Int) -> Self {
-        Self("--jobs", String(count))
+        Self("--jobs=\(count)")
     }
 
     /// `--explicit-target-dependency-import-check <mode>`: check that targets import only their
     /// declared dependencies (the tool defaults to ``SwiftPMImportCheckMode/none``).
     public static func explicitTargetDependencyImportCheck(_ mode: SwiftPMImportCheckMode) -> Self {
-        Self("--explicit-target-dependency-import-check", mode.rawValue)
+        Self("--explicit-target-dependency-import-check=\(mode.rawValue)")
     }
 
     /// `--build-system <system>` (the tool defaults to ``SwiftPMBuildSystem/swiftbuild``).
     public static func buildSystem(_ system: SwiftPMBuildSystem) -> Self {
-        Self("--build-system", system.rawValue)
+        Self("--build-system=\(system.rawValue)")
     }
 
     /// `-debug-info-format <format>`, with a single dash as the tool spells it.
     public static func debugInfoFormat(_ format: SwiftPMDebugInfoFormat) -> Self {
-        Self("-debug-info-format", format.rawValue)
+        Self("-debug-info-format=\(format.rawValue)")
     }
 
     /// `--enable-dead-strip` or `--disable-dead-strip`: whether the linker strips unused code
@@ -256,7 +256,7 @@ public struct SwiftPMOption: Sendable, Equatable, Hashable {
     /// `--traits <traits>`, comma-separated. Include `defaults` to keep the default traits
     /// enabled alongside these.
     public static func traits(_ names: [String]) -> Self {
-        Self("--traits", names.joined(separator: ","))
+        Self("--traits=\(names.joined(separator: ","))")
     }
 
     /// `--enable-all-traits`.

@@ -127,9 +127,9 @@ public enum SwiftPMBuildSubset: Sendable, Equatable, Hashable {
     public var arguments: [String] {
         switch self {
         case .product(let product):
-            return ["--product", product]
+            return ["--product=\(product)"]
         case .target(let target):
-            return ["--target", target]
+            return ["--target=\(target)"]
         case .allIncludingTests:
             return ["--build-tests"]
         }
@@ -149,7 +149,7 @@ public enum SwiftPMParallelism: Sendable, Equatable, Hashable {
     public var arguments: [String] {
         switch self {
         case .enabled(let workers):
-            return ["--parallel"] + (workers.map { ["--num-workers", String($0)] } ?? [])
+            return ["--parallel"] + (workers.map { ["--num-workers=\($0)"] } ?? [])
         case .disabled:
             return ["--no-parallel"]
         }
@@ -170,11 +170,11 @@ public enum SwiftPMPin: Sendable, Equatable, Hashable {
     public var arguments: [String] {
         switch self {
         case .version(let version):
-            return ["--version", version]
+            return ["--version=\(version)"]
         case .branch(let branch):
-            return ["--branch", branch]
+            return ["--branch=\(branch)"]
         case .revision(let revision):
-            return ["--revision", revision]
+            return ["--revision=\(revision)"]
         }
     }
 }
@@ -248,12 +248,12 @@ public struct SwiftPMSBOM: Sendable, Equatable, Hashable {
 
     /// The arguments these options render.
     public var arguments: [String] {
-        var values = specs.flatMap { ["--sbom-spec", $0.rawValue] }
+        var values = specs.map { "--sbom-spec=\($0.rawValue)" }
         if let outputDir {
-            values += ["--sbom-output-dir", outputDir]
+            values.append("--sbom-output-dir=\(outputDir)")
         }
         if let filter {
-            values += ["--sbom-filter", filter.rawValue]
+            values.append("--sbom-filter=\(filter.rawValue)")
         }
         if warningOnly {
             values.append("--sbom-warning-only")
@@ -309,15 +309,15 @@ public enum SwiftPMDependencyRequirement: Sendable, Equatable, Hashable {
     public var arguments: [String] {
         switch self {
         case .exact(let version):
-            return ["--exact", version]
+            return ["--exact=\(version)"]
         case .revision(let revision):
-            return ["--revision", revision]
+            return ["--revision=\(revision)"]
         case .branch(let branch):
-            return ["--branch", branch]
+            return ["--branch=\(branch)"]
         case .from(let version, let upperBound):
-            return ["--from", version] + (upperBound.map { ["--to", $0] } ?? [])
+            return ["--from=\(version)"] + (upperBound.map { ["--to=\($0)"] } ?? [])
         case .upToNextMinorFrom(let version, let upperBound):
-            return ["--up-to-next-minor-from", version] + (upperBound.map { ["--to", $0] } ?? [])
+            return ["--up-to-next-minor-from=\(version)"] + (upperBound.map { ["--to=\($0)"] } ?? [])
         }
     }
 }
@@ -419,7 +419,7 @@ public enum SwiftPMToolsVersionChange: Sendable, Equatable, Hashable {
         case .current:
             return ["--set-current"]
         case .version(let version):
-            return ["--set", version]
+            return ["--set=\(version)"]
         }
     }
 }

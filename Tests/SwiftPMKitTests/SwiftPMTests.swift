@@ -23,7 +23,7 @@ struct SwiftPMTests {
         "Build, test, and run operations emit their full argv",
         arguments: [
             ({ @Sendable in $0.build() }, ["build"]),
-            ({ @Sendable in $0.build(subset: .product("example-cli")) }, ["build", "--product", "example-cli"]),
+            ({ @Sendable in $0.build(subset: .product("example-cli")) }, ["build", "--product=example-cli"]),
             ({ @Sendable in $0.build(subset: .allIncludingTests) }, ["build", "--build-tests"]),
             (
                 { @Sendable in
@@ -33,9 +33,9 @@ struct SwiftPMTests {
                         sbom: SwiftPMSBOM(specs: [.cyclonedx, .spdx3], outputDir: "sbom dir", filter: .product, warningOnly: true))
                 },
                 [
-                    "build", "--target", "ExampleCore", "--enable-code-coverage", "--static-swift-stdlib", "--print-manifest-job-graph",
-                    "--print-pif-manifest-graph", "--sbom-spec", "cyclonedx", "--sbom-spec", "spdx3", "--sbom-output-dir", "sbom dir",
-                    "--sbom-filter", "product", "--sbom-warning-only",
+                    "build", "--target=ExampleCore", "--enable-code-coverage", "--static-swift-stdlib", "--print-manifest-job-graph",
+                    "--print-pif-manifest-graph", "--sbom-spec=cyclonedx", "--sbom-spec=spdx3", "--sbom-output-dir=sbom dir",
+                    "--sbom-filter=product", "--sbom-warning-only",
                 ]
             ),
             ({ @Sendable in $0.build(staticSwiftStdlib: false) }, ["build", "--no-static-swift-stdlib"]),
@@ -53,11 +53,11 @@ struct SwiftPMTests {
                         xctest: false, swiftTesting: true, skipBuild: true, filter: ["Suite/test", "Other"], skip: ["Integration"])
                 },
                 [
-                    "test", "--parallel", "--num-workers", "1", "--maximum-repetitions", "5", "--repeat-until", "fail",
-                    "--event-stream-output-path", "events.jsonl", "--event-stream-version", "6.3", "--xunit-output", "xctest.xml",
-                    "--attachments-path", "attachments dir",
+                    "test", "--parallel", "--num-workers=1", "--maximum-repetitions=5", "--repeat-until=fail",
+                    "--event-stream-output-path=events.jsonl", "--event-stream-version=6.3", "--xunit-output=xctest.xml",
+                    "--attachments-path=attachments dir",
                     "--enable-code-coverage", "--disable-testable-imports", "--disable-xctest", "--enable-swift-testing", "--skip-build",
-                    "--filter", "Suite/test", "--filter", "Other", "--skip", "Integration",
+                    "--filter=Suite/test", "--filter=Other", "--skip=Integration",
                 ]
             ),
             (
@@ -95,14 +95,17 @@ struct SwiftPMTests {
             ({ @Sendable in $0.formatLint(paths: []) }, ["format", "lint"]),
             (
                 { @Sendable in $0.formatLint(paths: ["Sources", "-"], configuration: ".swift-format", recursive: true, strict: true) },
-                ["format", "lint", "--configuration", ".swift-format", "--recursive", "--strict", "Sources", "-"]
+                ["format", "lint", "--configuration=.swift-format", "--recursive", "--strict", "--", "Sources", "-"]
             ),
             (
                 { @Sendable in
                     $0.formatLint(
                         paths: ["Sources dir"], parallel: true, ignoreUnparsableFiles: true, followSymlinks: true, colorDiagnostics: false)
                 },
-                ["format", "lint", "--parallel", "--ignore-unparsable-files", "--follow-symlinks", "--no-color-diagnostics", "Sources dir"]
+                [
+                    "format", "lint", "--parallel", "--ignore-unparsable-files", "--follow-symlinks", "--no-color-diagnostics", "--",
+                    "Sources dir",
+                ]
             ),
             ({ @Sendable in $0.format(paths: []) }, ["format", "format"]),
             (
@@ -112,15 +115,15 @@ struct SwiftPMTests {
                         parallel: true, ignoreUnparsableFiles: true, followSymlinks: true, colorDiagnostics: true)
                 },
                 [
-                    "format", "format", "--in-place", "--configuration", "{\"indentation\": {\"spaces\": 2}}", "--recursive", "--parallel",
-                    "--ignore-unparsable-files", "--follow-symlinks", "--color-diagnostics", "Sources", "Tests",
+                    "format", "format", "--in-place", "--configuration={\"indentation\": {\"spaces\": 2}}", "--recursive", "--parallel",
+                    "--ignore-unparsable-files", "--follow-symlinks", "--color-diagnostics", "--", "Sources", "Tests",
                 ]
             ),
             ({ @Sendable in $0.formatDumpConfiguration() }, ["format", "dump-configuration"]),
             (
                 { @Sendable in $0.formatDumpConfiguration(effective: true, configuration: ".swift-format") },
                 [
-                    "format", "dump-configuration", "--effective", "--configuration", ".swift-format",
+                    "format", "dump-configuration", "--effective", "--configuration=.swift-format",
                 ]
             ),
         ] as [(@Sendable (SwiftPM) -> SwiftPM, [String])]
@@ -150,20 +153,20 @@ struct SwiftPMTests {
             .configuration(.release)
             .options([.forceResolvedVersions, .xswiftc("-warnings-as-errors")])
         let global = [
-            "--package-path", "package path", "--scratch-path", "scratch path", "--configuration", "release", "--force-resolved-versions",
+            "--package-path=package path", "--scratch-path=scratch path", "--configuration=release", "--force-resolved-versions",
             "-Xswiftc", "-warnings-as-errors",
         ]
-        #expect(configured.build(subset: .product("cli")).command().arguments == ["build"] + global + ["--product", "cli"])
+        #expect(configured.build(subset: .product("cli")).command().arguments == ["build"] + global + ["--product=cli"])
         #expect(configured.binPath().command().arguments == ["build"] + global + ["--show-bin-path"])
         #expect(configured.test(parallel: .enabled()).command().arguments == ["test"] + global + ["--parallel"])
         #expect(configured.codeCoveragePath().command().arguments == ["test"] + global + ["--show-codecov-path"])
         #expect(configured.listTests(skipBuild: true).command().arguments == ["test", "list"] + global + ["--skip-build"])
         #expect(configured.runExecutable("cli", arguments: ["-v"]).command().arguments == ["run"] + global + ["cli", "-v"])
-        #expect(configured.describePackage(type: .json).command().arguments == ["package"] + global + ["describe", "--type", "json"])
+        #expect(configured.describePackage(type: .json).command().arguments == ["package"] + global + ["describe", "--type=json"])
         #expect(configured.resolve().command().arguments == ["package"] + global + ["resolve"])
         #expect(configured.plugin("lint").command().arguments == ["package"] + global + ["plugin", "lint"])
-        #expect(configured.formatLint(paths: ["Sources"]).command().arguments == ["format", "lint", "Sources"])
-        #expect(configured.format(paths: ["Sources"]).command().arguments == ["format", "format", "Sources"])
+        #expect(configured.formatLint(paths: ["Sources"]).command().arguments == ["format", "lint", "--", "Sources"])
+        #expect(configured.format(paths: ["Sources"]).command().arguments == ["format", "format", "--", "Sources"])
         #expect(configured.formatDumpConfiguration().command().arguments == ["format", "dump-configuration"])
         #expect(configured.version().command().arguments == ["--version"])
         #expect(configured.custom(["package", "update"]).command().arguments == ["package", "update"])
@@ -172,8 +175,8 @@ struct SwiftPMTests {
 
     @Test("Global options persist across operations, in either call order")
     func optionsPersist() {
-        #expect(Self.swift().build().packagePath("p").command().arguments == ["build", "--package-path", "p"])
-        #expect(Self.swift().packagePath("p").build().resolve().command().arguments == ["package", "--package-path", "p", "resolve"])
+        #expect(Self.swift().build().packagePath("p").command().arguments == ["build", "--package-path=p"])
+        #expect(Self.swift().packagePath("p").build().resolve().command().arguments == ["package", "--package-path=p", "resolve"])
         #expect(Self.swift().test().option(.quiet).command().arguments == ["test", "--quiet"])
         #expect(Self.swift().option(.quiet).formatLint(paths: []).clean().command().arguments == ["package", "--quiet", "clean"])
     }
@@ -190,7 +193,7 @@ struct SwiftPMTests {
             .build()
             .command()
             .arguments
-        #expect(arguments == ["build", "--package-path", "two", "--scratch-path", "b", "--configuration", "release"])
+        #expect(arguments == ["build", "--package-path=two", "--scratch-path=b", "--configuration=release"])
         let cleared = Self.swift().packagePath("p").packagePath(nil).scratchPath("s").scratchPath(nil).configuration(.release)
             .configuration(nil)
         #expect(cleared.build().command().arguments == ["build"])
@@ -202,7 +205,7 @@ struct SwiftPMTests {
             .build()
             .command()
             .arguments
-        #expect(repeated == ["build", "-Xswiftc", "-g", "-Xswiftc", "-g", "--sanitize", "address", "--sanitize", "undefined"])
+        #expect(repeated == ["build", "-Xswiftc", "-g", "-Xswiftc", "-g", "--sanitize=address", "--sanitize=undefined"])
     }
 
     @Test("A new operation drops the previous operation's arguments and trailing arguments")
@@ -227,7 +230,7 @@ struct SwiftPMTests {
             .trailingArguments(["-Xswiftc", "two words", "-dash"])
             .command()
             .arguments
-        #expect(arguments == ["test", "--package-path", "p", "--skip-build", "-Xswiftc", "two words", "-dash"])
+        #expect(arguments == ["test", "--package-path=p", "--skip-build", "-Xswiftc", "two words", "-dash"])
         #expect(Self.swift().version().trailingArguments([]).command().arguments == ["--version"])
         #expect(Self.swift().trailingArguments(["--help"]).command().arguments == ["--help"])
     }
@@ -240,6 +243,36 @@ struct SwiftPMTests {
         #expect(
             Self.swift().plugin("format-source", arguments: ["--fix"]).trailingArguments(["--allow-writing-to-directory", "docs"]).command()
                 .arguments == ["package", "plugin", "--allow-writing-to-directory", "docs", "format-source", "--fix"])
+        #expect(
+            Self.swift().formatLint(paths: ["-dash.swift"]).trailingArguments(["--parallel"]).command().arguments == [
+                "format", "lint", "--parallel", "--", "-dash.swift",
+            ])
+        #expect(
+            Self.swift().computeChecksum("a.zip").trailingArguments(["--verbose"]).command().arguments == [
+                "package", "compute-checksum", "--verbose", "--", "a.zip",
+            ])
+    }
+
+    @Test("Values that start with a dash stay attached to their option, and paths follow a --")
+    func dashLeadingValues() {
+        let configured = Self.swift().packagePath("-p").scratchPath("-s")
+        #expect(
+            configured.build(subset: .product("-x")).command().arguments == [
+                "build", "--package-path=-p", "--scratch-path=-s", "--product=-x",
+            ])
+        #expect(Self.swift().build(subset: .target("-t")).command().arguments == ["build", "--target=-t"])
+        #expect(
+            Self.swift().test(eventStreamOutputPath: "-e.jsonl", filter: ["-slow", "two words"], skip: ["-x"]).command().arguments == [
+                "test", "--event-stream-output-path=-e.jsonl", "--filter=-slow", "--filter=two words", "--skip=-x",
+            ])
+        #expect(
+            Self.swift().format(paths: ["-a.swift", "b c.swift"]).command().arguments == [
+                "format", "format", "--", "-a.swift", "b c.swift",
+            ])
+        #expect(
+            Self.swift().option(.xswiftc("-warnings-as-errors")).build().command().arguments == [
+                "build", "-Xswiftc", "-warnings-as-errors",
+            ])
     }
 
     @Test("Value sets match the values swift accepts")
