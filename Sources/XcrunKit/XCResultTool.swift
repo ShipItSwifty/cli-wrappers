@@ -12,6 +12,11 @@ internal import WrapperSupport
 /// ``schemaVersion(_:)`` persists across operations and pins the JSON schema of every operation that
 /// accepts `--schema-version`; ``schema(for:)`` prints that schema instead of reading a bundle.
 ///
+/// Every option value is attached to its option as one `--name=value` argument, and the bundles
+/// ``compare(_:baselinePath:categories:)`` reads follow a `--`, so a value that starts with a dash
+/// is never read as an option. `merge` reads every argument after its options as a bundle path,
+/// including a `--`, so its paths render as they are.
+///
 /// ```swift
 /// let summary = try await XCResultTool(context: shell).testResultsSummary(path: "build/tests.xcresult").run()
 ///
@@ -67,70 +72,70 @@ public struct XCResultTool: RunnableCommandFamily {
 
     // MARK: - Test results
 
-    /// `get test-results summary --path <path> [--compact]`: the test report summary.
+    /// `get test-results summary --path=<path> [--compact]`: the test report summary.
     public func testResultsSummary(path: String, compact: Bool = false) -> Self {
         get(["test-results", "summary"], path: path, compact: compact)
     }
 
-    /// `get test-results tests --path <path> [--compact]`: the test tree with per-test outcomes.
+    /// `get test-results tests --path=<path> [--compact]`: the test tree with per-test outcomes.
     public func testResultsTests(path: String, compact: Bool = false) -> Self {
         get(["test-results", "tests"], path: path, compact: compact)
     }
 
-    /// `get test-results test-details --test-id <id> --path <path> [--compact]`: one test in detail.
+    /// `get test-results test-details --test-id=<id> --path=<path> [--compact]`: one test in detail.
     ///
     /// - Parameters:
     ///   - testID: A test identifier URL or identifier string.
     ///   - path: The `.xcresult` bundle.
     ///   - compact: Pass `--compact` for compact JSON formatting.
     public func testDetails(testID: String, path: String, compact: Bool = false) -> Self {
-        get(["test-results", "test-details", "--test-id", testID], path: path, compact: compact)
+        get(["test-results", "test-details"] + equalsOption("--test-id", testID), path: path, compact: compact)
     }
 
-    /// `get test-results activities --test-id <id> --path <path> [--compact]`: the activity trees of
+    /// `get test-results activities --test-id=<id> --path=<path> [--compact]`: the activity trees of
     /// every run of one test.
     public func testActivities(testID: String, path: String, compact: Bool = false) -> Self {
-        get(["test-results", "activities", "--test-id", testID], path: path, compact: compact)
+        get(["test-results", "activities"] + equalsOption("--test-id", testID), path: path, compact: compact)
     }
 
-    /// `get test-results insights --path <path> [--compact]`: the test report insights.
+    /// `get test-results insights --path=<path> [--compact]`: the test report insights.
     public func testInsights(path: String, compact: Bool = false) -> Self {
         get(["test-results", "insights"], path: path, compact: compact)
     }
 
-    /// `get test-results metrics [--test-id <id>] --path <path> [--compact]`: performance metrics.
+    /// `get test-results metrics [--test-id=<id>] --path=<path> [--compact]`: performance metrics.
     ///
     /// - Parameters:
     ///   - path: The `.xcresult` bundle.
     ///   - testID: Limits the metrics to one test; `nil` reads every test's.
     ///   - compact: Pass `--compact` for compact JSON formatting.
     public func testMetrics(path: String, testID: String? = nil, compact: Bool = false) -> Self {
-        get(["test-results", "metrics"] + option("--test-id", testID), path: path, compact: compact)
+        get(["test-results", "metrics"] + equalsOption("--test-id", testID), path: path, compact: compact)
     }
 
     // MARK: - Build results and logs
 
-    /// `get build-results --path <path> [--compact]`: warnings, errors, and analyzer issues.
+    /// `get build-results --path=<path> [--compact]`: warnings, errors, and analyzer issues.
     public func buildResults(path: String, compact: Bool = false) -> Self {
         get(["build-results"], path: path, compact: compact)
     }
 
-    /// `get log [--type <type>] --path <path> [--compact]`.
+    /// `get log [--type=<type>] --path=<path> [--compact]`.
     ///
     /// - Parameters:
     ///   - path: The `.xcresult` bundle.
     ///   - type: The log to read; `nil` reads xcresulttool's default, the build log.
     ///   - compact: Pass `--compact` for compact JSON formatting.
     public func log(path: String, type: XCResultLogType? = nil, compact: Bool = false) -> Self {
-        get(["log"] + option("--type", type?.rawValue), path: path, compact: compact)
+        get(["log"] + equalsOption("--type", type?.rawValue), path: path, compact: compact)
     }
 
-    /// `get content-availability --path <path> [--compact]`: which kinds of data the bundle contains.
+    /// `get content-availability --path=<path> [--compact]`: which kinds of data the bundle contains.
     public func contentAvailability(path: String, compact: Bool = false) -> Self {
         get(["content-availability"], path: path, compact: compact)
     }
 
-    /// `get object --legacy --path <path> [--id <id>] [--format <format>]`: an object of the legacy
+    /// `get object --legacy --path=<path> [--id=<id>] [--format=<format>]`: an object of the legacy
     /// object graph.
     ///
     /// - Parameters:
@@ -138,31 +143,45 @@ public struct XCResultTool: RunnableCommandFamily {
     ///   - id: The object to read; `nil` reads the root object.
     ///   - format: The output format; `nil` uses xcresulttool's default, `raw`.
     public func legacyObject(path: String, id: String? = nil, format: XCResultObjectFormat? = nil) -> Self {
-        var args = ArgumentList(["get", "object", "--legacy", "--path", path])
-        args.option("--id", id)
-        args.option("--format", format?.rawValue)
+        var args = ArgumentList(["get", "object", "--legacy"])
+        args.equalsOption("--path", path)
+        args.equalsOption("--id", id)
+        args.equalsOption("--format", format?.rawValue)
         return operation(args.arguments)
     }
 
     // MARK: - Export and merge
 
-    /// **Mutating**: `export <content> [content options] --path <path> --output-path <outputPath>`:
+    /// **Mutating**: `export <content> [content options] --path=<path> --output-path=<outputPath>`:
     /// writes bundle content into a directory.
+    ///
+    /// - Parameters:
+    ///   - content: What to export, with the options that content accepts.
+    ///   - path: The `.xcresult` bundle.
+    ///   - outputPath: The directory to write the content into.
     public func export(_ content: XCResultExport, path: String, outputPath: String) -> Self {
-        operation(
-            ["export"] + content.arguments + ["--path", path, "--output-path", outputPath],
-            acceptsSchemaVersion: content.acceptsSchemaVersion
-        )
+        var args = ArgumentList(["export"])
+        args.append(contentsOf: content.arguments)
+        args.equalsOption("--path", path)
+        args.equalsOption("--output-path", outputPath)
+        return operation(args.arguments, acceptsSchemaVersion: content.acceptsSchemaVersion)
     }
 
-    /// **Mutating**: `merge --output-path <outputPath> <paths>`: merges two or more result bundles.
+    /// **Mutating**: `merge --output-path=<outputPath> <paths>`: merges two or more result bundles.
+    ///
+    /// `merge` reads every argument after `--output-path` as a bundle path, one that starts with a
+    /// dash included, so the paths render without a `--`, which it would read as a path too.
+    ///
+    /// - Parameters:
+    ///   - paths: The result bundles to merge.
+    ///   - outputPath: Where to write the merged bundle.
     public func merge(_ paths: [String], outputPath: String) -> Self {
-        operation(["merge", "--output-path", outputPath] + paths)
+        operation(["merge"] + equalsOption("--output-path", outputPath) + paths)
     }
 
     // MARK: - Compare
 
-    /// `compare <paths> --baseline-path <baselinePath> [category flags]`: the differences between
+    /// `compare --baseline-path=<baselinePath> [category flags] -- <paths>`: the differences between
     /// result bundles and a baseline bundle.
     ///
     /// - Parameters:
@@ -172,21 +191,20 @@ public struct XCResultTool: RunnableCommandFamily {
     ///     reports every difference, xcresulttool's default.
     public func compare(_ paths: [String], baselinePath: String, categories: Set<XCResultComparisonCategory> = []) -> Self {
         var args = ArgumentList(["compare"])
-        args.append(contentsOf: paths)
-        args.append(contentsOf: ["--baseline-path", baselinePath])
+        args.equalsOption("--baseline-path", baselinePath)
         args.append(contentsOf: XCResultComparisonCategory.allCases.filter(categories.contains).map(\.rawValue))
-        return operation(args.arguments, acceptsSchemaVersion: true)
+        return modified(operation(args.arguments, acceptsSchemaVersion: true)) { $0.spec.passthroughArguments = paths }
     }
 
     // MARK: - Metadata
 
-    /// `metadata get --path <path>`: the bundle's metadata.
+    /// `metadata get --path=<path>`: the bundle's metadata.
     public func metadata(path: String) -> Self {
-        operation(["metadata", "get", "--path", path])
+        operation(["metadata", "get"] + equalsOption("--path", path))
     }
 
-    /// **Mutating**: `metadata addExternalLocation --path <path> --identifier <identifier> --link <link>
-    /// [--description <description>]`: records an external location in the bundle's metadata.
+    /// **Mutating**: `metadata addExternalLocation --path=<path> --identifier=<identifier> --link=<link>
+    /// [--description=<description>]`: records an external location in the bundle's metadata.
     ///
     /// - Parameters:
     ///   - path: The bundle whose metadata is updated.
@@ -194,10 +212,11 @@ public struct XCResultTool: RunnableCommandFamily {
     ///   - link: The external location's link.
     ///   - description: A description of the external location; `nil` omits it.
     public func addExternalLocation(path: String, identifier: String, link: String, description: String? = nil) -> Self {
-        var args = ArgumentList(["metadata", "addExternalLocation", "--path", path])
-        args.option("--identifier", identifier)
-        args.option("--link", link)
-        args.option("--description", description)
+        var args = ArgumentList(["metadata", "addExternalLocation"])
+        args.equalsOption("--path", path)
+        args.equalsOption("--identifier", identifier)
+        args.equalsOption("--link", link)
+        args.equalsOption("--description", description)
         return operation(args.arguments)
     }
 
@@ -230,12 +249,12 @@ public struct XCResultTool: RunnableCommandFamily {
     /// Builds the raw `xcresulttool` command. Pure: launches nothing.
     public func command() -> Command {
         guard acceptsSchemaVersion, let pinnedSchemaVersion else { return spec.command() }
-        return modified(spec) { $0.arguments += ["--schema-version", pinnedSchemaVersion] }.command()
+        return modified(spec) { $0.arguments += equalsOption("--schema-version", pinnedSchemaVersion) }.command()
     }
 
     private func get(_ subcommand: [String], path: String, compact: Bool) -> Self {
         var args = ArgumentList(["get"] + subcommand)
-        args.append(contentsOf: ["--path", path])
+        args.equalsOption("--path", path)
         args.flag("--compact", compact)
         return operation(args.arguments, acceptsSchemaVersion: true)
     }
@@ -271,19 +290,19 @@ public enum XCResultObjectFormat: String, Sendable, Equatable, Hashable, CaseIte
 /// The deprecated `export object --legacy` form is not modelled; reach it with
 /// ``XCResultTool/custom(_:)``.
 public enum XCResultExport: Sendable, Equatable, Hashable {
-    /// `attachments [--test-id <id>] [--filter <glob>] [--only-failures]`: test attachments,
+    /// `attachments [--test-id=<id>] [--filter=<glob>] [--only-failures]`: test attachments,
     /// optionally for one test, filtered by file name, or only those tied to failures.
     case attachments(testID: String? = nil, filter: String? = nil, onlyFailures: Bool = false)
     /// `diagnostics`: the diagnostics report.
     case diagnostics
-    /// `coverage [--version <version>]`: the test coverage report and archive.
+    /// `coverage [--version=<version>]`: the test coverage report and archive.
     ///
     /// - Parameter version: The bundle format version, for an incomplete bundle that lacks its
     ///   `Info.plist`; `nil` reads it from the bundle.
     case coverage(version: Int? = nil)
-    /// `evaluations [--test-id <id>] [--only-failures]`: evaluation result attachments.
+    /// `evaluations [--test-id=<id>] [--only-failures]`: evaluation result attachments.
     case evaluations(testID: String? = nil, onlyFailures: Bool = false)
-    /// `metrics [--test-id <id>]`: CSV files of performance measurements.
+    /// `metrics [--test-id=<id>]`: CSV files of performance measurements.
     case metrics(testID: String? = nil)
 
     /// The arguments after `export`.
@@ -292,21 +311,21 @@ public enum XCResultExport: Sendable, Equatable, Hashable {
         switch self {
         case .attachments(let testID, let filter, let onlyFailures):
             args.append("attachments")
-            args.option("--test-id", testID)
-            args.option("--filter", filter)
+            args.equalsOption("--test-id", testID)
+            args.equalsOption("--filter", filter)
             args.flag("--only-failures", onlyFailures)
         case .diagnostics:
             args.append("diagnostics")
         case .coverage(let version):
             args.append("coverage")
-            args.option("--version", version)
+            args.equalsOption("--version", version)
         case .evaluations(let testID, let onlyFailures):
             args.append("evaluations")
-            args.option("--test-id", testID)
+            args.equalsOption("--test-id", testID)
             args.flag("--only-failures", onlyFailures)
         case .metrics(let testID):
             args.append("metrics")
-            args.option("--test-id", testID)
+            args.equalsOption("--test-id", testID)
         }
         return args.arguments
     }
