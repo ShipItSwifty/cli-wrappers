@@ -154,7 +154,7 @@ public enum SwiftPMSBOMFilter: String, Sendable, Equatable, Hashable, CaseIterab
     case package
 }
 
-/// Software Bill of Materials options, for ``SwiftPM/build(product:target:buildTests:enableCodeCoverage:staticSwiftStdlib:printManifestJobGraph:printPIFManifestGraph:sbom:)``
+/// Software Bill of Materials options, for ``SwiftPM/build(product:target:buildTests:codeCoverage:staticSwiftStdlib:printManifestJobGraph:printPIFManifestGraph:sbom:)``
 /// and ``SwiftPM/generateSBOM(_:product:)``.
 public struct SwiftPMSBOM: Sendable, Equatable, Hashable {
     /// The specifications to generate, one `--sbom-spec` each.
