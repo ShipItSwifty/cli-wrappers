@@ -20,6 +20,7 @@ let wrappers: [(name: String, dependencies: [Target.Dependency])] = [
     ("SecurityKit", []),
     ("CodesignKit", []),
     ("IProxyKit", []),
+    ("XCTraceKit", ["XcrunKit"]),
     ("FrameitKit", []),
     ("SwiftLintKit", []),
     // Android
