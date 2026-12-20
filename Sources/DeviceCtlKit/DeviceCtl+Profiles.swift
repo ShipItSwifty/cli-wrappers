@@ -5,7 +5,7 @@ internal import WrapperSupport
 extension DeviceCtl {
     // MARK: - Profiles
 
-    /// `device profile install --device <device> [<options>] -- <paths>`: installs provisioning
+    /// `device profile install --device=<device> [<options>] -- <paths>`: installs provisioning
     /// (`.mobileprovision`) or configuration (`.mobileconfig`) profiles in one batch. Each is
     /// validated first.
     ///
@@ -24,7 +24,7 @@ extension DeviceCtl {
         replaceExisting: Bool? = nil
     ) -> Self {
         var values = ArgumentList()
-        values.option("--type", type?.rawValue)
+        values.attach("--type", type?.rawValue)
         values.toggle("replace-existing", replaceExisting)
         return deviceOperation(["device", "profile", "install"], device: device, values.arguments, positionals: paths)
     }
@@ -41,12 +41,12 @@ extension DeviceCtl {
         filter: DeviceCtlFilterOptions = DeviceCtlFilterOptions()
     ) -> Self {
         var values = ArgumentList()
-        values.option("--type", type?.rawValue)
+        values.attach("--type", type?.rawValue)
         values.append(contentsOf: filter.arguments)
         return deviceOperation(["device", "profile", "list"], device: device, values.arguments)
     }
 
-    /// `device profile remove --device <device> [<options>] -- <identifiers>`.
+    /// `device profile remove --device=<device> [<options>] -- <identifiers>`.
     ///
     /// **Mutating**.
     ///
@@ -62,16 +62,16 @@ extension DeviceCtl {
         forceRemoval: Bool = false
     ) -> Self {
         var values = ArgumentList()
-        values.option("--type", type?.rawValue)
+        values.attach("--type", type?.rawValue)
         values.flag("--force-removal", forceRemoval)
         return deviceOperation(["device", "profile", "remove"], device: device, values.arguments, positionals: identifiers)
     }
 
-    /// `device profile validate [--type <type>] -- <paths>`: checks profiles without installing
+    /// `device profile validate [--type=<type>] -- <paths>`: checks profiles without installing
     /// them. Local; needs no device.
     public func validateProfiles(_ paths: [String], type: DeviceCtlProfileType? = nil) -> Self {
         var values = ArgumentList(["device", "profile", "validate"])
-        values.option("--type", type?.rawValue)
+        values.attach("--type", type?.rawValue)
         return select(values.arguments, positionals: paths)
     }
 
@@ -82,29 +82,29 @@ extension DeviceCtl {
         deviceOperation(["device", "pairings", "list"], device: device, filter.arguments)
     }
 
-    /// `device pairings pair --phone <phone> --watch <watch>…`: pairs a phone with one or more watches.
+    /// `device pairings pair --phone=<phone> --watch=<watch>…`: pairs a phone with one or more watches.
     ///
     /// **Mutating**.
     public func pairWatches(phone: String, watches: [String]) -> Self {
-        var values = ArgumentList(["device", "pairings", "pair", "--phone", phone])
-        values.repeated("--watch", watches)
+        var values = ArgumentList(["device", "pairings", "pair", "--phone=\(phone)"])
+        values.attachEach("--watch", watches)
         return select(values.arguments)
     }
 
-    /// `device pairings set-active --phone <phone> --watch <watch>`: makes an existing phone and
+    /// `device pairings set-active --phone=<phone> --watch=<watch>`: makes an existing phone and
     /// watch pairing the active one.
     ///
     /// **Mutating**.
     public func setActivePairing(phone: String, watch: String) -> Self {
-        select(["device", "pairings", "set-active", "--phone", phone, "--watch", watch])
+        select(["device", "pairings", "set-active", "--phone=\(phone)", "--watch=\(watch)"])
     }
 
-    /// `device pairings unpair --phone <phone> --watch <watch>…`: unpairs a phone from one or more watches.
+    /// `device pairings unpair --phone=<phone> --watch=<watch>…`: unpairs a phone from one or more watches.
     ///
     /// **Mutating**.
     public func unpairWatches(phone: String, watches: [String]) -> Self {
-        var values = ArgumentList(["device", "pairings", "unpair", "--phone", phone])
-        values.repeated("--watch", watches)
+        var values = ArgumentList(["device", "pairings", "unpair", "--phone=\(phone)"])
+        values.attachEach("--watch", watches)
         return select(values.arguments)
     }
 }

@@ -24,7 +24,7 @@ extension DeviceCtl {
     /// examples are `iOS` and `watchOS`), or for every platform when `nil`.
     public func listPreferredDDI(platform: String? = nil) -> Self {
         var values = ArgumentList(["list", "preferredDDI"])
-        values.option("--platform", platform)
+        values.attach("--platform", platform)
         return select(values.arguments)
     }
 
@@ -54,7 +54,7 @@ extension DeviceCtl {
         includeXcode: Bool? = nil
     ) -> Self {
         var values = ArgumentList(["manage", "ddis", "update"])
-        values.repeated("--source-dir", sourceDirectories)
+        values.attachEach("--source-dir", sourceDirectories)
         values.toggle("clean", clean)
         values.toggle("include-coredevice", includeCoreDevice)
         values.toggle("include-xcode", includeXcode)
@@ -105,7 +105,7 @@ extension DeviceCtl {
         var values = ArgumentList(["diagnose"])
         values.toggle("finder", finder)
         values.flag("--keep-temp-dir", keepTempDirectory)
-        values.option("--archive-destination", archiveDestination)
+        values.attach("--archive-destination", archiveDestination)
         values.toggle("archive", archive)
         values.toggle("include-host-sysdiagnose", includeHostSysdiagnose)
         return select(values.arguments)

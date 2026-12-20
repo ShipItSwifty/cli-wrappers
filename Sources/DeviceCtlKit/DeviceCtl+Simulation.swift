@@ -5,16 +5,20 @@ internal import WrapperSupport
 extension DeviceCtl {
     // MARK: - Location
 
-    /// `device simulate location coordinate`. The simulation lasts until cleared.
-    ///
-    /// The coordinates use the `--name=value` form: devicectl reads a separate `-122.03` as an
-    /// unknown option, so every western or southern coordinate would be rejected otherwise.
+    /// `device simulate location coordinate --device=<device> --latitude=<latitude> --longitude=<longitude>`.
+    /// The simulation lasts until cleared.
     ///
     /// **Mutating**.
+    ///
+    /// - Parameters:
+    ///   - device: The device's identifier, ECID, serial number, UDID, name, or DNS name.
+    ///   - latitude: Decimal degrees; negative in the southern hemisphere.
+    ///   - longitude: Decimal degrees; negative west of Greenwich.
     public func simulateLocation(device: String, latitude: Double, longitude: Double) -> Self {
-        deviceOperation(
-            ["device", "simulate", "location", "coordinate"], device: device,
-            ["--latitude=\(fixedNotation(latitude))", "--longitude=\(fixedNotation(longitude))"])
+        var values = ArgumentList()
+        values.attach("--latitude", latitude)
+        values.attach("--longitude", longitude)
+        return deviceOperation(["device", "simulate", "location", "coordinate"], device: device, values.arguments)
     }
 
     /// `device simulate location clear`.
@@ -36,7 +40,7 @@ extension DeviceCtl {
         deviceOperation(["device", "simulate", "location", "route"], device: device, route.arguments)
     }
 
-    /// `device simulate location scenario --device <device> -- <scenario>`.
+    /// `device simulate location scenario --device=<device> -- <scenario>`.
     ///
     /// **Mutating**.
     ///
@@ -57,7 +61,7 @@ extension DeviceCtl {
         deviceOperation(["device", "simulate", "statusBar", "override"], device: device, override.arguments)
     }
 
-    /// `device simulate statusBar preset --device <device> -- <preset>`.
+    /// `device simulate statusBar preset --device=<device> -- <preset>`.
     ///
     /// **Mutating**.
     public func applyStatusBarPreset(device: String, _ preset: DeviceCtlStatusBarPreset) -> Self {

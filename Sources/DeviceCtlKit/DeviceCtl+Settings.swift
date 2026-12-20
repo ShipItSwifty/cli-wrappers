@@ -28,9 +28,9 @@ extension DeviceCtl {
     ///   - volume: 0 to 100 (`--volume`).
     public func audio(device: String, output: String? = nil, input: String? = nil, volume: Int? = nil) -> Self {
         var values = ArgumentList()
-        values.option("--output-device", output)
-        values.option("--input-device", input)
-        values.option("--volume", volume)
+        values.attach("--output-device", output)
+        values.attach("--input-device", input)
+        values.attach("--volume", volume)
         return deviceOperation(["device", "settings", "audio"], device: device, values.arguments)
     }
 
@@ -53,7 +53,7 @@ extension DeviceCtl {
     ///     a client.
     public func standby(device: String, _ action: DeviceCtlStandbyAction, duration: Double? = nil) -> Self {
         var values = ArgumentList(["--\(action.rawValue)"])
-        values.option("--duration", duration)
+        values.attach("--duration", duration)
         return deviceOperation(["device", "settings", "standby"], device: device, values.arguments)
     }
 
@@ -78,14 +78,14 @@ extension DeviceCtl {
         deviceOperation(["device", "orientation", "get"], device: device)
     }
 
-    /// `device orientation set --device <device> -- <orientation>`.
+    /// `device orientation set --device=<device> -- <orientation>`.
     ///
     /// **Mutating**.
     public func setOrientation(device: String, _ orientation: DeviceCtlOrientation) -> Self {
         deviceOperation(["device", "orientation", "set"], device: device, positionals: [orientation.rawValue])
     }
 
-    /// `device orientation rotate --device <device> -- <direction>`: rotates relative to the current
+    /// `device orientation rotate --device=<device> -- <direction>`: rotates relative to the current
     /// orientation.
     ///
     /// **Mutating**.
@@ -109,8 +109,8 @@ extension DeviceCtl {
     ///   - preferredSize: `<width>x<height>`, e.g. `800x600` (`--preferred-size`).
     ///   - cornerRadius: devicectl defaults to 0 (`--corner-radius`).
     public func setAppResize(device: String, preferredSize: String, cornerRadius: Double? = nil) -> Self {
-        var values = ArgumentList(["--preferred-size", preferredSize])
-        values.option("--corner-radius", cornerRadius)
+        var values = ArgumentList(["--preferred-size=\(preferredSize)"])
+        values.attach("--corner-radius", cornerRadius)
         return deviceOperation(["device", "appResize", "set"], device: device, values.arguments)
     }
 
@@ -125,8 +125,8 @@ extension DeviceCtl {
     ///   - cornerRadius: devicectl defaults to 0 (`--corner-radius`).
     public func startAppResize(device: String, preferredSize: String? = nil, cornerRadius: Double? = nil) -> Self {
         var values = ArgumentList()
-        values.option("--preferred-size", preferredSize)
-        values.option("--corner-radius", cornerRadius)
+        values.attach("--preferred-size", preferredSize)
+        values.attach("--corner-radius", cornerRadius)
         return deviceOperation(["device", "appResize", "start"], device: device, values.arguments)
     }
 
@@ -143,16 +143,16 @@ extension DeviceCtl {
     ///     (`--wait-for-device`).
     public func reboot(device: String, style: DeviceCtlRebootStyle? = nil, waitForDevice: Bool = false) -> Self {
         var values = ArgumentList()
-        values.option("--style", style?.rawValue)
+        values.attach("--style", style?.rawValue)
         values.flag("--wait-for-device", waitForDevice)
         return deviceOperation(["device", "reboot"], device: device, values.arguments)
     }
 
-    /// `device rename --device <device> --name <name>`.
+    /// `device rename --device=<device> --name=<name>`.
     ///
     /// **Mutating**.
     public func rename(device: String, name: String) -> Self {
-        deviceOperation(["device", "rename"], device: device, ["--name", name])
+        deviceOperation(["device", "rename"], device: device, ["--name=\(name)"])
     }
 
     /// `device sysdiagnose`: gathers a sysdiagnose. devicectl rejects `--json-output -` here.
@@ -164,7 +164,7 @@ extension DeviceCtl {
     ///   - dryRunOnly: Ask sysdiagnose not to collect anything, for testing (`--dry-run-only`).
     public func sysdiagnose(device: String, destination: String? = nil, gatherFullLogs: Bool = false, dryRunOnly: Bool = false) -> Self {
         var values = ArgumentList()
-        values.option("--destination", destination)
+        values.attach("--destination", destination)
         values.flag("--gather-full-logs", gatherFullLogs)
         values.flag("--dry-run-only", dryRunOnly)
         return deviceOperation(["device", "sysdiagnose"], device: device, values.arguments)

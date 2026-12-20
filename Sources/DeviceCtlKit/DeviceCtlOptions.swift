@@ -23,7 +23,7 @@ public struct DeviceCtlColumnOptions: Sendable, Equatable, Hashable {
     /// The arguments these options render.
     public var arguments: [String] {
         var values = ArgumentList()
-        values.repeated("--columns", columns)
+        values.attachEach("--columns", columns)
         values.flag("--hide-default-columns", hideDefaultColumns)
         values.flag("--hide-headers", hideHeaders)
         return values.arguments
@@ -59,9 +59,9 @@ public struct DeviceCtlFilterOptions: Sendable, Equatable, Hashable {
     /// The arguments these options render.
     public var arguments: [String] {
         var values = ArgumentList()
-        values.option("--search", search)
-        values.option("--filter", filter)
-        values.option("--sort-by", sortBy)
+        values.attach("--search", search)
+        values.attach("--filter", filter)
+        values.attach("--sort-by", sortBy)
         values.append(contentsOf: columns.arguments)
         return values.arguments
     }
@@ -106,8 +106,8 @@ public struct DeviceCtlFileDomain: Sendable, Equatable, Hashable {
 
     /// The arguments this domain renders.
     public var arguments: [String] {
-        var values = ArgumentList(["--domain-type", kind.rawValue])
-        values.option("--domain-identifier", identifier)
+        var values = ArgumentList(["--domain-type=\(kind.rawValue)"])
+        values.attach("--domain-identifier", identifier)
         return values.arguments
     }
 }
@@ -129,8 +129,8 @@ public struct DeviceCtlCopyOptions: Sendable, Equatable, Hashable {
     /// The arguments these options render.
     public var arguments: [String] {
         var values = ArgumentList()
-        values.option("--user", user)
-        values.trueFalse("--remove-existing-content", removeExistingContent)
+        values.attach("--user", user)
+        values.attachTrueFalse("--remove-existing-content", removeExistingContent)
         return values.arguments
     }
 }
@@ -242,12 +242,12 @@ public struct DeviceCtlLaunchOptions: Sendable, Equatable, Hashable {
     /// The arguments these options render.
     public var arguments: [String] {
         var values = ArgumentList()
-        values.option("--user", user)
-        values.option("--working-directory", workingDirectory)
-        values.option("--arch", architecture)
+        values.attach("--user", user)
+        values.attach("--working-directory", workingDirectory)
+        values.attach("--arch", architecture)
         values.toggle("activate", activate)
-        values.option("--display", display)
-        values.option("--launch-persistent-identifier", launchPersistentIdentifier)
+        values.attach("--display", display)
+        values.attach("--launch-persistent-identifier", launchPersistentIdentifier)
         values.append(contentsOf: sanitizer?.arguments ?? [])
         values.flag("--ubsan-enabled", ubsanEnabled)
         values.flag("--background-content-fetching-enabled", backgroundContentFetchingEnabled)
@@ -293,7 +293,7 @@ public struct DeviceCtlOpenURLOptions: Sendable, Equatable, Hashable {
         var values = ArgumentList()
         values.toggle("activate", activate)
         values.flag("--terminate-existing", terminateExisting)
-        values.option("--display", display)
+        values.attach("--display", display)
         return values.arguments
     }
 }
@@ -308,8 +308,8 @@ public enum DeviceCtlAppReference: Sendable, Equatable, Hashable {
     /// The arguments this reference renders.
     public var arguments: [String] {
         switch self {
-        case .bundleID(let bundleID): ["--app-bundle-id", bundleID]
-        case .path(let path): ["--app-path", path]
+        case .bundleID(let bundleID): ["--app-bundle-id=\(bundleID)"]
+        case .path(let path): ["--app-path=\(path)"]
         }
     }
 }
@@ -538,18 +538,18 @@ public struct DeviceCtlAppearanceSettings: Sendable, Equatable, Hashable {
     /// The arguments these settings render.
     public var arguments: [String] {
         var values = ArgumentList()
-        values.option("--mode", mode?.rawValue)
-        values.option("--look-and-feel", lookAndFeel?.rawValue)
-        values.option("--text-size", textSize?.rawValue)
-        values.onOff("--larger-accessibility-sizes", largerAccessibilitySizes)
-        values.onOff("--increase-contrast", increaseContrast)
-        values.onOff("--reduce-motion", reduceMotion)
-        values.onOff("--reduce-transparency", reduceTransparency)
-        values.onOff("--show-borders", showBorders)
-        values.option("--liquid-glass-opacity", liquidGlassOpacity)
-        values.onOff("--color-filter", colorFilter)
-        values.option("--color-filter-type", colorFilterType?.rawValue)
-        values.option("--color-filter-intensity", colorFilterIntensity)
+        values.attach("--mode", mode?.rawValue)
+        values.attach("--look-and-feel", lookAndFeel?.rawValue)
+        values.attach("--text-size", textSize?.rawValue)
+        values.attachOnOff("--larger-accessibility-sizes", largerAccessibilitySizes)
+        values.attachOnOff("--increase-contrast", increaseContrast)
+        values.attachOnOff("--reduce-motion", reduceMotion)
+        values.attachOnOff("--reduce-transparency", reduceTransparency)
+        values.attachOnOff("--show-borders", showBorders)
+        values.attach("--liquid-glass-opacity", liquidGlassOpacity)
+        values.attachOnOff("--color-filter", colorFilter)
+        values.attach("--color-filter-type", colorFilterType?.rawValue)
+        values.attach("--color-filter-intensity", colorFilterIntensity)
         return values.arguments
     }
 }
@@ -627,9 +627,9 @@ public enum DeviceCtlRebootStyle: String, Sendable, Equatable, Hashable, CaseIte
 public enum DeviceCtlLocationRoute: Sendable, Equatable, Hashable {
     /// How often the simulated location updates (`--mode`).
     public enum Pacing: Sendable, Equatable, Hashable {
-        /// After travelling this many meters (`--mode distance --distance <meters>`).
+        /// After travelling this many meters (`--mode=distance --distance=<meters>`).
         case distance(meters: Double)
-        /// After this many seconds (`--mode interval --interval <seconds>`).
+        /// After this many seconds (`--mode=interval --interval=<seconds>`).
         case interval(seconds: Double)
     }
 
@@ -659,20 +659,19 @@ public enum DeviceCtlLocationRoute: Sendable, Equatable, Hashable {
     public var arguments: [String] {
         switch self {
         case .file(let path):
-            return ["--route-file", path]
+            return ["--route-file=\(path)"]
         case .waypoints(let waypoints, let pacing, let speed):
             var values = ArgumentList()
             switch pacing {
             case .distance(let meters):
-                values.option("--mode", "distance")
-                values.option("--distance", meters)
+                values.attach("--mode", "distance")
+                values.attach("--distance", meters)
             case .interval(let seconds):
-                values.option("--mode", "interval")
-                values.option("--interval", seconds)
+                values.attach("--mode", "interval")
+                values.attach("--interval", seconds)
             }
-            values.option("--speed", speed)
-            values.append("--waypoints")
-            values.append(contentsOf: waypoints.map(\.argument))
+            values.attach("--speed", speed)
+            values.attachEach("--waypoints", waypoints.map(\.argument))
             return values.arguments
         }
     }
@@ -782,14 +781,14 @@ public struct DeviceCtlStatusBarOverride: Sendable, Equatable, Hashable {
     /// The arguments this override renders.
     public var arguments: [String] {
         var values = ArgumentList()
-        values.option("--time", time)
-        values.option("--data-network", dataNetwork?.rawValue)
-        values.option("--wifi-mode", wifiMode?.rawValue)
-        values.option("--wifi-strength", wifiStrength)
-        values.option("--cellular-mode", cellularMode?.rawValue)
-        values.option("--cellular-strength", cellularStrength)
-        values.option("--battery-state", batteryState?.rawValue)
-        values.option("--battery-level", batteryLevel)
+        values.attach("--time", time)
+        values.attach("--data-network", dataNetwork?.rawValue)
+        values.attach("--wifi-mode", wifiMode?.rawValue)
+        values.attach("--wifi-strength", wifiStrength)
+        values.attach("--cellular-mode", cellularMode?.rawValue)
+        values.attach("--cellular-strength", cellularStrength)
+        values.attach("--battery-state", batteryState?.rawValue)
+        values.attach("--battery-level", batteryLevel)
         values.flag("--battery-failing-to-charge", batteryFailingToCharge)
         return values.arguments
     }
@@ -852,10 +851,10 @@ public struct DeviceCtlPasteboardTransfer: Sendable, Equatable, Hashable {
     /// The arguments these options render.
     public var arguments: [String] {
         var values = ArgumentList()
-        values.option("--data-policy", dataPolicy?.rawValue)
-        values.option("--data-threshold-bytes", dataThresholdBytes)
-        values.option("--device-pasteboard", devicePasteboard)
-        values.option("--host-pasteboard", hostPasteboard)
+        values.attach("--data-policy", dataPolicy?.rawValue)
+        values.attach("--data-threshold-bytes", dataThresholdBytes)
+        values.attach("--device-pasteboard", devicePasteboard)
+        values.attach("--host-pasteboard", hostPasteboard)
         return values.arguments
     }
 }
@@ -900,13 +899,13 @@ public struct DeviceCtlPasteboardSync: Sendable, Equatable, Hashable {
     /// The arguments these options render.
     public var arguments: [String] {
         var values = ArgumentList()
-        values.option("--session-timeout", sessionTimeout)
-        values.option("--device-pasteboard", devicePasteboard)
-        values.option("--host-pasteboard", hostPasteboard)
-        values.option("--data-policy", dataPolicy?.rawValue)
-        values.option("--data-policy-from-device", dataPolicyFromDevice?.rawValue)
-        values.option("--data-policy-to-device", dataPolicyToDevice?.rawValue)
-        values.option("--data-threshold-bytes", dataThresholdBytes)
+        values.attach("--session-timeout", sessionTimeout)
+        values.attach("--device-pasteboard", devicePasteboard)
+        values.attach("--host-pasteboard", hostPasteboard)
+        values.attach("--data-policy", dataPolicy?.rawValue)
+        values.attach("--data-policy-from-device", dataPolicyFromDevice?.rawValue)
+        values.attach("--data-policy-to-device", dataPolicyToDevice?.rawValue)
+        values.attach("--data-threshold-bytes", dataThresholdBytes)
         return values.arguments
     }
 }

@@ -5,7 +5,7 @@ internal import WrapperSupport
 extension DeviceCtl {
     // MARK: - Install
 
-    /// `device install app --device <device> [<columns>] -- <path>`: installs an `.app` bundle. The
+    /// `device install app --device=<device> [<columns>] -- <path>`: installs an `.app` bundle. The
     /// JSON result carries the installed app's `launchServicesIdentifier`, which
     /// ``DeviceCtlLaunchOptions/launchPersistentIdentifier`` accepts.
     ///
@@ -19,7 +19,7 @@ extension DeviceCtl {
         deviceOperation(["device", "install", "app"], device: device, columns.arguments, positionals: [path])
     }
 
-    /// `device uninstall app --device <device> -- <bundleID>`.
+    /// `device uninstall app --device=<device> -- <bundleID>`.
     ///
     /// **Mutating**.
     ///
@@ -32,12 +32,12 @@ extension DeviceCtl {
 
     // MARK: - Launch
 
-    /// `device process launch --device <device> [<options>] -- <bundleID> [<arguments>]`.
+    /// `device process launch --device=<device> [<options>] -- <bundleID> [<arguments>]`.
     ///
     /// Every devicectl option precedes a `--`, so an app argument such as `-v` or `--timeout` reaches
     /// the app and is never claimed by devicectl.
     ///
-    /// > Important: `environment` is passed in argv as `--environment-variables <json>`, which every
+    /// > Important: `environment` is passed in argv as `--environment-variables=<json>`, which every
     /// > local user can read from the process list while devicectl runs. For a secret, set it in the
     /// > shell context's environment with a `DEVICECTL_CHILD_` prefix instead, which devicectl
     /// > passes to the app's environment. A non-empty `environment` overrides every
@@ -73,13 +73,13 @@ extension DeviceCtl {
         values.flag("--console", console)
         values.flag("--start-stopped", startStopped)
         if !environment.isEmpty {
-            values.option("--environment-variables", Self.jsonObject(environment))
+            values.attach("--environment-variables", Self.jsonObject(environment))
         }
-        values.option("--payload-url", payloadURL)
+        values.attach("--payload-url", payloadURL)
         return deviceOperation(["device", "process", "launch"], device: device, values.arguments, positionals: [bundleID] + arguments)
     }
 
-    /// `device process openURL --device <device> [<options>] -- <url>`: opens `url` in the app
+    /// `device process openURL --device=<device> [<options>] -- <url>`: opens `url` in the app
     /// registered for it.
     ///
     /// **Mutating**.
@@ -94,7 +94,7 @@ extension DeviceCtl {
 
     // MARK: - Process control
 
-    /// `device process signal --device <device> --pid <pid> --signal <signal>`.
+    /// `device process signal --device=<device> --pid=<pid> --signal=<signal>`.
     ///
     /// **Mutating**.
     ///
@@ -103,10 +103,10 @@ extension DeviceCtl {
     ///   - pid: The process identifier (`--pid`).
     ///   - signal: The signal to send, by name or number (`--signal`).
     public func signal(device: String, pid: Int32, signal: DeviceCtlSignal) -> Self {
-        deviceOperation(["device", "process", "signal"], device: device, ["--pid", String(pid), "--signal", signal.rawValue])
+        deviceOperation(["device", "process", "signal"], device: device, ["--pid=\(pid)", "--signal=\(signal.rawValue)"])
     }
 
-    /// `device process terminate --device <device> --pid <pid>`.
+    /// `device process terminate --device=<device> --pid=<pid>`.
     ///
     /// **Mutating**.
     ///
@@ -118,37 +118,37 @@ extension DeviceCtl {
     ///   - waitTimeout: Wait at most this many seconds, counted from when the device confirms the
     ///     signal (`--wait-timeout`); devicectl treats it as implying `--wait`.
     public func terminate(device: String, pid: Int32, kill: Bool = false, wait: Bool = false, waitTimeout: Int? = nil) -> Self {
-        var values = ArgumentList(["--pid", String(pid)])
+        var values = ArgumentList(["--pid=\(pid)"])
         values.flag("--kill", kill)
         values.flag("--wait", wait)
-        values.option("--wait-timeout", waitTimeout)
+        values.attach("--wait-timeout", waitTimeout)
         return deviceOperation(["device", "process", "terminate"], device: device, values.arguments)
     }
 
-    /// `device process suspend --device <device> --pid <pid>`.
+    /// `device process suspend --device=<device> --pid=<pid>`.
     ///
     /// **Mutating**.
     public func suspend(device: String, pid: Int32) -> Self {
-        deviceOperation(["device", "process", "suspend"], device: device, ["--pid", String(pid)])
+        deviceOperation(["device", "process", "suspend"], device: device, ["--pid=\(pid)"])
     }
 
-    /// `device process resume --device <device> --pid <pid>`.
+    /// `device process resume --device=<device> --pid=<pid>`.
     ///
     /// **Mutating**.
     public func resume(device: String, pid: Int32) -> Self {
-        deviceOperation(["device", "process", "resume"], device: device, ["--pid", String(pid)])
+        deviceOperation(["device", "process", "resume"], device: device, ["--pid=\(pid)"])
     }
 
-    /// `device process sendMemoryWarning --device <device> --pid <pid>`.
+    /// `device process sendMemoryWarning --device=<device> --pid=<pid>`.
     ///
     /// **Mutating**.
     public func sendMemoryWarning(device: String, pid: Int32) -> Self {
-        deviceOperation(["device", "process", "sendMemoryWarning"], device: device, ["--pid", String(pid)])
+        deviceOperation(["device", "process", "sendMemoryWarning"], device: device, ["--pid=\(pid)"])
     }
 
-    /// `device process awaitTermination --device <device> --pid <pid>`: blocks until the process
+    /// `device process awaitTermination --device=<device> --pid=<pid>`: blocks until the process
     /// exits and reports its exit status.
     public func awaitTermination(device: String, pid: Int32) -> Self {
-        deviceOperation(["device", "process", "awaitTermination"], device: device, ["--pid", String(pid)])
+        deviceOperation(["device", "process", "awaitTermination"], device: device, ["--pid=\(pid)"])
     }
 }

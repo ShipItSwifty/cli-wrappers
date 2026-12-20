@@ -24,9 +24,9 @@ extension DeviceCtl {
         options: DeviceCtlCopyOptions = DeviceCtlCopyOptions()
     ) -> Self {
         var values = ArgumentList()
-        values.repeated("--source", sources)
+        values.attachEach("--source", sources)
         values.append(contentsOf: domain.arguments)
-        values.option("--destination", destination)
+        values.attach("--destination", destination)
         values.append(contentsOf: options.arguments)
         return deviceOperation(["device", "copy", "to"], device: device, values.arguments)
     }
@@ -46,9 +46,9 @@ extension DeviceCtl {
         destination: String? = nil,
         options: DeviceCtlCopyOptions = DeviceCtlCopyOptions()
     ) -> Self {
-        var values = ArgumentList(["--source", source])
+        var values = ArgumentList(["--source=\(source)"])
         values.append(contentsOf: domain.arguments)
-        values.option("--destination", destination)
+        values.attach("--destination", destination)
         values.append(contentsOf: options.arguments)
         return deviceOperation(["device", "copy", "from"], device: device, values.arguments)
     }
@@ -63,8 +63,8 @@ extension DeviceCtl {
     ///   - displayUniqueID: A display from ``displays(device:stream:)``; devicectl captures the
     ///     primary display without it.
     public func screenshot(device: String, destination: String, displayUniqueID: String? = nil) -> Self {
-        var values = ArgumentList(["--destination", destination])
-        values.option("--display-unique-id", displayUniqueID)
+        var values = ArgumentList(["--destination=\(destination)"])
+        values.attach("--display-unique-id", displayUniqueID)
         return deviceOperation(["device", "capture", "screenshot"], device: device, values.arguments)
     }
 
@@ -90,11 +90,11 @@ extension DeviceCtl {
         duration: Double? = nil,
         wakeDisplay: Bool? = nil
     ) -> Self {
-        var values = ArgumentList(["--destination", destination])
-        values.option("--display-unique-id", displayUniqueID)
-        values.option("--codec", codec?.rawValue)
-        values.option("--mask-policy", maskPolicy?.rawValue)
-        values.option("--duration", duration)
+        var values = ArgumentList(["--destination=\(destination)"])
+        values.attach("--display-unique-id", displayUniqueID)
+        values.attach("--codec", codec?.rawValue)
+        values.attach("--mask-policy", maskPolicy?.rawValue)
+        values.attach("--duration", duration)
         values.toggle("wake-display", wakeDisplay)
         return deviceOperation(["device", "capture", "screenrecording"], device: device, values.arguments)
     }

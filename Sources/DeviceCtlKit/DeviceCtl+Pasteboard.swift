@@ -18,9 +18,9 @@ extension DeviceCtl {
     ///     defaults to `general`.
     public func pasteboardCopy(device: String, type: String? = nil, files: [String] = [], devicePasteboard: String? = nil) -> Self {
         var values = ArgumentList()
-        values.option("--type", type)
-        values.repeated("--file", files)
-        values.option("--device-pasteboard", devicePasteboard)
+        values.attach("--type", type)
+        values.attachEach("--file", files)
+        values.attach("--device-pasteboard", devicePasteboard)
         return deviceOperation(["device", "pasteboard", "copy"], device: device, values.arguments)
     }
 
@@ -35,9 +35,9 @@ extension DeviceCtl {
     ///     defaults to `general`.
     public func pasteboardPaste(device: String, type: String? = nil, item: Int? = nil, devicePasteboard: String? = nil) -> Self {
         var values = ArgumentList()
-        values.option("--type", type)
-        values.option("--item", item)
-        values.option("--device-pasteboard", devicePasteboard)
+        values.attach("--type", type)
+        values.attach("--item", item)
+        values.attach("--device-pasteboard", devicePasteboard)
         return deviceOperation(["device", "pasteboard", "paste"], device: device, values.arguments)
     }
 
@@ -49,7 +49,7 @@ extension DeviceCtl {
     ///     defaults to `general`.
     public func pasteboardInfo(device: String, devicePasteboard: String? = nil) -> Self {
         var values = ArgumentList()
-        values.option("--device-pasteboard", devicePasteboard)
+        values.attach("--device-pasteboard", devicePasteboard)
         return deviceOperation(["device", "pasteboard", "info"], device: device, values.arguments)
     }
 
@@ -63,8 +63,8 @@ extension DeviceCtl {
     ///     defaults to `general`.
     public func pasteboardMonitor(device: String, sessionTimeout: Int? = nil, devicePasteboard: String? = nil) -> Self {
         var values = ArgumentList()
-        values.option("--session-timeout", sessionTimeout)
-        values.option("--device-pasteboard", devicePasteboard)
+        values.attach("--session-timeout", sessionTimeout)
+        values.attach("--device-pasteboard", devicePasteboard)
         return deviceOperation(["device", "pasteboard", "monitor"], device: device, values.arguments)
     }
 
@@ -101,7 +101,7 @@ extension DeviceCtl {
     ///   - names: The notification names to post, one `--name` each.
     public func postNotifications(device: String, names: [String]) -> Self {
         var values = ArgumentList()
-        values.repeated("--name", names)
+        values.attachEach("--name", names)
         return deviceOperation(["device", "notification", "post"], device: device, values.arguments)
     }
 
@@ -115,8 +115,8 @@ extension DeviceCtl {
     ///     and requires it to be under ``deviceTimeout(seconds:)``.
     public func observeNotifications(device: String, names: [String], sessionTimeout: Int? = nil) -> Self {
         var values = ArgumentList()
-        values.repeated("--name", names)
-        values.option("--session-timeout", sessionTimeout)
+        values.attachEach("--name", names)
+        values.attach("--session-timeout", sessionTimeout)
         return deviceOperation(["device", "notification", "observe"], device: device, values.arguments)
     }
 }
