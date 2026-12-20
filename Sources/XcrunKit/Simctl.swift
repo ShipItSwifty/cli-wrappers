@@ -11,8 +11,8 @@ internal import WrapperSupport
 /// name, or `booted`.
 ///
 /// ```swift
-/// try await Simctl(context: shell).boot(device: udid).run()
-/// try await Simctl(context: shell)
+/// let boot = try await Simctl(context: shell).boot(device: udid).run()
+/// let launch = try await Simctl(context: shell)
 ///     .launch(device: "booted", bundleID: "com.example.app", environment: ["MODE": "test"])
 ///     .run()
 /// ```
@@ -27,7 +27,9 @@ public struct Simctl: RunnableCommandFamily {
 
     /// Creates a `simctl` command family bound to a shell context.
     ///
-    /// - Parameter launcher: How `simctl` is started; by default `xcrun simctl`.
+    /// - Parameters:
+    ///   - context: The shell context that runs the command.
+    ///   - launcher: How `simctl` is started; by default `xcrun simctl`.
     public init(context: ShellContext = ShellContext(), launcher: XcrunLauncher = .xcrun()) {
         self.spec = CommandSpec(executable: launcher.executable, prefix: launcher.prefix(tool: "simctl"), context: context)
     }

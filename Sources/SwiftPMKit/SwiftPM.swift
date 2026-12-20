@@ -16,7 +16,7 @@ internal import WrapperSupport
 /// `swift format`, ``version()``, or ``custom(_:)``.
 ///
 /// ```swift
-/// try await SwiftPM(context: shell)
+/// let output = try await SwiftPM(context: shell)
 ///     .packagePath(".")
 ///     .options([.forceResolvedVersions, .xswiftc("-warnings-as-errors")])
 ///     .test(parallel: true, eventStreamOutputPath: "events.jsonl", xunitOutput: "xunit.xml")
@@ -35,7 +35,9 @@ public struct SwiftPM: RunnableCommandFamily {
 
     /// Creates a `swift` command family bound to a shell context.
     ///
-    /// - Parameter executablePath: The executable to run, resolved through `PATH` when it has no slash.
+    /// - Parameters:
+    ///   - context: The shell context that runs the command.
+    ///   - executablePath: The executable to run, resolved through `PATH` when it has no slash.
     public init(context: ShellContext = ShellContext(), executablePath: String = "swift") {
         self.spec = CommandSpec(executable: executablePath, context: context)
     }

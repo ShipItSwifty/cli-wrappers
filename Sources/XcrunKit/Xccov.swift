@@ -17,7 +17,9 @@ public struct Xccov: RunnableCommandFamily {
 
     /// Creates an `xccov` command family bound to a shell context.
     ///
-    /// - Parameter launcher: How `xccov` is started; by default `xcrun xccov`.
+    /// - Parameters:
+    ///   - context: The shell context that runs the command.
+    ///   - launcher: How `xccov` is started; by default `xcrun xccov`.
     public init(context: ShellContext = ShellContext(), launcher: XcrunLauncher = .xcrun()) {
         self.spec = CommandSpec(executable: launcher.executable, prefix: launcher.prefix(tool: "xccov"), context: context)
     }
@@ -83,6 +85,8 @@ public struct Xccov: RunnableCommandFamily {
     /// reports (`.xccovreport`) or two `.xcresult` bundles.
     ///
     /// - Parameters:
+    ///   - before: The baseline coverage report or `.xcresult` bundle.
+    ///   - after: The coverage report or `.xcresult` bundle to compare with `before`.
     ///   - pathEquivalence: Maps source paths in `before` onto `after`, as `from,to`.
     ///   - json: Pass `--json` for machine-readable output. `xccov help diff` lists `--json` in
     ///     every form of the command.
@@ -100,7 +104,10 @@ public struct Xccov: RunnableCommandFamily {
     /// Writes `merged.xccovreport` and `merged.xccovarchive` into the working directory when the
     /// output paths are `nil`.
     ///
-    /// - Parameter paths: Alternating reports and archives, in the order `xccov merge` expects.
+    /// - Parameters:
+    ///   - paths: Alternating reports and archives, in the order `xccov merge` expects.
+    ///   - outReport: Where to write the merged report (`--outReport`).
+    ///   - outArchive: Where to write the merged archive (`--outArchive`).
     public func merge(_ paths: [String], outReport: String? = nil, outArchive: String? = nil) -> Self {
         var args = ArgumentList(["merge"])
         args.option("--outReport", outReport)

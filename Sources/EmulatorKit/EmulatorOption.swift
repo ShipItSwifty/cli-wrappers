@@ -9,7 +9,7 @@ internal import WrapperSupport
 /// family, `-wipe-data`, `-read-only`, `-port`) are not repeated here.
 ///
 /// ```swift
-/// Emulator(context: shell)
+/// let emulator = Emulator(context: shell)
 ///     .options([.memory(megabytes: 4096), .cores(4), .netdelay(.umts), .feature("Vulkan", enabled: false)])
 ///     .start(avd: "Pixel_8", noWindow: true)
 /// ```

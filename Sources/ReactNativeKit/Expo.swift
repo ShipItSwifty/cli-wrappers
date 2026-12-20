@@ -9,7 +9,7 @@ internal import WrapperSupport
 /// Commands act on the project in the working directory; set it with `workingDirectory(_:)`.
 ///
 /// ```swift
-/// try await Expo(context: shell).prebuild(platform: .ios, clean: true).env("CI", "1").run()
+/// let prebuild = try await Expo(context: shell).prebuild(platform: .ios, clean: true).env("CI", "1").run()
 /// let server = try await Expo(context: shell, runner: .pnpm).start(port: 8081).spawn()
 /// ```
 public struct Expo: RunnableCommandFamily {

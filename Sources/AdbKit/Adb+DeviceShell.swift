@@ -53,7 +53,7 @@ extension Adb {
     /// — Change a setting.
     ///
     /// ```swift
-    /// adb.settingsPut(.global, key: "window_animation_scale", value: "0")
+    /// let animationsOff = adb.settingsPut(.global, key: "window_animation_scale", value: "0")
     /// ```
     ///
     /// - Parameters:
@@ -261,8 +261,8 @@ extension Adb {
     /// **Mutating**: `adb shell input [<source>] [-d <display>] scroll [<x> <y>] [--axis <axis>,<value>]...`.
     ///
     /// ```swift
-    /// adb.inputScroll(axes: [.verticalScroll(2), .scroll(-2.4)])
-    /// adb.inputScroll(position: (x: 540, y: 1200), axes: [.verticalScroll(-1)], source: .mouse)
+    /// let vertical = adb.inputScroll(axes: [.verticalScroll(2), .scroll(-2.4)])
+    /// let pointer = adb.inputScroll(position: (x: 540, y: 1200), axes: [.verticalScroll(-1)], source: .mouse)
     /// ```
     ///
     /// - Parameters:
@@ -365,9 +365,9 @@ extension Adb {
     /// — Dump system service state.
     ///
     /// ```swift
-    /// adb.dumpsys(.service("activity", arguments: ["activities"]))
-    /// adb.dumpsys(.service("gfxinfo", arguments: ["com.example.app", "reset"]))
-    /// adb.dumpsys(.list)
+    /// let activities = adb.dumpsys(.service("activity", arguments: ["activities"]))
+    /// let gfxinfo = adb.dumpsys(.service("gfxinfo", arguments: ["com.example.app", "reset"]))
+    /// let services = adb.dumpsys(.list)
     /// ```
     ///
     /// - Parameters:

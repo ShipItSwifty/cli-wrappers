@@ -10,10 +10,10 @@ extension AndroidCLI {
     ///
     /// ```swift
     /// // Prebuilt APKs
-    /// cli.install(.apks(["base.apk", "split.apk"]), device: "emulator-5554")
+    /// let prebuilt = cli.install(.apks(["base.apk", "split.apk"]), device: "emulator-5554")
     ///
     /// // Build ":app" first, passing "--offline" to Gradle
-    /// cli.install(.build(AndroidCLIBuildReference(target: ":app"), buildArguments: ["--offline"]))
+    /// let built = cli.install(.build(AndroidCLIBuildReference(target: ":app"), buildArguments: ["--offline"]))
     /// ```
     ///
     /// - Parameters:
@@ -101,10 +101,10 @@ extension AndroidCLI {
     ///
     /// ```swift
     /// // Label elements with the tool's default detection settings
-    /// cli.screenCapture(output: "screen.png", annotate: .defaults)
+    /// let annotated = cli.screenCapture(output: "screen.png", annotate: .defaults)
     ///
     /// // Tune the detection
-    /// cli.screenCapture(annotate: AndroidCLIScreenAnnotation(features: .greedy, threshold: 20))
+    /// let tuned = cli.screenCapture(annotate: AndroidCLIScreenAnnotation(features: .greedy, threshold: 20))
     /// ```
     ///
     /// - Parameters:

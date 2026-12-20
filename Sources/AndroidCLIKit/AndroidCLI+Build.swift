@@ -104,13 +104,13 @@ extension AndroidCLI {
 ///
 /// ```swift
 /// // ":app" in the current workspace
-/// AndroidCLIBuildReference(target: ":app")
+/// let gradleTarget = AndroidCLIBuildReference(target: ":app")
 ///
 /// // "bazel://?//app:app"
-/// AndroidCLIBuildReference(system: .bazel, target: "//app:app")
+/// let bazelTarget = AndroidCLIBuildReference(system: .bazel, target: "//app:app")
 ///
 /// // "/work/app?:app@debug"
-/// AndroidCLIBuildReference(path: "/work/app", target: ":app@debug")
+/// let pathTarget = AndroidCLIBuildReference(path: "/work/app", target: ":app@debug")
 /// ```
 public struct AndroidCLIBuildReference: Sendable, Equatable, Hashable {
     /// The reference as passed to the tool.

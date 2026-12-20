@@ -14,14 +14,14 @@ internal import WrapperSupport
 /// method.
 ///
 /// ```swift
-/// try await Flutter(context: shell).pubGet().run()
+/// let dependencies = try await Flutter(context: shell).pubGet().run()
 /// let app = try await Flutter(context: shell).build(.ios(mode: .debug, simulator: true)).run()
 ///
 /// // Newline-delimited JSON events
 /// let events = try await Flutter(context: shell).test(machine: true).run()
 ///
 /// // fvm flutter pub get
-/// try await Flutter(context: shell, prefix: ["fvm"]).pubGet().run()
+/// let pinned = try await Flutter(context: shell, prefix: ["fvm"]).pubGet().run()
 /// ```
 public struct Flutter: RunnableCommandFamily {
     private var spec: CommandSpec
@@ -438,10 +438,10 @@ public struct Flutter: RunnableCommandFamily {
     ///
     /// ```swift
     /// // flutter build ios --no-codesign: a compile check without signing
-    /// Flutter(context: shell).build(.ios(codesign: false))
+    /// let compileCheck = Flutter(context: shell).build(.ios(codesign: false))
     ///
     /// // flutter build ipa --flavor prod --export-options-plist=ExportOptions.plist
-    /// Flutter(context: shell).build(.ipa(flavor: "prod", export: .optionsPlist("ExportOptions.plist")))
+    /// let ipa = Flutter(context: shell).build(.ipa(flavor: "prod", export: .optionsPlist("ExportOptions.plist")))
     /// ```
     ///
     /// - Parameter artifact: What to build, with the options that artifact accepts.
@@ -725,10 +725,10 @@ public struct Flutter: RunnableCommandFamily {
     ///
     /// ```swift
     /// // Unit and widget tests with coverage, as one of four shards
-    /// Flutter(context: shell).test(coverage: true, totalShards: 4, shardIndex: 0)
+    /// let shard = Flutter(context: shell).test(coverage: true, totalShards: 4, shardIndex: 0)
     ///
     /// // integration_test on a device, as JSON events
-    /// Flutter(context: shell).test(paths: ["integration_test"], device: "emulator-5554", machine: true)
+    /// let integrationTests = Flutter(context: shell).test(paths: ["integration_test"], device: "emulator-5554", machine: true)
     /// ```
     ///
     /// - Parameters:
@@ -996,7 +996,7 @@ public struct Flutter: RunnableCommandFamily {
     /// ``FlutterConfigSetting/list`` **mutates** the user's Flutter configuration.
     ///
     /// ```swift
-    /// Flutter(context: shell).config([.enableSwiftPackageManager(true), .jdkDir("/opt/jdk-21")])
+    /// let settings = Flutter(context: shell).config([.enableSwiftPackageManager(true), .jdkDir("/opt/jdk-21")])
     /// ```
     ///
     /// - Parameter settings: The settings to apply, in order.

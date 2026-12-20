@@ -121,7 +121,7 @@ public enum CodesignArchitecture: Sendable, Equatable, Hashable {
 /// with its ``trailingArguments(_:)``.
 ///
 /// ```swift
-/// try await Codesign(context: shell).verify("Build/ExampleApp.app", deep: true, strict: [.all]).run()
+/// let output = try await Codesign(context: shell).verify("Build/ExampleApp.app", deep: true, strict: [.all]).run()
 /// ```
 public struct Codesign: RunnableCommandFamily {
     private var spec: CommandSpec
@@ -133,7 +133,9 @@ public struct Codesign: RunnableCommandFamily {
 
     /// Creates a `codesign` command family bound to a shell context.
     ///
-    /// - Parameter executablePath: The executable to run, resolved through `PATH` when it has no slash.
+    /// - Parameters:
+    ///   - context: The shell context that runs the command.
+    ///   - executablePath: The executable to run, resolved through `PATH` when it has no slash.
     public init(context: ShellContext = ShellContext(), executablePath: String = "codesign") {
         self.spec = CommandSpec(executable: executablePath, context: context)
     }

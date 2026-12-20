@@ -23,8 +23,8 @@ internal import WrapperSupport
 ///     .start(avd: "Pixel_8", noWindow: true, noAudio: true)
 /// let process = try await emulator.spawn()
 ///
-/// // Stop the emulator when finished
-/// await process.teardownAndWait()
+/// // Stop the emulator when finished, keeping what it printed
+/// let log = await process.teardownAndWait()
 /// ```
 public struct Emulator: RunnableCommandFamily {
     private var spec: CommandSpec

@@ -14,7 +14,7 @@ internal import WrapperSupport
 /// reaches only `sign` and `verify`.
 ///
 /// ```swift
-/// try await ApkSigner(context: shell, buildToolsVersion: "37.0.0")
+/// let signed = try await ApkSigner(context: shell, buildToolsVersion: "37.0.0")
 ///     .sign(
 ///         "app-release-unsigned.apk",
 ///         signer: .keyStore(path: "release.jks", alias: "upload", password: .environment("KS_PASS")),

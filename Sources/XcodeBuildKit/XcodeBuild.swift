@@ -28,7 +28,9 @@ public struct XcodeBuild: RunnableCommandFamily {
 
     /// Creates an `xcodebuild` command family bound to a shell context.
     ///
-    /// - Parameter executablePath: The executable to run, resolved through `PATH` when it has no slash.
+    /// - Parameters:
+    ///   - context: The shell context that runs the command.
+    ///   - executablePath: The executable to run, resolved through `PATH` when it has no slash.
     public init(context: ShellContext = ShellContext(), executablePath: String = "xcodebuild") {
         self.spec = CommandSpec(executable: executablePath, context: context)
     }
@@ -104,7 +106,8 @@ public struct XcodeBuild: RunnableCommandFamily {
     /// Runs build actions in order, such as `[.clean, .install]` for `xcodebuild clean install`.
     ///
     /// The actions render after the build settings. An empty list selects no action, which
-    /// `xcodebuild` treats as `build`. ``XcodeBuildAction/allCases`` lists every action.
+    /// `xcodebuild` treats as `build`. ``XcodeBuildAction`` is `CaseIterable`; `allCases` lists
+    /// every action.
     public func actions(_ actions: [XcodeBuildAction]) -> Self {
         select(.actions(actions))
     }
@@ -128,7 +131,7 @@ public struct XcodeBuild: RunnableCommandFamily {
     /// ``XcodeBuildOption/testProductsPath(_:)`` to bundle everything into one `.xctestproducts`.
     ///
     /// ```swift
-    /// try await XcodeBuild(context: shell)
+    /// let output = try await XcodeBuild(context: shell)
     ///     .workspace("App.xcworkspace")
     ///     .option(.scheme("App"))
     ///     .option(.destination(.generic(platform: "iOS Simulator")))
@@ -147,7 +150,7 @@ public struct XcodeBuild: RunnableCommandFamily {
     /// ``XcodeBuildOption/testProductsPath(_:)`` to run without the project.
     ///
     /// ```swift
-    /// try await XcodeBuild(context: shell)
+    /// let output = try await XcodeBuild(context: shell)
     ///     .option(.xctestrun("./build/DerivedData/Build/Products/App_iphonesimulator.xctestrun"))
     ///     .option(.destination(.simulator(name: "iPhone 16")))
     ///     .testWithoutBuilding()
@@ -257,7 +260,7 @@ public struct XcodeBuild: RunnableCommandFamily {
     ///
     /// ```swift
     /// // xcodebuild -version -sdk iphonesimulator SDKVersion
-    /// XcodeBuild(context: shell).option(.sdk("iphonesimulator")).version(infoItem: "SDKVersion")
+    /// let sdkVersion = XcodeBuild(context: shell).option(.sdk("iphonesimulator")).version(infoItem: "SDKVersion")
     /// ```
     /// - Parameters:
     ///   - json: Whether to request JSON output.

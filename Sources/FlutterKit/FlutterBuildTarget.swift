@@ -69,12 +69,28 @@ public struct FlutterBuildTarget: Sendable, Equatable, Hashable {
     /// `flutter build ios`: an iOS application bundle.
     ///
     /// - Parameters:
-    ///   - simulator: `true` builds for the iOS Simulator (`--simulator`), `false` passes
-    ///     `--no-simulator`, and `nil` leaves Flutter's default (a device build).
-    ///   - codesign: `false` skips signing (`--no-codesign`), `true` passes `--codesign`, and `nil`
+    ///   - mode: The build mode (`--debug`, `--profile`, or `--release`); `nil` leaves Flutter's default.
+    ///   - flavor: A custom app flavor (`--flavor`).
+    ///   - target: The Dart entry point (`--target`); Flutter defaults to `lib/main.dart`.
+    ///   - buildName: Overrides the `pubspec.yaml` version name (`--build-name`).
+    ///   - buildNumber: Overrides the `pubspec.yaml` build number (`--build-number`).
+    ///   - dartDefines: Compile-time constants, one `--dart-define=<name>=<value>` each, rendered in key
+    ///     order.
+    ///   - dartDefineFromFiles: .json or .env files of compile-time constants, one
+    ///     `--dart-define-from-file=<path>` each, in order. `dartDefines` win over the files.
+    ///   - pub: `false` skips the `flutter pub get` Flutter runs first (`--no-pub`).
+    ///   - treeShakeIcons: `false` keeps every glyph of icon fonts (`--no-tree-shake-icons`).
+    ///   - splitDebugInfo: A directory that receives the Dart symbols instead of the app
+    ///     (`--split-debug-info`).
+    ///   - obfuscate: Rename Dart identifiers (`--obfuscate`); Flutter requires `splitDebugInfo` with it.
+    ///   - analyzeSize: Write size analysis for a release build (`--analyze-size`).
+    ///   - codeSizeDirectory: Where `analyzeSize` writes its files (`--code-size-directory`).
+    ///   - simulator: `true` builds for the iOS Simulator (`--simulator`), `false` passes `--no-simulator`,
+    ///     and `nil` leaves Flutter's default (a device build).
+    ///   - codesign: `false` skips code signing (`--no-codesign`), `true` passes `--codesign`, and `nil`
     ///     leaves Flutter's default (signed).
-    ///   - configOnly: `true` updates the Xcode project configuration without building
-    ///     (`--config-only`), `false` passes `--no-config-only`, and `nil` leaves Flutter's default.
+    ///   - configOnly: `true` updates the project configuration without building (`--config-only`), `false`
+    ///     passes `--no-config-only`, and `nil` leaves Flutter's default.
     public static func ios(
         mode: FlutterBuildMode? = nil,
         flavor: String? = nil,
@@ -107,8 +123,24 @@ public struct FlutterBuildTarget: Sendable, Equatable, Hashable {
     /// `flutter build ipa`: an Xcode archive and an IPA for distribution.
     ///
     /// - Parameters:
-    ///   - codesign: `false` builds an unsigned archive and no IPA (`--no-codesign`), `true` passes
-    ///     `--codesign`, and `nil` leaves Flutter's default (signed).
+    ///   - mode: The build mode (`--debug`, `--profile`, or `--release`); `nil` leaves Flutter's default.
+    ///   - flavor: A custom app flavor (`--flavor`).
+    ///   - target: The Dart entry point (`--target`); Flutter defaults to `lib/main.dart`.
+    ///   - buildName: Overrides the `pubspec.yaml` version name (`--build-name`).
+    ///   - buildNumber: Overrides the `pubspec.yaml` build number (`--build-number`).
+    ///   - dartDefines: Compile-time constants, one `--dart-define=<name>=<value>` each, rendered in key
+    ///     order.
+    ///   - dartDefineFromFiles: .json or .env files of compile-time constants, one
+    ///     `--dart-define-from-file=<path>` each, in order. `dartDefines` win over the files.
+    ///   - pub: `false` skips the `flutter pub get` Flutter runs first (`--no-pub`).
+    ///   - treeShakeIcons: `false` keeps every glyph of icon fonts (`--no-tree-shake-icons`).
+    ///   - splitDebugInfo: A directory that receives the Dart symbols instead of the app
+    ///     (`--split-debug-info`).
+    ///   - obfuscate: Rename Dart identifiers (`--obfuscate`); Flutter requires `splitDebugInfo` with it.
+    ///   - analyzeSize: Write size analysis for a release build (`--analyze-size`).
+    ///   - codeSizeDirectory: Where `analyzeSize` writes its files (`--code-size-directory`).
+    ///   - codesign: `false` skips code signing (`--no-codesign`), `true` passes `--codesign`, and `nil`
+    ///     leaves Flutter's default (signed).
     ///   - export: How the IPA is exported; `nil` leaves Flutter's default (App Store).
     public static func ipa(
         mode: FlutterBuildMode? = nil,
@@ -140,8 +172,32 @@ public struct FlutterBuildTarget: Sendable, Equatable, Hashable {
     /// `flutter build ios-framework`: XCFrameworks for embedding Flutter in an existing iOS
     /// project. It builds every mode unless `debug`, `profile`, or `release` is `false`.
     ///
-    /// - Parameter output: The directory that receives the frameworks (`--output`); Flutter
-    ///   defaults to `build/ios/framework`.
+    /// - Parameters:
+    ///   - debug: `false` skips the debug mode (`--no-debug`), `true` passes `--debug`, and `nil` leaves
+    ///     Flutter's default (included).
+    ///   - profile: `false` skips the profile mode (`--no-profile`), `true` passes `--profile`, and `nil`
+    ///     leaves Flutter's default (included).
+    ///   - release: `false` skips the release mode (`--no-release`), `true` passes `--release`, and `nil`
+    ///     leaves Flutter's default (included).
+    ///   - flavor: A custom app flavor (`--flavor`).
+    ///   - target: The Dart entry point (`--target`); Flutter defaults to `lib/main.dart`.
+    ///   - output: The directory that receives the frameworks (`--output`); Flutter defaults to
+    ///     `build/ios/framework`.
+    ///   - dartDefines: Compile-time constants, one `--dart-define=<name>=<value>` each, rendered in key
+    ///     order.
+    ///   - dartDefineFromFiles: .json or .env files of compile-time constants, one
+    ///     `--dart-define-from-file=<path>` each, in order. `dartDefines` win over the files.
+    ///   - pub: `false` skips the `flutter pub get` Flutter runs first (`--no-pub`).
+    ///   - treeShakeIcons: `false` keeps every glyph of icon fonts (`--no-tree-shake-icons`).
+    ///   - splitDebugInfo: A directory that receives the Dart symbols instead of the app
+    ///     (`--split-debug-info`).
+    ///   - obfuscate: Rename Dart identifiers (`--obfuscate`); Flutter requires `splitDebugInfo` with it.
+    ///   - codesign: `false` skips code signing (`--no-codesign`), `true` passes `--codesign`, and `nil`
+    ///     leaves Flutter's default (signed).
+    ///   - codesignIdentity: The identity that signs the XCFrameworks (`--codesign-identity`).
+    ///   - cocoapods: Produce a `Flutter.podspec` instead of an engine XCFramework (`--cocoapods`).
+    ///   - plugins: `false` skips the plugin frameworks (`--no-plugins`).
+    ///   - static: Build plugins as static frameworks (`--static`).
     public static func iosFramework(
         debug: Bool? = nil,
         profile: Bool? = nil,
@@ -236,8 +292,24 @@ public struct FlutterBuildTarget: Sendable, Equatable, Hashable {
     ///
     /// - Parameters:
     ///   - platform: The platform to build for (`--platform`); `nil` leaves Flutter's default, iOS.
-    ///   - buildModes: The modes to include (`--build-mode`), comma-separated; empty leaves
-    ///     Flutter's default, every mode.
+    ///   - buildModes: The modes to include (`--build-mode`), comma-separated; empty leaves Flutter's default,
+    ///     every mode.
+    ///   - flavor: A custom app flavor (`--flavor`).
+    ///   - target: The Dart entry point (`--target`); Flutter defaults to `lib/main.dart`.
+    ///   - output: The directory that receives the artifact (`--output`).
+    ///   - dartDefines: Compile-time constants, one `--dart-define=<name>=<value>` each, rendered in key
+    ///     order.
+    ///   - dartDefineFromFiles: .json or .env files of compile-time constants, one
+    ///     `--dart-define-from-file=<path>` each, in order. `dartDefines` win over the files.
+    ///   - pub: `false` skips the `flutter pub get` Flutter runs first (`--no-pub`).
+    ///   - treeShakeIcons: `false` keeps every glyph of icon fonts (`--no-tree-shake-icons`).
+    ///   - splitDebugInfo: A directory that receives the Dart symbols instead of the app
+    ///     (`--split-debug-info`).
+    ///   - obfuscate: Rename Dart identifiers (`--obfuscate`); Flutter requires `splitDebugInfo` with it.
+    ///   - codesign: `false` skips code signing (`--no-codesign`), `true` passes `--codesign`, and `nil`
+    ///     leaves Flutter's default (signed).
+    ///   - codesignIdentity: The identity that signs the XCFrameworks (`--codesign-identity`).
+    ///   - static: Build plugins as static frameworks (`--static`).
     public static func swiftPackage(
         platform: FlutterSwiftPackagePlatform? = nil,
         buildModes: [FlutterBuildMode] = [],
@@ -271,9 +343,35 @@ public struct FlutterBuildTarget: Sendable, Equatable, Hashable {
     /// `flutter build apk`: an Android APK.
     ///
     /// - Parameters:
+    ///   - mode: The build mode (`--debug`, `--profile`, or `--release`); `nil` leaves Flutter's default.
+    ///   - flavor: A custom app flavor (`--flavor`).
+    ///   - target: The Dart entry point (`--target`); Flutter defaults to `lib/main.dart`.
+    ///   - buildName: Overrides the `pubspec.yaml` version name (`--build-name`).
+    ///   - buildNumber: Overrides the `pubspec.yaml` build number (`--build-number`).
+    ///   - dartDefines: Compile-time constants, one `--dart-define=<name>=<value>` each, rendered in key
+    ///     order.
+    ///   - dartDefineFromFiles: .json or .env files of compile-time constants, one
+    ///     `--dart-define-from-file=<path>` each, in order. `dartDefines` win over the files.
+    ///   - pub: `false` skips the `flutter pub get` Flutter runs first (`--no-pub`).
+    ///   - treeShakeIcons: `false` keeps every glyph of icon fonts (`--no-tree-shake-icons`).
+    ///   - splitDebugInfo: A directory that receives the Dart symbols instead of the app
+    ///     (`--split-debug-info`).
+    ///   - obfuscate: Rename Dart identifiers (`--obfuscate`); Flutter requires `splitDebugInfo` with it.
+    ///   - analyzeSize: Write size analysis for a release build (`--analyze-size`).
+    ///   - codeSizeDirectory: Where `analyzeSize` writes its files (`--code-size-directory`).
+    ///   - trackWidgetCreation: `false` stops tracking widget creation locations in debug builds
+    ///     (`--no-track-widget-creation`).
+    ///   - targetPlatforms: The Android ABIs to compile for (`--target-platform`), comma-separated; empty
+    ///     leaves Flutter's default.
     ///   - splitPerABI: Produce one APK per ABI (`--split-per-abi`).
-    ///   - configOnly: `true` generates the Gradle build files without building (`--config-only`),
-    ///     `false` passes `--no-config-only`, and `nil` leaves Flutter's default.
+    ///   - configOnly: `true` updates the project configuration without building (`--config-only`), `false`
+    ///     passes `--no-config-only`, and `nil` leaves Flutter's default.
+    ///   - androidSkipBuildDependencyValidation: Skip the Java, Gradle, AGP, and KGP version checks
+    ///     (`--android-skip-build-dependency-validation`).
+    ///   - androidProjectArgs: Gradle project properties, one `--android-project-arg=<key>=<value>` each,
+    ///     rendered in key order.
+    ///   - androidProjectCacheDir: The Gradle project cache directory (`--android-project-cache-dir`).
+    ///   - ignoreDeprecation: Keep building with deprecated Android APIs (`--ignore-deprecation`).
     public static func apk(
         mode: FlutterBuildMode? = nil,
         flavor: String? = nil,
@@ -318,10 +416,36 @@ public struct FlutterBuildTarget: Sendable, Equatable, Hashable {
     /// `flutter build appbundle`: an Android App Bundle.
     ///
     /// - Parameters:
+    ///   - mode: The build mode (`--debug`, `--profile`, or `--release`); `nil` leaves Flutter's default.
+    ///   - flavor: A custom app flavor (`--flavor`).
+    ///   - target: The Dart entry point (`--target`); Flutter defaults to `lib/main.dart`.
+    ///   - buildName: Overrides the `pubspec.yaml` version name (`--build-name`).
+    ///   - buildNumber: Overrides the `pubspec.yaml` build number (`--build-number`).
+    ///   - dartDefines: Compile-time constants, one `--dart-define=<name>=<value>` each, rendered in key
+    ///     order.
+    ///   - dartDefineFromFiles: .json or .env files of compile-time constants, one
+    ///     `--dart-define-from-file=<path>` each, in order. `dartDefines` win over the files.
+    ///   - pub: `false` skips the `flutter pub get` Flutter runs first (`--no-pub`).
+    ///   - treeShakeIcons: `false` keeps every glyph of icon fonts (`--no-tree-shake-icons`).
+    ///   - splitDebugInfo: A directory that receives the Dart symbols instead of the app
+    ///     (`--split-debug-info`).
+    ///   - obfuscate: Rename Dart identifiers (`--obfuscate`); Flutter requires `splitDebugInfo` with it.
+    ///   - analyzeSize: Write size analysis for a release build (`--analyze-size`).
+    ///   - codeSizeDirectory: Where `analyzeSize` writes its files (`--code-size-directory`).
+    ///   - trackWidgetCreation: `false` stops tracking widget creation locations in debug builds
+    ///     (`--no-track-widget-creation`).
+    ///   - targetPlatforms: The Android ABIs to compile for (`--target-platform`), comma-separated; empty
+    ///     leaves Flutter's default.
     ///   - deferredComponents: `false` compiles deferred components into the base app
     ///     (`--no-deferred-components`).
     ///   - validateDeferredComponents: `false` skips the deferred components setup checks
     ///     (`--no-validate-deferred-components`).
+    ///   - androidSkipBuildDependencyValidation: Skip the Java, Gradle, AGP, and KGP version checks
+    ///     (`--android-skip-build-dependency-validation`).
+    ///   - androidProjectArgs: Gradle project properties, one `--android-project-arg=<key>=<value>` each,
+    ///     rendered in key order.
+    ///   - androidProjectCacheDir: The Gradle project cache directory (`--android-project-cache-dir`).
+    ///   - ignoreDeprecation: Keep building with deprecated Android APIs (`--ignore-deprecation`).
     public static func appbundle(
         mode: FlutterBuildMode? = nil,
         flavor: String? = nil,
@@ -367,8 +491,35 @@ public struct FlutterBuildTarget: Sendable, Equatable, Hashable {
     /// module in an existing Android app. It builds every mode unless `debug`, `profile`, or
     /// `release` is `false`, and takes no entry point or version name.
     ///
-    /// - Parameter output: The absolute directory that receives the repository (`--output`);
-    ///   Flutter defaults to `build/` under the current directory.
+    /// - Parameters:
+    ///   - debug: `false` skips the debug mode (`--no-debug`), `true` passes `--debug`, and `nil` leaves
+    ///     Flutter's default (included).
+    ///   - profile: `false` skips the profile mode (`--no-profile`), `true` passes `--profile`, and `nil`
+    ///     leaves Flutter's default (included).
+    ///   - release: `false` skips the release mode (`--no-release`), `true` passes `--release`, and `nil`
+    ///     leaves Flutter's default (included).
+    ///   - flavor: A custom app flavor (`--flavor`).
+    ///   - buildNumber: Overrides the `pubspec.yaml` build number (`--build-number`).
+    ///   - output: The absolute directory that receives the repository (`--output`); Flutter
+    ///     defaults to `build/` under the current directory.
+    ///   - dartDefines: Compile-time constants, one `--dart-define=<name>=<value>` each, rendered in key
+    ///     order.
+    ///   - dartDefineFromFiles: .json or .env files of compile-time constants, one
+    ///     `--dart-define-from-file=<path>` each, in order. `dartDefines` win over the files.
+    ///   - pub: `false` skips the `flutter pub get` Flutter runs first (`--no-pub`).
+    ///   - treeShakeIcons: `false` keeps every glyph of icon fonts (`--no-tree-shake-icons`).
+    ///   - splitDebugInfo: A directory that receives the Dart symbols instead of the app
+    ///     (`--split-debug-info`).
+    ///   - obfuscate: Rename Dart identifiers (`--obfuscate`); Flutter requires `splitDebugInfo` with it.
+    ///   - trackWidgetCreation: `false` stops tracking widget creation locations in debug builds
+    ///     (`--no-track-widget-creation`).
+    ///   - targetPlatforms: The Android ABIs to compile for (`--target-platform`), comma-separated; empty
+    ///     leaves Flutter's default.
+    ///   - androidSkipBuildDependencyValidation: Skip the Java, Gradle, AGP, and KGP version checks
+    ///     (`--android-skip-build-dependency-validation`).
+    ///   - androidProjectArgs: Gradle project properties, one `--android-project-arg=<key>=<value>` each,
+    ///     rendered in key order.
+    ///   - androidProjectCacheDir: The Gradle project cache directory (`--android-project-cache-dir`).
     public static func aar(
         debug: Bool? = nil,
         profile: Bool? = nil,
@@ -411,16 +562,25 @@ public struct FlutterBuildTarget: Sendable, Equatable, Hashable {
     /// for web builds.
     ///
     /// - Parameters:
-    ///   - output: The directory that receives the bundle (`--output`); Flutter defaults to
-    ///     `build/web`.
+    ///   - mode: The build mode (`--debug`, `--profile`, or `--release`); `nil` leaves Flutter's default.
+    ///   - target: The Dart entry point (`--target`); Flutter defaults to `lib/main.dart`.
+    ///   - buildName: Overrides the `pubspec.yaml` version name (`--build-name`).
+    ///   - buildNumber: Overrides the `pubspec.yaml` build number (`--build-number`).
+    ///   - output: The directory that receives the artifact (`--output`).
+    ///   - dartDefines: Compile-time constants, one `--dart-define=<name>=<value>` each, rendered in key
+    ///     order.
+    ///   - dartDefineFromFiles: .json or .env files of compile-time constants, one
+    ///     `--dart-define-from-file=<path>` each, in order. `dartDefines` win over the files.
     ///   - webDefines: Template variables for `web/index.html` and `web/flutter_bootstrap.js`, one
     ///     `--web-define=<name>=<value>` each, rendered in key order.
-    ///   - nativeNullAssertions: `false` drops the runtime null checks on native and external
-    ///     types (`--no-native-null-assertions`).
-    ///   - baseHref: The `href` of the `<base>` tag in `web/index.html` (`--base-href`); it must
-    ///     start and end with `/`.
-    ///   - staticAssetsURL: The URL static assets are served from (`--static-assets-url`); it must
-    ///     end with `/`.
+    ///   - pub: `false` skips the `flutter pub get` Flutter runs first (`--no-pub`).
+    ///   - treeShakeIcons: `false` keeps every glyph of icon fonts (`--no-tree-shake-icons`).
+    ///   - nativeNullAssertions: `false` drops the runtime null checks on native and external types
+    ///     (`--no-native-null-assertions`).
+    ///   - baseHref: The `href` of the `<base>` tag in `web/index.html` (`--base-href`); it must start and end
+    ///     with `/`.
+    ///   - staticAssetsURL: The URL static assets are served from (`--static-assets-url`); it must end with
+    ///     `/`.
     ///   - webResourcesCDN: `false` serves Flutter's web resources locally instead of from a CDN
     ///     (`--no-web-resources-cdn`).
     ///   - optimizationLevel: The JavaScript or Wasm optimization level, `0` through `4`
@@ -428,8 +588,7 @@ public struct FlutterBuildTarget: Sendable, Equatable, Hashable {
     ///   - sourceMaps: Generate source maps (`--source-maps`).
     ///   - csp: Avoid dynamic code generation, for Content Security Policy (`--csp`).
     ///   - wasm: Compile to WebAssembly with a JavaScript fallback (`--wasm`).
-    ///   - wasmDryRun: `false` skips the Wasm dry run during JavaScript-only builds
-    ///     (`--no-wasm-dry-run`).
+    ///   - wasmDryRun: `false` skips the Wasm dry run during JavaScript-only builds (`--no-wasm-dry-run`).
     ///   - stripWasm: `false` keeps static symbol names in the Wasm output (`--no-strip-wasm`).
     public static func web(
         mode: FlutterBuildMode? = nil,
@@ -474,9 +633,28 @@ public struct FlutterBuildTarget: Sendable, Equatable, Hashable {
     /// `flutter build linux`: a Linux desktop application. Flutter has no flavors for Linux.
     ///
     /// - Parameters:
-    ///   - targetPlatform: The architecture to compile for (`--target-platform`); `nil` leaves
-    ///     Flutter's default, the host's.
+    ///   - mode: The build mode (`--debug`, `--profile`, or `--release`); `nil` leaves Flutter's default.
+    ///   - target: The Dart entry point (`--target`); Flutter defaults to `lib/main.dart`.
+    ///   - buildName: Overrides the `pubspec.yaml` version name (`--build-name`).
+    ///   - buildNumber: Overrides the `pubspec.yaml` build number (`--build-number`).
+    ///   - dartDefines: Compile-time constants, one `--dart-define=<name>=<value>` each, rendered in key
+    ///     order.
+    ///   - dartDefineFromFiles: .json or .env files of compile-time constants, one
+    ///     `--dart-define-from-file=<path>` each, in order. `dartDefines` win over the files.
+    ///   - pub: `false` skips the `flutter pub get` Flutter runs first (`--no-pub`).
+    ///   - treeShakeIcons: `false` keeps every glyph of icon fonts (`--no-tree-shake-icons`).
+    ///   - splitDebugInfo: A directory that receives the Dart symbols instead of the app
+    ///     (`--split-debug-info`).
+    ///   - obfuscate: Rename Dart identifiers (`--obfuscate`); Flutter requires `splitDebugInfo` with it.
+    ///   - analyzeSize: Write size analysis for a release build (`--analyze-size`).
+    ///   - codeSizeDirectory: Where `analyzeSize` writes its files (`--code-size-directory`).
+    ///   - trackWidgetCreation: `false` stops tracking widget creation locations in debug builds
+    ///     (`--no-track-widget-creation`).
+    ///   - targetPlatform: The architecture to compile for (`--target-platform`); `nil` leaves Flutter's
+    ///     default, the host's.
     ///   - targetSysroot: The target's root file system, for a cross build (`--target-sysroot`).
+    ///   - configOnly: `true` updates the project configuration without building (`--config-only`), `false`
+    ///     passes `--no-config-only`, and `nil` leaves Flutter's default.
     public static func linux(
         mode: FlutterBuildMode? = nil,
         target: String? = nil,

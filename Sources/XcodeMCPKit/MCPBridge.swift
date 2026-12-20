@@ -36,7 +36,9 @@ public struct MCPBridge: RunnableCommandFamily {
 
     /// Creates an `mcpbridge` command family bound to a shell context.
     ///
-    /// - Parameter launcher: How `mcpbridge` is started; by default `xcrun mcpbridge`.
+    /// - Parameters:
+    ///   - context: The shell context that runs the command.
+    ///   - launcher: How `mcpbridge` is started; by default `xcrun mcpbridge`.
     ///   `.direct(path:)` must name the `mcpbridge` executable itself, not the `agent` script, which
     ///   already adds `run-agent`.
     public init(context: ShellContext = ShellContext(), launcher: XcrunLauncher = .xcrun()) {

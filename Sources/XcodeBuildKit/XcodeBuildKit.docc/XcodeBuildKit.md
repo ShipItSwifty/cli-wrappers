@@ -7,7 +7,7 @@ Typed argv builders for `xcodebuild` and `xcode-select`, plus a typed parser for
 ``XcodeBuild`` builds the argument list for one `xcodebuild` invocation. Pick the container with
 ``XcodeBuild/project(_:)`` or ``XcodeBuild/workspace(_:)``, add typed ``XcodeBuildOption`` values and
 build settings, then select what `xcodebuild` does with an operation such as
-``XcodeBuild/build(clean:)``, ``XcodeBuild/test()``, or ``XcodeBuild/showBuildSettings(json:)``.
+``XcodeBuild/build(clean:)``, ``XcodeBuild/test()``, or ``XcodeBuild/showBuildSettings(json:action:)``.
 `command()` returns the pure command value; `run()` executes it.
 
 The container, options, and build settings are configuration: they stay in place when another

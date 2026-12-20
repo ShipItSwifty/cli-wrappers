@@ -73,8 +73,11 @@ public struct SimctlCommand: Sendable, Equatable, Hashable {
 
     /// **Mutating**: `clone <device> <new name> [<destination device set>]`.
     ///
-    /// - Parameter destinationDeviceSet: The device set path to create the clone in; `nil` uses the
-    ///   source device's set.
+    /// - Parameters:
+    ///   - device: The device to clone: a device UDID, a device name, or `booted`.
+    ///   - name: The new device's name.
+    ///   - destinationDeviceSet: The device set path to create the clone in; `nil` uses the
+    ///     source device's set.
     public static func clone(device: String, to name: String, destinationDeviceSet: String? = nil) -> Self {
         Self(arguments: ["clone", device, name] + (destinationDeviceSet.map { [$0] } ?? []))
     }
@@ -88,6 +91,7 @@ public struct SimctlCommand: Sendable, Equatable, Hashable {
     /// [--checked-allocations]`.
     ///
     /// - Parameters:
+    ///   - device: A device UDID, a device name, or `booted`.
     ///   - arch: The architecture to boot the simulator as.
     ///   - disabledJobs: launchd jobs to disable, one `--disabledJob` each.
     ///   - enabledJobs: launchd jobs to enable that would normally be disabled, one `--enabledJob` each.
@@ -112,8 +116,10 @@ public struct SimctlCommand: Sendable, Equatable, Hashable {
 
     /// **Mutating**: `reboot <device>`: shuts the device down and boots it again. Xcode 27 or later.
     ///
-    /// - Parameter environment: Variables for the rebooted device's environment, set as
-    ///   `SIMCTL_CHILD_<name>` on the command.
+    /// - Parameters:
+    ///   - device: A device UDID, a device name, or `booted`.
+    ///   - environment: Variables for the rebooted device's environment, set as
+    ///     `SIMCTL_CHILD_<name>` on the command.
     public static func reboot(device: String, environment: [String: String] = [:]) -> Self {
         Self(arguments: ["reboot", device], childEnvironment: environment)
     }
@@ -121,6 +127,7 @@ public struct SimctlCommand: Sendable, Equatable, Hashable {
     /// `bootstatus <device> [-b] [-c] [-d]`: prints boot status until the device finishes booting.
     ///
     /// - Parameters:
+    ///   - device: A device UDID, a device name, or `booted`.
     ///   - boot: Pass `-b` to boot the device if it is not already booted, which mutates it.
     ///   - continuous: Pass `-c` to keep monitoring through boot and shutdown cycles. The command then
     ///     never ends on its own.
@@ -189,6 +196,8 @@ public struct SimctlCommand: Sendable, Equatable, Hashable {
     /// **Mutating**: `launch [options] <device> <bundle id> [arguments...]`.
     ///
     /// - Parameters:
+    ///   - device: A device UDID, a device name, or `booted`.
+    ///   - bundleID: The app's bundle identifier.
     ///   - arguments: Arguments passed to the app, after the bundle identifier.
     ///   - environment: Variables for the launched app. simctl only forwards variables carrying the
     ///     `SIMCTL_CHILD_` prefix, so each `name` is set as `SIMCTL_CHILD_<name>` on the command.
@@ -230,6 +239,7 @@ public struct SimctlCommand: Sendable, Equatable, Hashable {
     /// device. Whether it mutates the device depends on the executable.
     ///
     /// - Parameters:
+    ///   - device: A device UDID, a device name, or `booted`.
     ///   - executable: A name searched in the device's `PATH`, or a path.
     ///   - arguments: Arguments passed to the executable.
     ///   - environment: Variables for the spawned process, set as `SIMCTL_CHILD_<name>` on the
@@ -324,6 +334,7 @@ public struct SimctlCommand: Sendable, Equatable, Hashable {
     /// **Mutating**: `push <device> [bundle id] <path>`: sends a simulated push notification.
     ///
     /// - Parameters:
+    ///   - device: A device UDID, a device name, or `booted`.
     ///   - bundleID: The target app. May be `nil` when the payload has a `Simulator Target Bundle` key.
     ///   - path: A JSON payload file, or `-` to read it from stdin.
     public static func push(device: String, bundleID: String? = nil, path: String) -> Self {
@@ -339,7 +350,11 @@ public struct SimctlCommand: Sendable, Equatable, Hashable {
 
     /// **Mutating**: `privacy <device> <action> <service> [bundle id]`.
     ///
-    /// - Parameter bundleID: Required by simctl for `grant` and `revoke`; optional for `reset`.
+    /// - Parameters:
+    ///   - device: A device UDID, a device name, or `booted`.
+    ///   - action: Whether to grant, revoke, or reset the permission.
+    ///   - service: The protected service.
+    ///   - bundleID: Required by simctl for `grant` and `revoke`; optional for `reset`.
     public static func privacy(
         device: String,
         action: SimctlPrivacyAction,
@@ -377,7 +392,9 @@ public struct SimctlCommand: Sendable, Equatable, Hashable {
     /// **Mutating**: `logverbose [<device>] enable|disable`: turns verbose logging on or off. The
     /// device may need a reboot before the change takes effect.
     ///
-    /// - Parameter device: The device; `nil` affects every booted device.
+    /// - Parameters:
+    ///   - device: The device; `nil` affects every booted device.
+    ///   - enabled: `enable` when `true`, `disable` when `false`.
     public static func logVerbose(device: String? = nil, enabled: Bool) -> Self {
         Self(arguments: ["logverbose"] + (device.map { [$0] } ?? []) + [enabled ? "enable" : "disable"])
     }

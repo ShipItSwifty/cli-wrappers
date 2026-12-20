@@ -9,7 +9,7 @@ internal import WrapperSupport
 /// project lists next to `react-native`; the other commands come from `@react-native-community/cli`.
 ///
 /// ```swift
-/// try await ReactNative(context: shell).runIOS(device: .simulator("iPhone 16"), mode: .debug).run()
+/// let app = try await ReactNative(context: shell).runIOS(device: .simulator("iPhone 16"), mode: .debug).run()
 /// let metro = try await ReactNative(context: shell, runner: .yarn).start(port: 8081).spawn()
 /// ```
 public struct ReactNative: RunnableCommandFamily {

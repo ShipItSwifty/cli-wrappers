@@ -22,7 +22,7 @@ extension Adb {
     /// `adb shell pm list packages [<option>...] [<filter>]` — List installed packages.
     ///
     /// ```swift
-    /// adb.pmListPackages(filter: "example", options: [.thirdPartyOnly, .showVersionCode])
+    /// let thirdParty = adb.pmListPackages(filter: "example", options: [.thirdPartyOnly, .showVersionCode])
     /// ```
     ///
     /// - Parameters:
@@ -120,7 +120,7 @@ extension Adb {
     /// — Print the activity an intent resolves to.
     ///
     /// ```swift
-    /// adb.pmResolveActivity(
+    /// let resolved = adb.pmResolveActivity(
     ///     AdbIntent(action: "android.intent.action.MAIN", categories: ["android.intent.category.LAUNCHER"], package: "com.example.app"),
     ///     brief: true
     /// )
@@ -358,10 +358,10 @@ extension Adb {
     ///
     /// ```swift
     /// // Compile with the installed Baseline Profile
-    /// adb.pmCompile(package: "com.example.app", options: [.force, .compilerFilter(.speedProfile)])
+    /// let compiled = adb.pmCompile(package: "com.example.app", options: [.force, .compilerFilter(.speedProfile)])
     ///
     /// // Reset to the post-install state
-    /// adb.pmCompile(package: "com.example.app", options: [.reset])
+    /// let reset = adb.pmCompile(package: "com.example.app", options: [.reset])
     /// ```
     ///
     /// - Parameters:

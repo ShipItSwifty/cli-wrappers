@@ -17,19 +17,19 @@ internal import WrapperSupport
 /// ## Usage
 /// ```swift
 /// // Install an APK on a specific device
-/// try await Adb(context: context)
+/// let install = try await Adb(context: shell)
 ///     .device("emulator-5554")
 ///     .install(path: "./build/app-release.apk", replace: true)
 ///     .run()
 ///
 /// // Launch an activity
-/// try await Adb(context: context)
+/// let launch = try await Adb(context: shell)
 ///     .device("emulator-5554")
 ///     .amStartActivity(AdbIntent(component: "com.example.app/.MainActivity", extras: [.string("mode", "test")]))
 ///     .run()
 ///
 /// // List installed packages
-/// let output = try await Adb(context: context).pmListPackages().run()
+/// let packages = try await Adb(context: shell).pmListPackages().run()
 /// ```
 public struct Adb: RunnableCommandFamily {
     private var spec: CommandSpec
@@ -270,8 +270,8 @@ public struct Adb: RunnableCommandFamily {
     /// device.
     ///
     /// ```swift
-    /// adb.forward(local: .tcp(8080), remote: .tcp(8080))
-    /// adb.forward(local: .tcp(0), remote: .localAbstract("chrome_devtools_remote"))
+    /// let tcp = adb.forward(local: .tcp(8080), remote: .tcp(8080))
+    /// let abstract = adb.forward(local: .tcp(0), remote: .localAbstract("chrome_devtools_remote"))
     /// ```
     ///
     /// - Parameters:
@@ -569,7 +569,7 @@ public struct Adb: RunnableCommandFamily {
     /// `adb` escapes these arguments for the device shell itself, so they are passed unquoted.
     ///
     /// ```swift
-    /// adb.logcat(dump: true, filters: ["ExampleApp:D", "*:S"], options: [.format(.time), .buffer(.crash)])
+    /// let log = adb.logcat(dump: true, filters: ["ExampleApp:D", "*:S"], options: [.format(.time), .buffer(.crash)])
     /// ```
     ///
     /// - Parameters:
@@ -616,8 +616,8 @@ public struct Adb: RunnableCommandFamily {
     /// `adb wait-for[-<transport>]-<state>` — Block until a device reaches `state`.
     ///
     /// ```swift
-    /// adb.waitFor(.device)
-    /// adb.waitFor(.bootloader, transport: .usb)
+    /// let ready = adb.waitFor(.device)
+    /// let inBootloader = adb.waitFor(.bootloader, transport: .usb)
     /// ```
     ///
     /// - Parameters:

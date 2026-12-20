@@ -26,7 +26,9 @@ public struct MCPServer: RunnableCommandFamily {
 
     /// Creates an `mcp-server` command family bound to a shell context.
     ///
-    /// - Parameter launcher: How `mcp-server` is started; by default `xcrun mcp-server`.
+    /// - Parameters:
+    ///   - context: The shell context that runs the command.
+    ///   - launcher: How `mcp-server` is started; by default `xcrun mcp-server`.
     public init(context: ShellContext = ShellContext(), launcher: XcrunLauncher = .xcrun()) {
         self.spec = CommandSpec(executable: launcher.executable, prefix: launcher.prefix(tool: "mcp-server"), context: context)
     }

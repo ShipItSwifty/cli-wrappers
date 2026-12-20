@@ -123,7 +123,9 @@ public struct ApkAnalyzer: RunnableCommandFamily {
 
     /// `apkanalyzer apk features [--not-required] <apk>`: the features the APK uses.
     ///
-    /// - Parameter notRequired: Pass `--not-required` to include features marked as not required.
+    /// - Parameters:
+    ///   - path: The APK to inspect.
+    ///   - notRequired: Pass `--not-required` to include features marked as not required.
     public func apkFeatures(_ path: String, notRequired: Bool = false) -> Self {
         var args = ArgumentList(["apk", "features"])
         args.flag("--not-required", notRequired)
@@ -160,6 +162,7 @@ public struct ApkAnalyzer: RunnableCommandFamily {
     /// the APK.
     ///
     /// - Parameters:
+    ///   - path: The APK to inspect.
     ///   - rawSize: Pass `--raw-size` to show the raw size of each file.
     ///   - downloadSize: Pass `--download-size` to show the estimated download size of each file.
     ///   - filesOnly: Pass `--files-only` to leave directory entries out.
@@ -173,7 +176,9 @@ public struct ApkAnalyzer: RunnableCommandFamily {
 
     /// `apkanalyzer files cat --file <file> <apk>`: print one file from the APK to stdout.
     ///
-    /// - Parameter file: The file's path inside the APK, e.g. `/AndroidManifest.xml`.
+    /// - Parameters:
+    ///   - path: The APK to inspect.
+    ///   - file: The file's path inside the APK, e.g. `/AndroidManifest.xml`.
     public func filesCat(_ path: String, file: String) -> Self {
         select(["files", "cat", "--file", file], paths: [path])
     }
@@ -196,8 +201,9 @@ public struct ApkAnalyzer: RunnableCommandFamily {
     /// `apkanalyzer dex references [--files <dex>]… <apk>`: the number of references in the DEX
     /// files.
     ///
-    /// - Parameter files: DEX file names to include, one `--files` per name. Empty includes every
-    ///   DEX file.
+    /// - Parameters:
+    ///   - path: The APK to inspect.
+    ///   - files: DEX file names to include, one `--files` per name. Empty includes every DEX file.
     public func dexReferences(_ path: String, files: [String] = []) -> Self {
         var args = ArgumentList(["dex", "references"])
         args.repeated("--files", files)
@@ -207,6 +213,7 @@ public struct ApkAnalyzer: RunnableCommandFamily {
     /// `apkanalyzer dex packages [options] <apk>`: the class tree from the DEX files.
     ///
     /// - Parameters:
+    ///   - path: The APK to inspect.
     ///   - definedOnly: Pass `--defined-only` to include only classes defined in the APK.
     ///   - showRemoved: Pass `--show-removed` to show classes and members ProGuard removed.
     ///   - files: DEX file names to include, one `--files` per name. Empty includes every DEX file.
@@ -240,6 +247,7 @@ public struct ApkAnalyzer: RunnableCommandFamily {
     /// class or method, in smali format.
     ///
     /// - Parameters:
+    ///   - path: The APK to inspect.
     ///   - className: The fully qualified class name to decompile.
     ///   - method: Pass `--method` with the method to decompile, written `name(params)returnType`,
     ///     e.g. `someMethod(Ljava/lang/String;I)V`.
@@ -271,6 +279,7 @@ public struct ApkAnalyzer: RunnableCommandFamily {
     /// of a resource type.
     ///
     /// - Parameters:
+    ///   - path: The APK to inspect.
     ///   - type: The resource type, e.g. `string`.
     ///   - package: Pass `--package` with the resource table package name.
     public func resourcesConfigs(_ path: String, type: String, package: String? = nil) -> Self {
@@ -283,6 +292,7 @@ public struct ApkAnalyzer: RunnableCommandFamily {
     /// <package>] <apk>`: one resource's value.
     ///
     /// - Parameters:
+    ///   - path: The APK to inspect.
     ///   - type: The resource type, e.g. `string`.
     ///   - name: The resource name.
     ///   - config: The resource configuration, e.g. `default`.
@@ -297,6 +307,7 @@ public struct ApkAnalyzer: RunnableCommandFamily {
     /// the resource names of a type.
     ///
     /// - Parameters:
+    ///   - path: The APK to inspect.
     ///   - type: The resource type, e.g. `string`.
     ///   - config: The resource configuration, e.g. `default`.
     ///   - package: Pass `--package` with the resource table package name.
@@ -308,7 +319,9 @@ public struct ApkAnalyzer: RunnableCommandFamily {
 
     /// `apkanalyzer resources xml --file <file> <apk>`: the human-readable form of a binary XML file.
     ///
-    /// - Parameter file: The XML file's path inside the APK, e.g. `/res/layout/activity_main.xml`.
+    /// - Parameters:
+    ///   - path: The APK to inspect.
+    ///   - file: The XML file's path inside the APK, e.g. `/res/layout/activity_main.xml`.
     public func resourcesXML(_ path: String, file: String) -> Self {
         select(["resources", "xml", "--file", file], paths: [path])
     }

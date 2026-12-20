@@ -25,7 +25,9 @@ public struct LLDBMCP: RunnableCommandFamily {
 
     /// Creates an `lldb-mcp` command family bound to a shell context.
     ///
-    /// - Parameter launcher: How `lldb-mcp` is started; by default `xcrun lldb-mcp`.
+    /// - Parameters:
+    ///   - context: The shell context that runs the command.
+    ///   - launcher: How `lldb-mcp` is started; by default `xcrun lldb-mcp`.
     public init(context: ShellContext = ShellContext(), launcher: XcrunLauncher = .xcrun()) {
         self.spec = CommandSpec(executable: launcher.executable, prefix: launcher.prefix(tool: "lldb-mcp"), context: context)
     }

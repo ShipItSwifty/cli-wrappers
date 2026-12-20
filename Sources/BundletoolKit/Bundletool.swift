@@ -15,10 +15,10 @@ internal import WrapperSupport
 /// ## Usage
 /// ```swift
 /// // Build an APK set for the connected device, then install it
-/// try await Bundletool(context: shell)
+/// let apks = try await Bundletool(context: shell)
 ///     .buildApks(bundle: "build/app-release.aab", output: "build/app.apks", mode: .connectedDevice())
 ///     .run()
-/// try await Bundletool(context: shell).installApks(apks: "build/app.apks", device: "emulator-5554").run()
+/// let install = try await Bundletool(context: shell).installApks(apks: "build/app.apks", device: "emulator-5554").run()
 /// ```
 public struct Bundletool: RunnableCommandFamily {
     private var spec: CommandSpec
@@ -101,7 +101,7 @@ public struct Bundletool: RunnableCommandFamily {
     ///
     /// ```swift
     /// // Universal APK for sideloading; the keystore password is read from a file, not argv.
-    /// Bundletool(context: shell).buildApks(
+    /// let universal = Bundletool(context: shell).buildApks(
     ///     bundle: "app-release.aab",
     ///     output: "app.apks",
     ///     mode: .universal,
@@ -495,7 +495,7 @@ public struct Bundletool: RunnableCommandFamily {
     /// `bundletool dump <target> --bundle=<path> [options]` — Print a file or values from an AAB.
     ///
     /// ```swift
-    /// Bundletool(context: shell).dump(.manifest(xpath: "/manifest/@android:versionCode"), bundle: "app.aab")
+    /// let manifest = Bundletool(context: shell).dump(.manifest(xpath: "/manifest/@android:versionCode"), bundle: "app.aab")
     /// ```
     public func dump(_ target: BundletoolDumpTarget, bundle: String) -> Self {
         operation(["dump", target.subcommand, "--bundle=\(bundle)"] + target.options)

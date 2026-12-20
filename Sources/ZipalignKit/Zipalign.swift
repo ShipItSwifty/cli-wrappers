@@ -37,7 +37,7 @@ public enum ZipalignPageAlignment: Sendable, Equatable, Hashable {
 /// ``trailingArguments(_:)``, and the alignment and files last. ``verbose(_:)`` persists across operations.
 ///
 /// ```swift
-/// try await Zipalign(context: shell, buildToolsVersion: "37.0.0")
+/// let aligned = try await Zipalign(context: shell, buildToolsVersion: "37.0.0")
 ///     .align("app-unaligned.apk", output: "app-aligned.apk", alignment: 4, pageAlignment: .sharedLibraries(.kb16))
 ///     .run()
 /// ```

@@ -10,9 +10,9 @@ internal import WrapperSupport
 /// are parameters of its method.
 ///
 /// ```swift
-/// try await Tuist(context: shell).path("ExampleApp").install().run()
-/// try await Tuist(context: shell).path("ExampleApp").generate(open: false).run()
-/// try await Tuist(context: shell).xcodebuildTest(arguments: ["-scheme", "ExampleApp"]).run()
+/// let install = try await Tuist(context: shell).path("ExampleApp").install().run()
+/// let generate = try await Tuist(context: shell).path("ExampleApp").generate(open: false).run()
+/// let tests = try await Tuist(context: shell).xcodebuildTest(arguments: ["-scheme", "ExampleApp"]).run()
 /// ```
 ///
 /// Commands that manage Tuist accounts, organizations, projects, tokens, runners, sandboxes, or the
@@ -33,7 +33,9 @@ public struct Tuist: RunnableCommandFamily {
 
     /// Creates a `tuist` command family bound to a shell context.
     ///
-    /// - Parameter executablePath: The executable to run, resolved through `PATH` when it has no slash.
+    /// - Parameters:
+    ///   - context: The shell context that runs the command.
+    ///   - executablePath: The executable to run, resolved through `PATH` when it has no slash.
     public init(context: ShellContext = ShellContext(), executablePath: String = "tuist") {
         self.spec = CommandSpec(executable: executablePath, context: context)
     }

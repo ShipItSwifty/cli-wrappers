@@ -22,10 +22,10 @@ extension Adb {
     ///
     /// ```swift
     /// // Launch a component with extras and wait for it to draw
-    /// adb.amStartActivity(AdbIntent(component: "com.example.app/.MainActivity", extras: [.bool("debug", true)]), wait: true)
+    /// let launch = adb.amStartActivity(AdbIntent(component: "com.example.app/.MainActivity", extras: [.bool("debug", true)]), wait: true)
     ///
     /// // Open a URL or deep link
-    /// adb.amStartActivity(.view(url: "https://example.com/item/1"))
+    /// let deepLink = adb.amStartActivity(.view(url: "https://example.com/item/1"))
     /// ```
     ///
     /// - Parameters:

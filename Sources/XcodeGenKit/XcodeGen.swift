@@ -28,7 +28,7 @@ public enum XcodeGenDumpType: String, Sendable, Equatable, Hashable, CaseIterabl
 /// belong to one subcommand are parameters of its method.
 ///
 /// ```swift
-/// try await XcodeGen(context: shell)
+/// let generated = try await XcodeGen(context: shell)
 ///     .spec("project.yml")
 ///     .quiet()
 ///     .generate(project: "./ExampleApp", useCache: true)
@@ -49,7 +49,9 @@ public struct XcodeGen: RunnableCommandFamily {
 
     /// Creates an `xcodegen` command family bound to a shell context.
     ///
-    /// - Parameter executablePath: The executable to run, resolved through `PATH` when it has no slash.
+    /// - Parameters:
+    ///   - context: The shell context that runs the command.
+    ///   - executablePath: The executable to run, resolved through `PATH` when it has no slash.
     public init(context: ShellContext = ShellContext(), executablePath: String = "xcodegen") {
         self.commandSpec = CommandSpec(executable: executablePath, context: context)
     }

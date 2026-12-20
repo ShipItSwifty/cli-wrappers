@@ -17,7 +17,7 @@ internal import WrapperSupport
 /// developer.android.com.
 ///
 /// ```swift
-/// try await SDKManager(context: shell)
+/// let output = try await SDKManager(context: shell)
 ///     .channel(.stable)
 ///     .install(["platform-tools", "system-images;android-35;google_apis;arm64-v8a"])
 ///     .run()
