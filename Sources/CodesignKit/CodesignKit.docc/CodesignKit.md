@@ -23,12 +23,13 @@ runtime only when ``CodesignOptionFlag/runtime`` is passed. Signing and removing
 marked **Mutating**.
 
 Every option defaults to codesign's own default and renders nothing then, so pass the verbosity
-and representation a parser needs. One `--display` reads the signing details (on stderr) and the
+and representation a parser needs. `verbose:` is the last parameter of every operation that takes
+it, and ``CodesignOutputDestination`` says where `--requirements` and `--file-list` write. One `--display` reads the signing details (on stderr) and the
 entitlements together:
 
 ```swift
 let details = try await Codesign(context: shell)
-    .display("Build/ExampleApp.app", verbose: 4, entitlements: .standardOutput(format: .xml))
+    .display("Build/ExampleApp.app", entitlements: .standardOutput(format: .xml), verbose: 4)
     .run()
 ```
 
@@ -54,3 +55,4 @@ let details = try await Codesign(context: shell)
 
 - ``CodesignEntitlementsOutput``
 - ``CodesignEntitlementsFormat``
+- ``CodesignOutputDestination``

@@ -72,6 +72,23 @@ public enum CodesignEntitlementsOutput: Sendable, Equatable, Hashable {
     }
 }
 
+/// Where `codesign` writes a list or text it produces, for `--requirements` while displaying and
+/// `--file-list`.
+public enum CodesignOutputDestination: Sendable, Equatable, Hashable {
+    /// `-`: standard output.
+    case standardOutput
+    /// A file. `--file-list` appends to it; `--requirements` replaces it.
+    case file(String)
+
+    /// The value `codesign` reads.
+    public var rawValue: String {
+        switch self {
+        case .standardOutput: "-"
+        case .file(let path): path
+        }
+    }
+}
+
 /// Whether and how `codesign --sign` timestamps a signature.
 public enum CodesignTimestamp: Sendable, Equatable, Hashable {
     /// `--timestamp`: use Apple's default timestamp server.
@@ -143,7 +160,8 @@ public enum CodesignArchitecture: Sendable, Equatable, Hashable {
 ///
 /// Every operation that takes paths or process IDs ends `codesign`'s options with `--`, so a path
 /// that starts with a dash stays a path. Selecting an operation replaces the previous one together
-/// with its ``trailingArguments(_:)``.
+/// with its ``trailingArguments(_:)``. `verbose:` is the last parameter of every operation that
+/// takes it.
 ///
 /// ```swift
 /// let output = try await Codesign(context: shell).verify("Build/ExampleApp.app", deep: true, strict: [.all]).run()
@@ -208,8 +226,7 @@ public struct Codesign: RunnableCommandFamily {
     ///   - pageSize: The signing granularity in bytes, a power of two; `0` signs the code as one page
     ///     (`--pagesize`).
     ///   - bundleVersion: The version of a versioned bundle to sign (`--bundle-version`).
-    ///   - fileList: Append the paths of files signing may have changed to this file; `-` is
-    ///     standard output (`--file-list`).
+    ///   - fileList: Where to append the paths of files signing may have changed (`--file-list`).
     ///   - generateEntitlementDER: Embed the entitlements as DER as well as XML
     ///     (`--generate-entitlement-der`), the default as of macOS 12.
     ///   - forceLibraryEntitlements: Embed the entitlements in library signatures too
@@ -251,7 +268,7 @@ public struct Codesign: RunnableCommandFamily {
         detached: String? = nil,
         pageSize: Int? = nil,
         bundleVersion: String? = nil,
-        fileList: String? = nil,
+        fileList: CodesignOutputDestination? = nil,
         generateEntitlementDER: Bool = false,
         forceLibraryEntitlements: Bool = false,
         launchConstraintSelf: String? = nil,
@@ -286,7 +303,7 @@ public struct Codesign: RunnableCommandFamily {
         values.option("--detached", detached)
         values.option("--pagesize", pageSize)
         values.option("--bundle-version", bundleVersion)
-        values.option("--file-list", fileList)
+        values.option("--file-list", fileList?.rawValue)
         values.flag("--generate-entitlement-der", generateEntitlementDER)
         values.flag("--force-library-entitlements", forceLibraryEntitlements)
         values.option("--launch-constraint-self", launchConstraintSelf)
@@ -311,8 +328,6 @@ public struct Codesign: RunnableCommandFamily {
     ///   - deep: Verify nested code too (`--deep`).
     ///   - strict: Additional checks (`--strict=<checks>`), joined with commas; `[.all]` applies
     ///     every check.
-    ///   - verbose: The verbosity level (`--verbose=<level>`); codesign prints nothing on success
-    ///     when `nil`.
     ///   - architecture: The Mach-O architectures to verify; codesign verifies every one when `nil`.
     ///   - bundleVersion: The version of a versioned bundle to verify (`--bundle-version`).
     ///   - testRequirement: A requirement the code must also satisfy (`--test-requirement`).
@@ -325,11 +340,12 @@ public struct Codesign: RunnableCommandFamily {
     ///   - useSoftwareSigningCert: Validate with the software update policy
     ///     (`--use-software-signing-cert`).
     ///   - signatureSlot: The signature slot to verify, `1` or `2` (`--signature-slot`).
+    ///   - verbose: The verbosity level (`--verbose=<level>`); codesign prints nothing on success
+    ///     when `nil`.
     public func verify(
         _ path: String,
         deep: Bool = false,
         strict: [CodesignStrictCheck] = [],
-        verbose: Int? = nil,
         architecture: CodesignArchitecture? = nil,
         bundleVersion: String? = nil,
         testRequirement: CodesignRequirement? = nil,
@@ -338,7 +354,8 @@ public struct Codesign: RunnableCommandFamily {
         ignoreResources: Bool = false,
         checkNotarization: Bool = false,
         useSoftwareSigningCert: Bool = false,
-        signatureSlot: Int? = nil
+        signatureSlot: Int? = nil,
+        verbose: Int? = nil
     ) -> Self {
         var values = ArgumentList(["--verify"])
         values.equalsOption("--verbose", verbose)
@@ -367,42 +384,41 @@ public struct Codesign: RunnableCommandFamily {
     ///
     /// - Parameters:
     ///   - path: The bundle or binary to read, or `+<pid>` for a running process.
-    ///   - verbose: The verbosity level (`--verbose=<level>`); higher levels print more.
     ///   - architecture: The Mach-O architecture to read, by name or number (`--architecture`);
     ///     codesign reads the host's native one when `nil`.
     ///   - bundleVersion: The version of a versioned bundle to read (`--bundle-version`).
     ///   - deep: Also list directly nested code (`--deep`).
-    ///   - requirements: Write the internal requirements to this file; `-` is standard output
-    ///     (`--requirements`).
+    ///   - requirements: Where to write the internal requirements (`--requirements`).
     ///   - entitlements: Also write the embedded entitlements here, in this representation
     ///     (`--entitlements`, `--xml`, `--der`); `nil` leaves them out.
     ///   - extractCertificates: Write each certificate of the embedded chain to `<prefix>0`,
     ///     `<prefix>1`, and so on, in DER (`--extract-certificates=<prefix>`). codesign's own default
     ///     prefix is `codesign`.
-    ///   - fileList: Append the paths of the files that make up the signature to this file; `-` is
-    ///     standard output (`--file-list`).
+    ///   - fileList: Where to append the paths of the files that make up the signature
+    ///     (`--file-list`).
     ///   - signatureSlot: The signature slot to read, `1` or `2` (`--signature-slot`).
+    ///   - verbose: The verbosity level (`--verbose=<level>`); higher levels print more.
     public func display(
         _ path: String,
-        verbose: Int? = nil,
         architecture: String? = nil,
         bundleVersion: String? = nil,
         deep: Bool = false,
-        requirements: String? = nil,
+        requirements: CodesignOutputDestination? = nil,
         entitlements: CodesignEntitlementsOutput? = nil,
         extractCertificates: String? = nil,
-        fileList: String? = nil,
-        signatureSlot: Int? = nil
+        fileList: CodesignOutputDestination? = nil,
+        signatureSlot: Int? = nil,
+        verbose: Int? = nil
     ) -> Self {
         var values = ArgumentList(["--display"])
         values.equalsOption("--verbose", verbose)
         values.option("--architecture", architecture)
         values.option("--bundle-version", bundleVersion)
         values.flag("--deep", deep)
-        values.option("--requirements", requirements)
+        values.option("--requirements", requirements?.rawValue)
         values.append(contentsOf: entitlements?.arguments ?? [])
         values.equalsOption("--extract-certificates", extractCertificates)
-        values.option("--file-list", fileList)
+        values.option("--file-list", fileList?.rawValue)
         values.option("--signature-slot", signatureSlot)
         return select(values.arguments, paths: [path])
     }

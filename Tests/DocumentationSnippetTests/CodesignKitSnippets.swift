@@ -25,7 +25,7 @@ enum CodesignKitSnippets {
     /// A sample in `Sources/CodesignKit/CodesignKit.docc/CodesignKit.md`.
     static func codesignKitCatalogSample2(shell: ShellContext) async throws {
         let details = try await Codesign(context: shell)
-            .display("Build/ExampleApp.app", verbose: 4, entitlements: .standardOutput(format: .xml))
+            .display("Build/ExampleApp.app", entitlements: .standardOutput(format: .xml), verbose: 4)
             .run()
         _ = details
     }
