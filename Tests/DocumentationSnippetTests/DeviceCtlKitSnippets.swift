@@ -19,6 +19,12 @@ enum DeviceCtlKitSnippets {
         _ = output
     }
 
+    /// A sample in `Sources/DeviceCtlKit/DeviceCtlOptions.swift`.
+    static func deviceCtlOptionsSample1() {
+        let signal = DeviceCtlSignal(name: "term") ?? .sigkill
+        _ = signal
+    }
+
     /// A sample in `Sources/DeviceCtlKit/DeviceCtlDisplays.swift`.
     static func deviceCtlDisplaysSample1(output: ShellOutput) async throws {
         let displays = try DeviceCtlDisplays(jsonOutput: Data(output.stdout.utf8))

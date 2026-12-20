@@ -378,6 +378,39 @@ struct DeviceCtlAppTests {
             devicectl().signal(device: "D", pid: 42, signal: DeviceCtlSignal(number: 9)).command().arguments == [
                 "device", "process", "signal", "--device=D", "--pid=42", "--signal=9",
             ])
+        #expect(DeviceCtlSignal.all == named)
+    }
+
+    @Test("All lists the 31 signals in signal-number order")
+    func allSignalsInNumberOrder() {
+        #expect(DeviceCtlSignal.all.count == 31)
+        #expect(DeviceCtlSignal.all.first == .sighup)
+        #expect(DeviceCtlSignal.all[8] == .sigkill)
+        #expect(DeviceCtlSignal.all[14] == .sigterm)
+        #expect(DeviceCtlSignal.all.last == .sigusr2)
+    }
+
+    @Test(
+        "A name in any case, with or without SIG, or a number from 1 to 31 returns the static member",
+        arguments: [
+            ("SIGTERM", DeviceCtlSignal.sigterm), ("sigterm", .sigterm), ("TERM", .sigterm), ("term", .sigterm),
+            ("SigKill", .sigkill), ("9", .sigkill), ("09", .sigkill), ("1", .sighup), ("31", .sigusr2), ("usr1", .sigusr1),
+            ("winch", .sigwinch),
+        ] as [(String, DeviceCtlSignal)]
+    )
+    func signalNames(input: String, expected: DeviceCtlSignal) {
+        #expect(DeviceCtlSignal(name: input) == expected)
+        #expect(DeviceCtlSignal(name: input)?.rawValue.hasPrefix("SIG") == true)
+    }
+
+    @Test(
+        "Anything that names no signal returns nil",
+        arguments: [
+            "", "SIG", "sig", "KILLL", "SIGSIGKILL", "0", "32", "-9", "+9", " 9", "SIGTERM ", "9.0", "SIG9", "99999999999999999999999",
+        ]
+    )
+    func unknownSignalNames(input: String) {
+        #expect(DeviceCtlSignal(name: input) == nil)
     }
 }
 

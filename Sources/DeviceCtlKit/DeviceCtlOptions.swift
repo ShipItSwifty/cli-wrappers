@@ -318,8 +318,15 @@ public enum DeviceCtlAppReference: Sendable, Equatable, Hashable {
 /// signal number.
 ///
 /// devicectl accepts a name with its `SIG` prefix (`SIGKILL`) or a number (`9`), and rejects a name
-/// without the prefix (`KILL`). The static members are the 31 signals `man signal` lists; use
-/// ``init(number:)`` for a number, or ``init(_:)`` for another name.
+/// without the prefix (`KILL`). The static members are the 31 signals `man signal` lists, and
+/// ``all`` lists them in signal-number order. Use ``init(name:)`` to validate user input, which
+/// returns the static member for a name with or without its `SIG` prefix in any case, or for a
+/// number from 1 to 31. ``init(number:)`` passes a number through unchanged, and ``init(_:)`` passes
+/// another name through unchanged.
+///
+/// ```swift
+/// let signal = DeviceCtlSignal(name: "term") ?? .sigkill
+/// ```
 public struct DeviceCtlSignal: Sendable, Equatable, Hashable {
     /// The value passed to `--signal`, such as `SIGTERM` or `9`.
     public let rawValue: String
@@ -329,9 +336,29 @@ public struct DeviceCtlSignal: Sendable, Equatable, Hashable {
         self.rawValue = rawValue
     }
 
-    /// Creates a signal from its number, such as `9` for `SIGKILL`.
+    /// Creates a signal from its number, such as `9` for `SIGKILL`. The value renders the number,
+    /// so it is not equal to the static member of the same signal; ``init(name:)`` returns the member.
     public init(number: Int32) {
         self.rawValue = String(number)
+    }
+
+    /// Returns the static member a user-supplied signal names, or `nil` when it names none.
+    ///
+    /// Accepts a name in any case, with or without its `SIG` prefix (`SIGTERM`, `sigterm`, `TERM`,
+    /// `term`), or a decimal number from 1 to 31 (`15`). The result renders the `SIG` name devicectl
+    /// accepts. Leading or trailing whitespace, a sign, and other names return `nil`.
+    ///
+    /// - Parameter name: The signal name or number to look up.
+    public init?(name: String) {
+        if !name.isEmpty, name.utf8.allSatisfy({ $0 >= UInt8(ascii: "0") && $0 <= UInt8(ascii: "9") }) {
+            guard let number = Int(name), Self.all.indices.contains(number - 1) else { return nil }
+            self = Self.all[number - 1]
+            return
+        }
+        let uppercased = name.uppercased()
+        let prefixed = uppercased.hasPrefix("SIG") ? uppercased : "SIG" + uppercased
+        guard let signal = Self.all.first(where: { $0.rawValue == prefixed }) else { return nil }
+        self = signal
     }
 
     /// `SIGHUP`: terminal line hangup.
@@ -396,6 +423,13 @@ public struct DeviceCtlSignal: Sendable, Equatable, Hashable {
     public static let sigusr1 = Self("SIGUSR1")
     /// `SIGUSR2`: user defined signal 2.
     public static let sigusr2 = Self("SIGUSR2")
+
+    /// The 31 signals `man signal` lists, in signal-number order: `all[n - 1]` is signal `n`.
+    public static let all: [DeviceCtlSignal] = [
+        .sighup, .sigint, .sigquit, .sigill, .sigtrap, .sigabrt, .sigemt, .sigfpe, .sigkill, .sigbus, .sigsegv,
+        .sigsys, .sigpipe, .sigalrm, .sigterm, .sigurg, .sigstop, .sigtstp, .sigcont, .sigchld, .sigttin, .sigttou,
+        .sigio, .sigxcpu, .sigxfsz, .sigvtalrm, .sigprof, .sigwinch, .siginfo, .sigusr1, .sigusr2,
+    ]
 }
 
 // MARK: - Capture
