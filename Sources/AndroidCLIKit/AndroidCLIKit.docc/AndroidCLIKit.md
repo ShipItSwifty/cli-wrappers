@@ -42,7 +42,50 @@ Operations that change the machine, a project, or a device are marked **Mutating
 
 - ``AndroidComponentType``
 - ``AndroidCLIInfoField``
+- ``AndroidCLIShell``
+
+### Building, analyzing, and deploying
+
+- ``AndroidCLIBuildReference``
+- ``AndroidCLIBuildSystem``
+- ``AndroidCLIDeploySource``
+- ``AndroidCLIAnalysisCategory``
+- ``AndroidCLIAnalyzeFormat``
+- ``AndroidCLIPreviewArtifacts``
+- ``AndroidCLIOutputFormat``
+
+### Devices and screens
+
+- ``AndroidCLIVideoCodec``
+- ``AndroidCLIScreenAnnotation``
+- ``AndroidCLIAnnotationDistance``
+- ``AndroidCLIAnnotationFeatures``
+
+### UI input
+
 - ``AndroidCLISelector``
+- ``AndroidCLIInputMatch``
+- ``AndroidCLIInputDirection``
+- ``AndroidCLIInputKey``
+
+### Profiling
+
+- ``AndroidCLIProfiledProcess``
+- ``AndroidCLIHeapDumpType``
+- ``AndroidCLITracePreset``
+- ``AndroidCLITraceOption``
+
+### Signals
+
+- ``AndroidCLISignalsFilter``
+- ``AndroidCLISignalsTimeframe``
+- ``AndroidCLIIssueType``
+- ``AndroidCLICrashSort``
+- ``AndroidCLICrashDimension``
+- ``AndroidCLICrashSection``
+- ``AndroidCLIHeapKind``
+- ``AndroidCLIHeapSort``
+- ``AndroidCLIHeapSection``
 
 ### Decoding output
 

@@ -30,5 +30,30 @@ Prefer ``BundletoolPassword/file(_:)``, or leave the password out to be prompted
 ### Building APK sets
 
 - ``BundletoolBuildMode``
+- ``BundletoolDeviceMatching``
+- ``BundletoolOptimizationDimension``
+- ``BundletoolOutputFormat``
 - ``BundletoolSigning``
 - ``BundletoolPassword``
+- ``BundletoolKeyRotation``
+- ``BundletoolStamp``
+- ``BundletoolRuntimeEnabledSDKs``
+- ``BundletoolMetadataFile``
+
+### SDK bundles
+
+- ``BundletoolSDKInput``
+- ``BundletoolSDKDumpTarget``
+
+### Installing and inspecting
+
+- ``BundletoolMultiApksSource``
+- ``BundletoolTargetedDevice``
+- ``BundletoolDumpTarget``
+- ``BundletoolSizeDimension``
+
+### Code transparency
+
+- ``BundletoolTransparencyMode``
+- ``BundletoolDexMergingChoice``
+- ``BundletoolTransparencyCheck``

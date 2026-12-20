@@ -29,4 +29,9 @@ when that is allowed. ``SDKManager/licenses()`` prompts for every unaccepted lic
 ### Command family
 
 - ``SDKManager``
+
+### Options
+
 - ``SDKManagerChannel``
+- ``SDKManagerProxy``
+- ``SDKManagerProxyType``
