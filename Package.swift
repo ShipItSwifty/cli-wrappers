@@ -21,6 +21,7 @@ let wrappers: [(name: String, dependencies: [Target.Dependency])] = [
     ("CodesignKit", []),
     ("NotaryToolKit", ["XcrunKit"]),
     ("StaplerKit", ["XcrunKit"]),
+    ("XCSigningToolKit", ["XcrunKit"]),
     ("IProxyKit", []),
     ("FrameitKit", []),
     ("SwiftLintKit", []),
