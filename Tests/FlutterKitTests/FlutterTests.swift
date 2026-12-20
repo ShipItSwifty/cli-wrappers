@@ -81,18 +81,16 @@ struct FlutterTests {
         #expect(Self.flutter().build(artifact).command().arguments == ["build"] + expected)
     }
 
-    @Test("Build places defines in key order and the entry point after the artifact's options")
+    @Test("Build places the entry point before the version and defines in key order")
     func buildSharedOptions() {
         let command = Self.flutter().build(
-            .ios(mode: .release, codesign: false),
-            target: "lib/main_prod.dart",
-            dartDefines: ["B": "2", "A": "1"]
+            .ios(mode: .release, target: "lib/main_prod.dart", dartDefines: ["B": "2", "A": "1"], codesign: false)
         ).command()
         #expect(
             command.arguments == [
-                "build", "ios", "--release", "--no-codesign", "--dart-define=A=1", "--dart-define=B=2", "--target", "lib/main_prod.dart",
+                "build", "ios", "--release", "--target", "lib/main_prod.dart", "--dart-define=A=1", "--dart-define=B=2", "--no-codesign",
             ])
-        #expect(Self.flutter().build(.web(), dartDefines: [:]).command().arguments == ["build", "web"])
+        #expect(Self.flutter().build(.web(dartDefines: [:])).command().arguments == ["build", "web"])
     }
 
     @Test("IPA export choices and build modes carry the tool's spellings")
@@ -123,7 +121,7 @@ struct FlutterTests {
         #expect(Self.flutter().version(machine: true).command().arguments == ["--version", "--machine"])
         #expect(Self.flutter().test(machine: true).command().arguments == ["test", "--machine"])
         #expect(Self.flutter().runApp(device: "D", machine: true).command().arguments == ["run", "-d", "D", "--machine"])
-        #expect(Self.flutter().doctor(verbose: true).command().arguments == ["doctor", "-v"])
+        #expect(Self.flutter().verbose().doctor().command().arguments == ["--verbose", "doctor"])
     }
 
     @Test("Install, run, and drive render every option")
@@ -164,7 +162,7 @@ struct FlutterTests {
     @Test("Values with spaces or a leading dash stay one argument")
     func awkwardValues() {
         #expect(
-            Self.flutter().build(.apk(flavor: "my flavor", buildName: "-1"), dartDefines: ["NAME": "two words"]).command().arguments == [
+            Self.flutter().build(.apk(flavor: "my flavor", buildName: "-1", dartDefines: ["NAME": "two words"])).command().arguments == [
                 "build", "apk", "--flavor", "my flavor", "--build-name=-1", "--dart-define=NAME=two words",
             ])
         #expect(
@@ -178,13 +176,14 @@ struct FlutterTests {
     func operationReplacement() {
         #expect(Self.flutter().test(paths: ["test/a_test.dart"], device: "D").analyze().command().arguments == ["analyze"])
         #expect(
-            Self.flutter().build(.ios(simulator: true), target: "lib/x.dart").trailingArguments(["--obfuscate"]).clean().command().arguments
+            Self.flutter().build(.ios(target: "lib/x.dart", simulator: true)).trailingArguments(["--obfuscate"]).clean().command().arguments
                 == ["clean"])
     }
 
     @Test("Custom selects an unmodelled operation")
     func custom() {
-        #expect(Self.flutter().custom(["build", "aar", "--no-debug"]).command().arguments == ["build", "aar", "--no-debug"])
+        #expect(
+            Self.flutter().custom(["build", "bundle", "--asset-dir=out"]).command().arguments == ["build", "bundle", "--asset-dir=out"])
         #expect(Self.flutter().clean().custom(["precache"]).command().arguments == ["precache"])
         #expect(Self.flutter().custom([]).command().arguments.isEmpty)
         #expect(Self.flutter().custom(["precache"]).trailingArguments(["--ios"]).command().arguments == ["precache", "--ios"])

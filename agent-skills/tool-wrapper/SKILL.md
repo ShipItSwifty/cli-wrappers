@@ -131,8 +131,9 @@ public struct Tool: RunnableCommandFamily {
   `false` (the tool's default). The one exception is a method that runs the command and decodes
   its output itself.
 - **Illegal combinations do not compile.** When a flag only applies to some targets or modes, put
-  it in the payload of that enum case (`FlutterBuildTarget.ios(simulator:codesign:)`) instead of a
-  parameter that is silently ignored elsewhere.
+  it in the payload of that enum case or the parameters of that static factory
+  (`FlutterBuildTarget.ios(simulator:codesign:)`) instead of a parameter that is silently ignored
+  elsewhere.
 - **Render every `Double` with `fixedNotation(_:)`** (`ArgumentList.option(_:_:)` does it), so a
   small value never reaches a tool as `1e-05`.
 - `run()` executes the command and `spawn()` starts it, so name a tool's own `run` or `spawn`
