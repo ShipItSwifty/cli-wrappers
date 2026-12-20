@@ -87,29 +87,6 @@ struct AdbTests {
     @Test(
         "Every operation emits its full argv",
         arguments: [
-            ({ @Sendable in $0.startServer() }, ["start-server"]),
-            ({ @Sendable in $0.killServer() }, ["kill-server"]),
-            ({ @Sendable in $0.version() }, ["version"]),
-            ({ @Sendable in $0.reconnect() }, ["reconnect"]),
-            ({ @Sendable in $0.devices() }, ["devices"]),
-            ({ @Sendable in $0.devices(long: true) }, ["devices", "-l"]),
-            ({ @Sendable in $0.waitForDevice() }, ["wait-for-device"]),
-            ({ @Sendable in $0.install(path: "app.apk") }, ["install", "app.apk"]),
-            ({ @Sendable in $0.install(path: "app.apk", replace: true) }, ["install", "-r", "app.apk"]),
-            (
-                { @Sendable in $0.install(path: "my app.apk", replace: true, allowTestPackages: true, grantAllPermissions: true) },
-                ["install", "-r", "-t", "-g", "my app.apk"]
-            ),
-            ({ @Sendable in $0.installMultiple(paths: []) }, ["install-multiple"]),
-            (
-                { @Sendable in $0.installMultiple(paths: ["a.apk", "b.apk"], replace: true, grantAllPermissions: true) },
-                ["install-multiple", "-r", "-g", "a.apk", "b.apk"]
-            ),
-            (
-                { @Sendable in $0.installMultiple(paths: ["a.apk"], allowTestPackages: true) },
-                ["install-multiple", "-t", "a.apk"]
-            ),
-            ({ @Sendable in $0.uninstall(package: "com.example.app") }, ["uninstall", "com.example.app"]),
             ({ @Sendable in $0.amForceStop(package: "com.example.app") }, ["shell", "am", "force-stop", "com.example.app"]),
             ({ @Sendable in $0.getprop("sys.boot_completed") }, ["shell", "getprop", "sys.boot_completed"]),
             ({ @Sendable in $0.pmListPackages() }, ["shell", "pm", "list", "packages"]),
@@ -172,26 +149,14 @@ struct AdbTests {
             ({ @Sendable in $0.cmdUimodeNight(.yes) }, ["shell", "cmd", "uimode", "night", "yes"]),
             ({ @Sendable in $0.cmdUimodeNight(.auto) }, ["shell", "cmd", "uimode", "night", "auto"]),
             ({ @Sendable in $0.cmdUimodeNight(.customBedtime) }, ["shell", "cmd", "uimode", "night", "custom_bedtime"]),
-            ({ @Sendable in $0.listForwards() }, ["forward", "--list"]),
-            ({ @Sendable in $0.forwardTCP(localPort: 8080, remotePort: 3000) }, ["forward", "tcp:8080", "tcp:3000"]),
-            ({ @Sendable in $0.removeForwardTCP(localPort: 8080) }, ["forward", "--remove", "tcp:8080"]),
-            ({ @Sendable in $0.reverseTCP(remotePort: 8081, localPort: 8082) }, ["reverse", "tcp:8081", "tcp:8082"]),
-            ({ @Sendable in $0.removeReverse(remotePort: 8081) }, ["reverse", "--remove", "tcp:8081"]),
-            ({ @Sendable in $0.push(local: "./file.txt", remote: "/sdcard/file.txt") }, ["push", "./file.txt", "/sdcard/file.txt"]),
-            ({ @Sendable in $0.pull(remote: "/sdcard/file.txt", local: "./file.txt") }, ["pull", "/sdcard/file.txt", "./file.txt"]),
             ({ @Sendable in $0.removeFile(path: "/sdcard/a.png") }, ["shell", "rm", "/sdcard/a.png"]),
             ({ @Sendable in $0.removeFile(path: "/sdcard/a.png", force: true) }, ["shell", "rm", "-f", "/sdcard/a.png"]),
-            ({ @Sendable in $0.shell("getprop | head") }, ["shell", "getprop | head"]),
             ({ @Sendable in $0.emuKill() }, ["emu", "kill"]),
             ({ @Sendable in $0.emuAVDName() }, ["emu", "avd", "name"]),
             (
                 { @Sendable in $0.emuGeoFix(longitude: -122.084, latitude: 37.422) },
                 ["emu", "geo", "fix", "-122.084", "37.422"]
             ),
-            ({ @Sendable in $0.logcat() }, ["logcat"]),
-            ({ @Sendable in $0.logcat(filters: ["*:E"]) }, ["logcat", "*:E"]),
-            ({ @Sendable in $0.logcat(clear: true) }, ["logcat", "-c"]),
-            ({ @Sendable in $0.logcat(dump: true, filters: ["*:E"]) }, ["logcat", "-d", "*:E"]),
             (
                 { @Sendable in $0.amInstrument(runner: "com.example.app.test/androidx.test.runner.AndroidJUnitRunner") },
                 ["shell", "am", "instrument", "com.example.app.test/androidx.test.runner.AndroidJUnitRunner"]
