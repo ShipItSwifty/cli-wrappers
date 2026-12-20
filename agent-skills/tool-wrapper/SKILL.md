@@ -168,7 +168,8 @@ public struct Tool: RunnableCommandFamily {
     `.direct(path:)` runs the tool's own executable. `XcrunLauncher` is declared in `XcrunKit`,
     the public module of the xcrun family; `LLVMCovKit` and `DeviceCtlKit` depend on it.
   - JavaScript CLIs (`Expo`, `ReactNative`): `init(context:runner: JSPackageRunner = .npx)`, with
-    `.direct(path:)` and `.custom(executable:arguments:)` cases.
+    `.direct(path:)` and `.custom(executable:arguments:)` cases, plus
+    `.npxPackage`, `.yarnDlx`, `.pnpmDlx`, `.bunxPackage` to run a named package outside a project.
 - `WrapperSupport` is not a product. A type that appears in a public signature must be declared in
   a wrapper module.
 - `command()` is pure. Resolve the executable at `init`, or take an injected `fileExists:` /
