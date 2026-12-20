@@ -19,8 +19,12 @@ let edit = try await Plutil(context: shell)
     .run()
 ```
 
-Conversion, insertion, replacement, and removal rewrite the file in place unless the conversion
-writes elsewhere (``PlutilConversionOutput``), so they are marked **Mutating**.
+Conversion, extraction, insertion, replacement, and removal write their result over the input
+file unless ``PlutilOutput`` sends it elsewhere, so they are **Mutating** with
+``PlutilOutput/replaceInput``. That includes `plutil -extract`, which is why
+``Plutil/extract(_:as:expectedType:path:output:)`` takes a required `output`: pass
+``PlutilOutput/standardOutput`` to read a value without touching the file.
+``Plutil/extractRaw(_:expectedType:path:omitTrailingNewline:)`` always prints to standard output.
 
 ## Topics
 
@@ -31,11 +35,10 @@ writes elsewhere (``PlutilConversionOutput``), so they are marked **Mutating**.
 ### Conversion and extraction
 
 - ``PlutilConversionFormat``
-- ``PlutilConversionOutput``
+- ``PlutilOutput``
 - ``PlutilExtractionFormat``
 - ``PlutilValueType``
 
 ### Edits
 
 - ``PlutilValue``
-- ``PlutilEmptyCollection``
