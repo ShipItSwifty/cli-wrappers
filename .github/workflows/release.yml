@@ -41,7 +41,7 @@ jobs:
             echo "::error::${RELEASE_VERSION} is not a bare SemVer tag."
             exit 1
           fi
-          minor_requirement="from: \"${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.0\""
+          minor_requirement=".upToNextMinor(from: \"${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.0\")"
 
           git fetch --no-tags origin main
           if ! git merge-base --is-ancestor HEAD origin/main; then

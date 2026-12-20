@@ -5,9 +5,9 @@ description: Add a new command-line tool wrapper to cli-wrappers, or extend an e
 
 # Add or extend a tool wrapper
 
-Each wrapped tool is its own library product (`<Tool>Kit`) that depends only on SwiftyShell and
-the internal `WrapperSupport` target (declared `package`, imported with `internal import`, so none
-of its symbols leak into a consumer). Wrappers build argv and may include typed decoders for the
+Each wrapped tool is its own library product (`<Tool>Kit`) that depends on SwiftyShell and the
+internal `WrapperSupport` target (declared `package`, imported with `internal import`, so none of
+its symbols leak into a consumer). The tools that run through `xcrun` also depend on `XcrunKit`. Wrappers build argv and may include typed decoders for the
 tool's own structured output; they run no processes beyond building the command and hold no policy
 (retries, defaults chosen for a workflow, error mapping, logging). That belongs to `mobile-kits` or
 the consuming app.
@@ -155,18 +155,24 @@ public struct Tool: RunnableCommandFamily {
 - Every wrapper's initializer is `init(context: ShellContext = ShellContext(), executablePath: String = "<tool>")`.
   `executablePath` always names the tool's own executable. Extra launcher parameters come after it
   (`Bundletool(jarPath:javaPath:)`, `Pod(bundlerPath:)`, `Flutter(prefix:)`).
-- Android SDK tools (`adb`, `emulator`, `avdmanager`, `sdkmanager`) look up their default:
-  `AndroidSDK.resolve(_:tool:relativePaths:environment:)` searches `ANDROID_HOME` /
-  `ANDROID_SDK_ROOT` (read from `context.environment`, never `ProcessInfo`) only when
-  `executablePath` is the bare tool name, and uses any other value unchanged. `Gradle` does the
-  same for `gradlew`: the bare default is looked up in the project directory, then falls back to
-  `gradle` on `PATH`.
+- Android SDK tools (`adb`, `emulator`, `avdmanager`, `sdkmanager`, `apkanalyzer`, and `android`)
+  look up their default: `AndroidSDK.resolve(_:tool:relativePaths:environment:)` searches
+  `ANDROID_HOME` / `ANDROID_SDK_ROOT` (read from `context.environment`, never `ProcessInfo`) only
+  when `executablePath` is the bare tool name, and uses any other value unchanged. `apkanalyzer` and
+  `android` resolve from `cmdline-tools/latest/bin`. The build-tools programs (`aapt2`, `apksigner`,
+  `zipalign`) take `init(context:executablePath:buildToolsVersion:)`: they look up
+  `build-tools/<version>/<tool>` only when a `buildToolsVersion` is given, and the wrapper never picks
+  a version itself. `Gradle` does the same for `gradlew`: the bare default is looked up in the
+  project directory, then falls back to `gradle` on `PATH`.
 - Tools that normally run through a host program take a launcher instead of `executablePath`,
   because there are two programs to name:
-  - xcrun-hosted tools (`Simctl`, `XCResultTool`, `Xccov`, `Agvtool`, `LLVMCov`, `DeviceCtl`):
+  - xcrun-hosted tools (`Simctl`, `XCResultTool`, `Xccov`, `Agvtool`, `LLVMCov`, `LLVMProfdata`,
+    `LLDBDAP`, `DeviceCtl`, `MCPBridge`, `MCPServer`, `LLDBMCP`, `XcodeProjCLI`, `Altool`, `NotaryTool`,
+    `Stapler`, `XCSigningTool`, `XCTrace`, `XCStringsTool`):
     `init(context:launcher: XcrunLauncher = .xcrun())`. `.xcrun(path:)` runs `xcrun <tool> …`;
     `.direct(path:)` runs the tool's own executable. `XcrunLauncher` is declared in `XcrunKit`,
-    the public module of the xcrun family; `LLVMCovKit` and `DeviceCtlKit` depend on it.
+    the public module of the xcrun family; every other xcrun-hosted wrapper's package target lists
+    `XcrunKit` as a dependency.
   - JavaScript CLIs (`Expo`, `ReactNative`): `init(context:runner: JSPackageRunner = .npx)`, with
     `.direct(path:)` and `.custom(executable:arguments:)` cases, plus
     `.npxPackage`, `.yarnDlx`, `.pnpmDlx`, `.bunxPackage` to run a named package outside a project.

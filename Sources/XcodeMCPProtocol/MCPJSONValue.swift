@@ -12,10 +12,10 @@ import Foundation
 /// numerically.
 ///
 /// ```swift
-/// let arguments: JSONValue = ["sourceFilePath": "/tmp/ExampleApp/ContentView.swift", "timeout": 30]
+/// let arguments: MCPJSONValue = ["sourceFilePath": "/tmp/ExampleApp/ContentView.swift", "timeout": 30]
 /// let path = arguments["sourceFilePath"]
 /// ```
-public enum JSONValue: Sendable, Hashable, Codable {
+public enum MCPJSONValue: Sendable, Hashable, Codable {
     /// `null`.
     case null
     /// `true` or `false`.
@@ -27,16 +27,16 @@ public enum JSONValue: Sendable, Hashable, Codable {
     /// A string.
     case string(String)
     /// An array.
-    case array([JSONValue])
+    case array([MCPJSONValue])
     /// An object.
-    case object([String: JSONValue])
+    case object([String: MCPJSONValue])
 
     /// Creates a value from any `Encodable` value by encoding it with `JSONEncoder`.
     ///
     /// - Throws: The encoder's error.
     public init<T: Encodable>(encoding value: T) throws {
         let data = try JSONEncoder().encode(value)
-        self = try JSONDecoder().decode(JSONValue.self, from: data)
+        self = try JSONDecoder().decode(MCPJSONValue.self, from: data)
     }
 
     /// Decodes this value as `type` with `JSONDecoder`.
@@ -48,7 +48,7 @@ public enum JSONValue: Sendable, Hashable, Codable {
     }
 
     /// The member named `key` when this value is an object; otherwise `nil`.
-    public subscript(key: String) -> JSONValue? {
+    public subscript(key: String) -> MCPJSONValue? {
         guard case .object(let members) = self else {
             return nil
         }
@@ -68,9 +68,9 @@ public enum JSONValue: Sendable, Hashable, Codable {
             self = .double(value)
         } else if let value = try? container.decode(String.self) {
             self = .string(value)
-        } else if let value = try? container.decode([JSONValue].self) {
+        } else if let value = try? container.decode([MCPJSONValue].self) {
             self = .array(value)
-        } else if let value = try? container.decode([String: JSONValue].self) {
+        } else if let value = try? container.decode([String: MCPJSONValue].self) {
             self = .object(value)
         } else {
             throw DecodingError.dataCorruptedError(in: container, debugDescription: "The value is not JSON.")
@@ -92,49 +92,49 @@ public enum JSONValue: Sendable, Hashable, Codable {
     }
 }
 
-extension JSONValue: ExpressibleByStringLiteral {
+extension MCPJSONValue: ExpressibleByStringLiteral {
     /// Creates a ``string(_:)``.
     public init(stringLiteral value: String) {
         self = .string(value)
     }
 }
 
-extension JSONValue: ExpressibleByIntegerLiteral {
+extension MCPJSONValue: ExpressibleByIntegerLiteral {
     /// Creates an ``int(_:)``.
     public init(integerLiteral value: Int) {
         self = .int(value)
     }
 }
 
-extension JSONValue: ExpressibleByFloatLiteral {
+extension MCPJSONValue: ExpressibleByFloatLiteral {
     /// Creates a ``double(_:)``.
     public init(floatLiteral value: Double) {
         self = .double(value)
     }
 }
 
-extension JSONValue: ExpressibleByBooleanLiteral {
+extension MCPJSONValue: ExpressibleByBooleanLiteral {
     /// Creates a ``bool(_:)``.
     public init(booleanLiteral value: Bool) {
         self = .bool(value)
     }
 }
 
-extension JSONValue: ExpressibleByArrayLiteral {
+extension MCPJSONValue: ExpressibleByArrayLiteral {
     /// Creates an ``array(_:)``.
-    public init(arrayLiteral elements: JSONValue...) {
+    public init(arrayLiteral elements: MCPJSONValue...) {
         self = .array(elements)
     }
 }
 
-extension JSONValue: ExpressibleByDictionaryLiteral {
+extension MCPJSONValue: ExpressibleByDictionaryLiteral {
     /// Creates an ``object(_:)``; a repeated key keeps its last value.
-    public init(dictionaryLiteral elements: (String, JSONValue)...) {
+    public init(dictionaryLiteral elements: (String, MCPJSONValue)...) {
         self = .object(Dictionary(elements, uniquingKeysWith: { _, last in last }))
     }
 }
 
-extension JSONValue: ExpressibleByNilLiteral {
+extension MCPJSONValue: ExpressibleByNilLiteral {
     /// Creates ``null``.
     public init(nilLiteral: ()) {
         self = .null

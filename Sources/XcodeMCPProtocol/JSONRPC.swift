@@ -36,7 +36,7 @@ public enum JSONRPCID: Sendable, Hashable, Codable {
 }
 
 extension JSONRPCID {
-    var jsonValue: JSONValue {
+    var jsonValue: MCPJSONValue {
         switch self {
         case .int(let value): .int(value)
         case .string(let value): .string(value)
@@ -65,10 +65,10 @@ public struct JSONRPCRequest: Sendable, Hashable, Codable {
     /// The method to call, for example `tools/call`.
     public var method: String
     /// The method's parameters; omitted from the JSON when `nil`.
-    public var params: JSONValue?
+    public var params: MCPJSONValue?
 
     /// Creates a request.
-    public init(id: JSONRPCID, method: String, params: JSONValue? = nil) {
+    public init(id: JSONRPCID, method: String, params: MCPJSONValue? = nil) {
         self.id = id
         self.method = method
         self.params = params
@@ -83,7 +83,7 @@ public struct JSONRPCRequest: Sendable, Hashable, Codable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.id = try container.decode(JSONRPCID.self, forKey: .id)
         self.method = try container.decode(String.self, forKey: .method)
-        self.params = try container.decodeIfPresent(JSONValue.self, forKey: .params)
+        self.params = try container.decodeIfPresent(MCPJSONValue.self, forKey: .params)
     }
 
     /// Encodes the request with `"jsonrpc": "2.0"`.
@@ -101,10 +101,10 @@ public struct JSONRPCNotification: Sendable, Hashable, Codable {
     /// The notification's method, for example `notifications/initialized`.
     public var method: String
     /// The notification's parameters; omitted from the JSON when `nil`.
-    public var params: JSONValue?
+    public var params: MCPJSONValue?
 
     /// Creates a notification.
-    public init(method: String, params: JSONValue? = nil) {
+    public init(method: String, params: MCPJSONValue? = nil) {
         self.method = method
         self.params = params
     }
@@ -117,7 +117,7 @@ public struct JSONRPCNotification: Sendable, Hashable, Codable {
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.method = try container.decode(String.self, forKey: .method)
-        self.params = try container.decodeIfPresent(JSONValue.self, forKey: .params)
+        self.params = try container.decodeIfPresent(MCPJSONValue.self, forKey: .params)
     }
 
     /// Encodes the notification with `"jsonrpc": "2.0"`.
@@ -136,10 +136,10 @@ public struct JSONRPCError: Error, Sendable, Hashable, Codable {
     /// A short description of the error.
     public var message: String
     /// Additional information the server attached.
-    public var data: JSONValue?
+    public var data: MCPJSONValue?
 
     /// Creates an error.
-    public init(code: Int, message: String, data: JSONValue? = nil) {
+    public init(code: Int, message: String, data: MCPJSONValue? = nil) {
         self.code = code
         self.message = message
         self.data = data
@@ -179,7 +179,7 @@ public enum JSONRPCMessage: Sendable, Hashable, Codable {
     /// A notification: the message has a `method` and no `id`.
     case notification(JSONRPCNotification)
     /// A successful response: the message has a `result`.
-    case result(id: JSONRPCID, JSONValue)
+    case result(id: JSONRPCID, MCPJSONValue)
     /// An error response: the message has an `error`. The id is `nil` when the server could not read
     /// the request's id.
     case error(id: JSONRPCID?, JSONRPCError)
@@ -219,7 +219,7 @@ public enum JSONRPCMessage: Sendable, Hashable, Codable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let id = try container.decodeIfPresent(JSONRPCID.self, forKey: .id)
         if let method = try container.decodeIfPresent(String.self, forKey: .method) {
-            let params = try container.decodeIfPresent(JSONValue.self, forKey: .params)
+            let params = try container.decodeIfPresent(MCPJSONValue.self, forKey: .params)
             if let id {
                 self = .request(JSONRPCRequest(id: id, method: method, params: params))
             } else {
@@ -230,7 +230,7 @@ public enum JSONRPCMessage: Sendable, Hashable, Codable {
                 throw DecodingError.dataCorruptedError(
                     forKey: .id, in: container, debugDescription: "A JSON-RPC result must have an id.")
             }
-            self = .result(id: id, try container.decode(JSONValue.self, forKey: .result))
+            self = .result(id: id, try container.decode(MCPJSONValue.self, forKey: .result))
         } else if container.contains(.error) {
             self = .error(id: id, try container.decode(JSONRPCError.self, forKey: .error))
         } else {

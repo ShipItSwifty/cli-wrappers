@@ -12,7 +12,7 @@ extension XcodeMCPTools {
     ///
     /// ```swift
     /// let call = XcodeMCPTools.RenderPreview(
-    ///     scope: .tab("windowtab1"),
+    ///     scope: .workspace("workspace-1"),
     ///     sourceFilePath: "/tmp/ExampleApp/ExampleApp/ContentView.swift"
     /// )
     /// let request = try MCPMessages.callTool(id: 3, call)
@@ -37,7 +37,7 @@ extension XcodeMCPTools {
         public var previewLocalizationOverride: String?
         /// `previewVariantOverrides`: preview variant values, keyed as in
         /// ``Output/SupportedOverrides/previewVariants``.
-        public var previewVariantOverrides: [String: JSONValue]?
+        public var previewVariantOverrides: [String: MCPJSONValue]?
         /// `snapshotDelay`: how long to wait before the snapshot.
         public var snapshotDelay: Int?
         /// `timeout`: how long to wait for the render.
@@ -52,7 +52,7 @@ extension XcodeMCPTools {
             preferredRenderDestination: Destination? = nil,
             previewCanvasControlOverrides: CanvasControlOverrides? = nil,
             previewLocalizationOverride: String? = nil,
-            previewVariantOverrides: [String: JSONValue]? = nil,
+            previewVariantOverrides: [String: MCPJSONValue]? = nil,
             snapshotDelay: Int? = nil,
             timeout: Int? = nil
         ) {
@@ -175,9 +175,9 @@ extension XcodeMCPTools {
                 /// `localizations`: values for the input's ``RenderPreview/previewLocalizationOverride``.
                 public var localizations: [String]?
                 /// `previewVariantGroups`, as sent.
-                public var previewVariantGroups: JSONValue?
+                public var previewVariantGroups: MCPJSONValue?
                 /// `previewVariants`, as sent.
-                public var previewVariants: JSONValue?
+                public var previewVariants: MCPJSONValue?
                 /// `renderDestinations`: values for the input's ``RenderPreview/preferredRenderDestination``.
                 public var renderDestinations: [Destination]?
 

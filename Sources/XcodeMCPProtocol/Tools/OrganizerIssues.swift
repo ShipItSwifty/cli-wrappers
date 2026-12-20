@@ -233,7 +233,7 @@ extension XcodeMCPTools {
             /// `appVersion`.
             public var appVersion: String?
             /// `availableVersions`: the app versions with reports, as sent.
-            public var availableVersions: [JSONValue]?
+            public var availableVersions: [MCPJSONValue]?
             /// `bundleId`.
             public var bundleID: String
             /// `data`: the report, as text.

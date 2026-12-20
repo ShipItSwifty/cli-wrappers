@@ -5,12 +5,12 @@ import Testing
 
 @Suite("XcodeMCPTools")
 struct XcodeMCPToolsTests {
-    private static func arguments(_ call: some XcodeMCPToolCall) throws -> JSONValue {
+    private static func arguments(_ call: some XcodeMCPToolCall) throws -> MCPJSONValue {
         .object(try call.arguments())
     }
 
     private static func output<Call: XcodeMCPToolCall>(_ call: Call.Type, _ json: String) throws -> Call.Output {
-        let structured = try JSONDecoder().decode(JSONValue.self, from: Data(json.utf8))
+        let structured = try JSONDecoder().decode(MCPJSONValue.self, from: Data(json.utf8))
         return try Call.decodeOutput(from: MCPCallToolResult(structuredContent: structured))
     }
 
@@ -22,13 +22,13 @@ struct XcodeMCPToolsTests {
         #expect(names == names.sorted())
         #expect(XcodeMCPToolName.renderPreview.rawValue == "RenderPreview")
         #expect(XcodeMCPToolName.xcodeRM.rawValue == "XcodeRM")
-        #expect(try JSONValue(encoding: XcodeMCPToolName("Future")) == "Future")
+        #expect(try MCPJSONValue(encoding: XcodeMCPToolName("Future")) == "Future")
     }
 
     @Test("Scopes encode exactly one identifier key")
     func scopes() throws {
-        #expect(try JSONValue(encoding: XcodeMCPScope.tab("windowtab1")) == ["tabIdentifier": "windowtab1"])
-        #expect(try JSONValue(encoding: XcodeMCPScope.workspace("ws-1")) == ["workspaceIdentifier": "ws-1"])
+        #expect(try MCPJSONValue(encoding: XcodeMCPScope.tab("windowtab1")) == ["tabIdentifier": "windowtab1"])
+        #expect(try MCPJSONValue(encoding: XcodeMCPScope.workspace("ws-1")) == ["workspaceIdentifier": "ws-1"])
         #expect(XcodeMCPScope.tab("a").key == "tabIdentifier")
         #expect(XcodeMCPScope.workspace("b").identifier == "b")
     }

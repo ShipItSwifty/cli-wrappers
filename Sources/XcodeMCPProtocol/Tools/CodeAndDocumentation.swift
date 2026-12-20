@@ -7,7 +7,7 @@ import Foundation
 extension XcodeMCPTools {
     /// `XcodeListNavigatorIssues`: lists the issues in Xcode's Issue navigator.
     ///
-    /// Xcode with UI only. **Unverified:** not present in the Xcode 27.3 `tools/list` capture; schema unverified.
+    /// Probably Xcode with UI only. **Unverified:** not present in the Xcode 27.3 `tools/list` capture; schema unverified.
     public struct XcodeListNavigatorIssues: XcodeMCPToolCall, Hashable {
         /// `XcodeListNavigatorIssues`.
         public static let name: XcodeMCPToolName = .xcodeListNavigatorIssues
