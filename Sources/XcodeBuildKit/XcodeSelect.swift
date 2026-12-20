@@ -56,6 +56,11 @@ public struct XcodeSelect: RunnableCommandFamily {
         operation(["--reset"])
     }
 
+    /// Uses `xcode-select --help` to print the usage message.
+    public func help() -> Self {
+        operation(["--help"])
+    }
+
     /// Selects an operation this wrapper does not model. `arguments` replace the current operation.
     public func custom(_ arguments: [String]) -> Self {
         operation(arguments)
