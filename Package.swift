@@ -32,6 +32,7 @@ let wrappers: [(name: String, dependencies: [Target.Dependency])] = [
     ("AndroidCLIKit", []),
     ("ApkAnalyzerKit", []),
     ("ApkSignerKit", []),
+    ("ZipalignKit", []),
     // Cross-platform
     ("FlutterKit", []),
     ("ReactNativeKit", []),
