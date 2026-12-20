@@ -97,13 +97,16 @@ with a timeout, or spawn it and tear it down.
 
 - ``XCResultTool``
 - ``XCResultLogType``
-- ``XCResultExportKind``
+- ``XCResultObjectFormat``
+- ``XCResultExport``
 - ``Xccov``
-- ``XccovScope``
+- ``XccovReportScope``
+- ``XccovArchiveScope``
 
 ### Versioning
 
 - ``Agvtool``
+- ``AgvtoolTerseness``
 
 ### The `xcrun` front end
 

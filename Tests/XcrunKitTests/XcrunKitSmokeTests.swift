@@ -17,5 +17,10 @@ struct XcodeCLISmokeTests {
         let output = try await Simctl(launcher: .xcrun(path: "/usr/bin/xcrun")).help("reboot").timeout(.seconds(20)).run()
         #expect((output.stdout + output.stderr).contains("Usage: simctl reboot <device>"))
     }
+
+    @Test func xcresulttoolReportsVersion() async throws {
+        let output = try await XCResultTool(launcher: .xcrun(path: "/usr/bin/xcrun")).version().timeout(.seconds(20)).run()
+        #expect(output.stdout.contains("xcresulttool version"))
+    }
 }
 #endif
