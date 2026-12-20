@@ -39,9 +39,10 @@ internal import WrapperSupport
 /// // Structured project description
 /// let description = try await cli.describe(projectDir: ".").run()
 ///
-/// // Current UI tree as typed elements
+/// // Current UI windows and every element in them
 /// let json = try await cli.layout(device: "emulator-5554").run().stdout
-/// let elements = try AndroidCLIOutputParser.layoutElements(from: json)
+/// let windows = try AndroidCLIOutputParser.layoutWindows(from: json)
+/// let elements = windows.flatMap(\.flattenedElements)
 /// ```
 public struct AndroidCLI: RunnableCommandFamily {
     private var spec: CommandSpec

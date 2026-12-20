@@ -13,15 +13,17 @@ render before the command and persist when another operation is selected.
 looked up as `cmdline-tools/latest/bin/android` under `ANDROID_HOME` or `ANDROID_SDK_ROOT` from the
 shell context's environment and otherwise left to `PATH`; any other value is used unchanged.
 
-``AndroidCLIOutputParser`` decodes structured output: ``AndroidCLIOutputParser/layoutElements(from:)``
-turns `android layout` JSON into ``AndroidLayoutElement`` values.
+``AndroidCLIOutputParser`` decodes structured output: ``AndroidCLIOutputParser/layoutWindows(from:)``
+turns `android layout` JSON into ``AndroidLayoutWindow`` values, whose ``AndroidLayoutElement`` trees
+``AndroidLayoutWindow/flattenedElements`` lists depth first.
 
 ```swift
 let cli = AndroidCLI(context: shell).sdk("/opt/android-sdk")
 
 let launch = try await cli.runApp(.apks(["app-debug.apk"]), device: "emulator-5554", activity: ".MainActivity").run()
 let layout = try await cli.layout(device: "emulator-5554").run()
-let elements = try AndroidCLIOutputParser.layoutElements(from: layout.stdout)
+let windows = try AndroidCLIOutputParser.layoutWindows(from: layout.stdout)
+let elements = windows.flatMap(\.flattenedElements)
 ```
 
 Operations that change the machine, a project, or a device are marked **Mutating**.
@@ -40,4 +42,5 @@ Operations that change the machine, a project, or a device are marked **Mutating
 ### Decoding output
 
 - ``AndroidCLIOutputParser``
+- ``AndroidLayoutWindow``
 - ``AndroidLayoutElement``

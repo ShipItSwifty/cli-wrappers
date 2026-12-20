@@ -11,12 +11,14 @@ enum AndroidCLIKitSnippets {
         // Structured project description
         let description = try await cli.describe(projectDir: ".").run()
 
-        // Current UI tree as typed elements
+        // Current UI windows and every element in them
         let json = try await cli.layout(device: "emulator-5554").run().stdout
-        let elements = try AndroidCLIOutputParser.layoutElements(from: json)
+        let windows = try AndroidCLIOutputParser.layoutWindows(from: json)
+        let elements = windows.flatMap(\.flattenedElements)
         _ = cli
         _ = description
         _ = json
+        _ = windows
         _ = elements
     }
 
@@ -26,10 +28,12 @@ enum AndroidCLIKitSnippets {
 
         let launch = try await cli.runApp(.apks(["app-debug.apk"]), device: "emulator-5554", activity: ".MainActivity").run()
         let layout = try await cli.layout(device: "emulator-5554").run()
-        let elements = try AndroidCLIOutputParser.layoutElements(from: layout.stdout)
+        let windows = try AndroidCLIOutputParser.layoutWindows(from: layout.stdout)
+        let elements = windows.flatMap(\.flattenedElements)
         _ = cli
         _ = launch
         _ = layout
+        _ = windows
         _ = elements
     }
 
@@ -68,5 +72,13 @@ enum AndroidCLIKitSnippets {
         let tuned = cli.screenCapture(annotate: AndroidCLIScreenAnnotation(features: .greedy, threshold: 20))
         _ = annotated
         _ = tuned
+    }
+
+    /// A sample in `Sources/AndroidCLIKit/AndroidCLIOutput.swift`.
+    static func androidCLIOutputSample(json: String) throws {
+        let windows = try AndroidCLIOutputParser.layoutWindows(from: json)
+        let signIn = windows.flatMap(\.flattenedElements).first { $0.text == "Sign in" }
+        _ = windows
+        _ = signIn
     }
 }
