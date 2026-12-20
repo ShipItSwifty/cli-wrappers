@@ -38,7 +38,7 @@ Import only the tools you drive. Each one is its own library product:
 | | `ApkAnalyzerKit` | `apkanalyzer` (APK sizes, files, manifest, DEX, resources) |
 | | `ApkSignerKit` / `ZipalignKit` / `AAPT2Kit` | `apksigner`, `zipalign`, `aapt2 dump` |
 | Cross-platform | `FlutterKit` | `flutter` |
-| | `ReactNativeKit` | `react-native`, `expo` (via npx, yarn, pnpm, bunx, another runner, or directly) |
+| | `ReactNativeKit` | `react-native`, `expo` (via npx, yarn, pnpm, bunx, another runner, a package fetched by name, or directly) |
 | | `SwiftPMKit` | `swift build`, `test`, `run`, the `swift package` subcommands, and `swift format` |
 | | `BazelKit` | `bazel` / `bazelisk` |
 
@@ -97,7 +97,7 @@ Every wrapper conforms to SwiftyShell's `RunnableCommandFamily`, so they all wor
 | `stdout(_:)` / `stderr(_:)` | Captures, discards, tees, or redirects a stream to a file. |
 | `timeout(_:)`, `env(_:_:)`, `workingDirectory(_:)`, `outputLimit(_:)` | Per-command configuration, applied through `updatingConfiguration(_:)`. |
 | `custom(_:)` / `trailingArguments(_:)` | Selects an operation the wrapper does not model, or adds raw arguments after the selected one. |
-| `init(context:executablePath:)` | Selects the executable. Android tools also look under `ANDROID_HOME` / `ANDROID_SDK_ROOT` in the context's environment before falling back to `PATH`. Tools that ship inside Xcode take `init(context:launcher:)` instead: `xcrun <tool>` by default, or the tool's own executable with `.direct(path:)`. The React Native and Expo CLIs take `init(context:runner:)`, a package runner such as `npx` or the CLI's own executable. |
+| `init(context:executablePath:)` | Selects the executable. Android tools also look under `ANDROID_HOME` / `ANDROID_SDK_ROOT` in the context's environment before falling back to `PATH`. Tools that ship inside Xcode take `init(context:launcher:)` instead: `xcrun <tool>` by default, or the tool's own executable with `.direct(path:)`. The React Native and Expo CLIs take `init(context:runner:)`, a package runner such as `npx`, a package downloaded by name (`.npxPackage`, `.yarnDlx`, `.pnpmDlx`, `.bunxPackage`), or the CLI's own executable. |
 
 Options persist: they stay configured when an operation is selected, in either call order. Selecting
 an operation replaces the previous one together with its positionals and trailing arguments. A

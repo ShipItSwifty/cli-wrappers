@@ -502,7 +502,9 @@ public struct ReactNative: RunnableCommandFamily {
     ///
     /// Named `initProject` because `init` declares an initializer. The `react-native` executable
     /// finds `@react-native-community/cli` from the working directory, so outside a project run the
-    /// community CLI's own executable instead: `ReactNative(runner: .direct(path: "rnc-cli"))`.
+    /// community CLI by package name instead, for example
+    /// `ReactNative(runner: .npxPackage("@react-native-community/cli@latest", executable: "rnc-cli"))`
+    /// (see ``JSPackageRunner``), or its own executable with `.direct(path: "rnc-cli")`.
     ///
     /// - Parameters:
     ///   - name: The project name; also the directory unless `directory` is set.

@@ -12,7 +12,20 @@
 ///
 /// // npm exec -- expo prebuild
 /// let npm = Expo(context: shell, runner: .custom(executable: "npm", arguments: ["exec", "--"])).prebuild()
+///
+/// // npx --package @react-native-community/cli@latest -- rnc-cli init ExampleApp: no project needed
+/// let community = ReactNative(
+///     context: shell,
+///     runner: .npxPackage("@react-native-community/cli@latest", executable: "rnc-cli")
+/// ).initProject("ExampleApp")
 /// ```
+///
+/// Most cases start a CLI that is installed in the project, so they need a project directory. The
+/// four cases that download a package (``npxPackage(_:executable:)``, ``yarnDlx(_:executable:)``,
+/// ``pnpmDlx(_:executable:)``, ``bunxPackage(_:executable:)``) run a named package's executable
+/// instead, which works outside any project, for a command that creates one such as
+/// ``ReactNative/initProject(_:version:template:pm:directory:title:skipInstall:installPods:skipSPM:packageName:skipGitInit:replaceDirectory:yarnConfigOptions:)``.
+/// They ignore the CLI name the wrapper would otherwise run and start `executable` instead.
 public enum JSPackageRunner: Sendable, Equatable, Hashable {
     /// Runs `npx <cli> …`.
     case npx
@@ -22,6 +35,35 @@ public enum JSPackageRunner: Sendable, Equatable, Hashable {
     case pnpm
     /// Runs `bunx <cli> …`.
     case bun
+    /// Downloads a package and runs one of its executables: `npx --package <package> -- <executable> …`.
+    ///
+    /// npm asks before installing a package that is not already present unless standard input is
+    /// not a terminal or a CI environment is detected, in which case it assumes `--yes`.
+    ///
+    /// - Parameters:
+    ///   - package: The package spec, such as `@react-native-community/cli@latest`.
+    ///   - executable: The `bin` of that package to run, such as `rnc-cli`.
+    case npxPackage(_ package: String, executable: String)
+    /// Downloads a package and runs one of its executables: `yarn dlx --package <package> <executable> …`.
+    ///
+    /// `yarn dlx` exists in Yarn 2 and later, not in Yarn 1.
+    ///
+    /// - Parameters:
+    ///   - package: The package spec, such as `@react-native-community/cli@latest`.
+    ///   - executable: The `bin` of that package to run, such as `rnc-cli`.
+    case yarnDlx(_ package: String, executable: String)
+    /// Downloads a package and runs one of its executables: `pnpm dlx --package <package> <executable> …`.
+    ///
+    /// - Parameters:
+    ///   - package: The package spec, such as `@react-native-community/cli@latest`.
+    ///   - executable: The `bin` of that package to run, such as `rnc-cli`.
+    case pnpmDlx(_ package: String, executable: String)
+    /// Downloads a package and runs one of its executables: `bunx --package <package> <executable> …`.
+    ///
+    /// - Parameters:
+    ///   - package: The package spec, such as `@react-native-community/cli@latest`.
+    ///   - executable: The `bin` of that package to run, such as `rnc-cli`.
+    case bunxPackage(_ package: String, executable: String)
     /// Runs the CLI's own executable, with no package runner in front.
     ///
     /// - Parameter path: The CLI's executable, such as `node_modules/.bin/expo`, resolved through
@@ -40,17 +82,25 @@ public enum JSPackageRunner: Sendable, Equatable, Hashable {
         case .npx: "npx"
         case .yarn: "yarn"
         case .pnpm: "pnpm"
-        case .bun: "bunx"
+        case .bun, .bunxPackage: "bunx"
+        case .npxPackage: "npx"
+        case .yarnDlx: "yarn"
+        case .pnpmDlx: "pnpm"
         case .direct(let path): path
         case .custom(let executable, _): executable
         }
     }
 
-    /// The arguments that precede the CLI's own, given the name of the CLI's package binary.
+    /// The arguments that precede the CLI's own, given the name of the CLI's package binary. The
+    /// package cases ignore `cli` and name their own executable.
     package func prefix(cli: String) -> [String] {
         switch self {
         case .npx, .yarn, .bun: [cli]
         case .pnpm: ["exec", cli]
+        case .npxPackage(let package, let executable): ["--package", package, "--", executable]
+        case .yarnDlx(let package, let executable): ["dlx", "--package", package, executable]
+        case .pnpmDlx(let package, let executable): ["dlx", "--package", package, executable]
+        case .bunxPackage(let package, let executable): ["--package", package, executable]
         case .direct: []
         case .custom(_, let arguments): arguments + [cli]
         }
