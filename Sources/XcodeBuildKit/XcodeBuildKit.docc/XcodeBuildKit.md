@@ -18,7 +18,7 @@ only modifies an action; anything that selects the action is a method of ``Xcode
 let output = try await XcodeBuild(context: shell)
     .workspace("App.xcworkspace")
     .option(.scheme("App"))
-    .option(.destination(.id(platform: "iOS Simulator", id: udid)))
+    .option(.destination(.id(platform: .iOSSimulator, id: udid)))
     .option(.parallelTestingEnabled(true))
     .test()
     .run()
@@ -26,13 +26,18 @@ let output = try await XcodeBuild(context: shell)
 
 Build a `-destination` value with ``XcodeBuildDestinationSpecifier`` factories such as
 ``XcodeBuildDestinationSpecifier/simulator(platform:name:os:)`` and
-``XcodeBuildDestinationSpecifier/generic(platform:)``.
+``XcodeBuildDestinationSpecifier/generic(platform:variant:)``. Platforms and variants are open
+types, ``XcodeBuildDestinationPlatform`` and ``XcodeBuildDestinationVariant``, separate from the
+``XcodeBuildPlatform`` names `-downloadPlatform` takes.
 
-``XcodeBuild/showDestinations()`` builds the `-showdestinations` command. Running it, filtering the
-result, and deciding what a failure means are up to the caller. ``XcodeBuildDestination/parse(_:)``
-is a pure function that turns the captured output into ``XcodeBuildDestination`` values. Use
+``XcodeBuild/showDestinations()`` builds the `-showdestinations` command. Running it, filtering and
+ordering the result, and deciding what a failure means are up to the caller.
+``XcodeBuildDestination/parse(_:)`` is a pure function that turns the captured output into
+``XcodeBuildDestination`` values, in the order `xcodebuild` lists them. Use
 ``XcodeBuildDestination/isGeneric`` to tell generic build destinations from runnable ones, and
-``XcodeBuildDestination/specifier`` to pass one back to `xcodebuild`.
+``XcodeBuildDestination/specifier`` to pass one back to `xcodebuild`. The specifier carries the
+destination's architecture and variant, because the Mac is listed once per variant (native,
+Mac Catalyst, DriverKit, Designed for iPad) under one identifier.
 
 ### Build actions
 
@@ -105,6 +110,8 @@ let command = XcodeBuild(context: shell)
 
 - ``XcodeBuildDestination``
 - ``XcodeBuildDestinationSpecifier``
+- ``XcodeBuildDestinationPlatform``
+- ``XcodeBuildDestinationVariant``
 
 ### Developer directory
 

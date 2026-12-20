@@ -649,6 +649,6 @@ struct XcodeBuildOptionTests {
         #expect(XcodeBuildOption.configuration("-Odd").arguments == ["-configuration", "-Odd"])
         #expect(XcodeBuildOption.sdk().arguments == ["-sdk"])
         #expect(XcodeBuildOption.sdk("iphonesimulator").arguments == ["-sdk", "iphonesimulator"])
-        #expect(XcodeBuildOption.destination(.generic(platform: "iOS")).arguments == ["-destination", "generic/platform=iOS"])
+        #expect(XcodeBuildOption.destination(.generic(platform: .iOS)).arguments == ["-destination", "generic/platform=iOS"])
     }
 }

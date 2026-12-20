@@ -134,7 +134,7 @@ public struct XcodeBuild: RunnableCommandFamily {
     /// let output = try await XcodeBuild(context: shell)
     ///     .workspace("App.xcworkspace")
     ///     .option(.scheme("App"))
-    ///     .option(.destination(.generic(platform: "iOS Simulator")))
+    ///     .option(.destination(.generic(platform: .iOSSimulator)))
     ///     .option(.derivedDataPath("./build/DerivedData"))
     ///     .buildForTesting()
     ///     .run()
