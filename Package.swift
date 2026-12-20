@@ -13,6 +13,7 @@ let wrappers: [(name: String, dependencies: [Target.Dependency])] = [
     // LLVMCovKit and DeviceCtlKit take the `XcrunLauncher` that XcrunKit declares.
     ("LLVMCovKit", ["XcrunKit"]),
     ("LLVMProfdataKit", ["XcrunKit"]),
+    ("LLDBDAPKit", ["XcrunKit"]),
     ("DeviceCtlKit", ["XcrunKit"]),
     ("XcodeGenKit", []),
     ("TuistCLIKit", []),

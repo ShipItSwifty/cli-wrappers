@@ -18,6 +18,7 @@ Import only the tools you drive. Each one is its own library product:
 | | `XcrunKit` | `xcrun`, `simctl`, `xcresulttool`, `xccov`, `agvtool` |
 | | `LLVMCovKit` | `xcrun llvm-cov` |
 | | `LLVMProfdataKit` | `xcrun llvm-profdata` (merge and show profile data) |
+| | `LLDBDAPKit` | `xcrun lldb-dap` (Debug Adapter Protocol server launch, process listing) |
 | | `DeviceCtlKit` | `xcrun devicectl` (physical devices and, from Xcode 27, simulators): every `device`, `list`, `manage`, and `diagnose` command |
 | | `IProxyKit` | `iproxy` (USB port forwarding to iOS devices) |
 | | `XcodeGenKit` / `TuistCLIKit` | `xcodegen`, `tuist` |
