@@ -63,6 +63,22 @@ that only it takes as parameters: ``XcodeBuild/showTestPlans(json:)``,
 ``XcodeBuild/showComponent(_:json:buildVersion:)``, and the rest. Methods that install, delete,
 or rewrite something on the machine or in the project are marked **Mutating**.
 
+The forms that read no project (`-exportArchive`, `-create-xcframework`, `-exportNotarizedApp`,
+`-version`, `-find-executable`, `-find-library`, `-showsdks`, `-usage`, `-help`, and the license,
+first launch, platform, component, and device support forms) are standalone: the container and
+build settings stay configured but do not render for them, and only the options each form takes
+do. One configured value can archive and then export:
+
+```swift
+let builder = XcodeBuild(context: shell)
+    .workspace("App.xcworkspace")
+    .option(.scheme("App"))
+    .option(.allowProvisioningUpdates)
+let archive = builder.archive(path: "build/App.xcarchive")
+// xcodebuild -exportArchive -archivePath build/App.xcarchive -exportOptionsPlist ExportOptions.plist -allowProvisioningUpdates
+let export = builder.exportArchive(archivePath: "build/App.xcarchive", exportOptionsPlist: "ExportOptions.plist")
+```
+
 ### Options and actions the wrapper does not model
 
 ``XcodeBuildOption`` has a public initializer for a flag without a factory, ``XcodeBuild/custom(_:)``

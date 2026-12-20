@@ -80,4 +80,17 @@ enum XcodeBuildKitSnippets {
             .custom(["-newAction"])
         _ = command
     }
+
+    /// A sample in `Sources/XcodeBuildKit/XcodeBuildKit.docc/XcodeBuildKit.md`.
+    static func xcodeBuildKitCatalogSample5(shell: ShellContext) {
+        let builder = XcodeBuild(context: shell)
+            .workspace("App.xcworkspace")
+            .option(.scheme("App"))
+            .option(.allowProvisioningUpdates)
+        let archive = builder.archive(path: "build/App.xcarchive")
+        // xcodebuild -exportArchive -archivePath build/App.xcarchive -exportOptionsPlist ExportOptions.plist -allowProvisioningUpdates
+        let export = builder.exportArchive(archivePath: "build/App.xcarchive", exportOptionsPlist: "ExportOptions.plist")
+        _ = archive
+        _ = export
+    }
 }

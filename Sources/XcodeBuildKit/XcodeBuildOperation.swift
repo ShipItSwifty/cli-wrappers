@@ -54,7 +54,8 @@ public enum XcodeBuildXCFrameworkInput: Sendable, Equatable, Hashable {
 /// The selected `xcodebuild` operation, split by where its arguments render.
 ///
 /// `XcodeBuild.command()` renders `prefixArguments`, the container, the options,
-/// `argumentsAfterOptions`, the build settings, and then `buildActions`.
+/// `argumentsAfterOptions`, the build settings, and then `buildActions`. A standalone operation
+/// renders no container and no build settings, and only the options whose flag it accepts.
 struct XcodeBuildOperation: Sendable, Equatable {
     /// The operation's flag and its values, placed before the container (`-exportArchive …`).
     var prefixArguments: [String] = []
@@ -62,6 +63,12 @@ struct XcodeBuildOperation: Sendable, Equatable {
     var argumentsAfterOptions: [String] = []
     /// Arguments placed after the build settings: build actions, an info item, or a custom operation.
     var buildActions: [String] = []
+    /// For a usage form that reads no project, such as `-exportArchive` or `-version`, the option
+    /// flags it accepts; `nil` for an operation on the container, which renders every option.
+    var standaloneOptionFlags: Set<String>?
+
+    /// Whether the operation reads no project, so the container and build settings are left out.
+    var isStandalone: Bool { standaloneOptionFlags != nil }
 
     /// Build actions, in order.
     static func actions(_ actions: [XcodeBuildAction]) -> Self {
@@ -73,8 +80,31 @@ struct XcodeBuildOperation: Sendable, Equatable {
         Self(prefixArguments: arguments)
     }
 
+    /// A usage form that reads no project: rendered without the container and build settings, and
+    /// with only the options whose flag is in `optionFlags`.
+    static func standalone(_ arguments: [String], optionFlags: Set<String> = []) -> Self {
+        Self(prefixArguments: arguments, standaloneOptionFlags: optionFlags)
+    }
+
     /// An operation that inspects the container, placed after the options.
     static func inspection(_ arguments: [String]) -> Self {
         Self(argumentsAfterOptions: arguments)
     }
+
+    /// Whether `option` renders for this operation.
+    func accepts(_ option: XcodeBuildOption) -> Bool {
+        guard let standaloneOptionFlags else { return true }
+        return option.arguments.first.map(standaloneOptionFlags.contains) ?? false
+    }
+
+    /// The options `-version` takes: the SDK whose version to report.
+    static let versionOptionFlags: Set<String> = ["-sdk"]
+    /// The options `-find-executable` and `-find-library` take: the SDK and toolchain to search.
+    static let findOptionFlags: Set<String> = ["-sdk", "-toolchain"]
+    /// The options `-exportArchive` takes: provisioning updates and App Store Connect API key
+    /// authentication.
+    static let exportArchiveOptionFlags: Set<String> = [
+        "-allowProvisioningUpdates", "-allowProvisioningDeviceRegistration", "-authenticationKeyPath",
+        "-authenticationKeyID", "-authenticationKeyIssuerID",
+    ]
 }
