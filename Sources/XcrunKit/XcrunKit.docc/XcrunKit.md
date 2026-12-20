@@ -110,6 +110,7 @@ with a timeout, or spawn it and tear it down.
 
 - ``Agvtool``
 - ``AgvtoolTerseness``
+- ``AgvtoolSCM``
 
 ### The `xcrun` front end
 
