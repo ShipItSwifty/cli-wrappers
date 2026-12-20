@@ -88,7 +88,7 @@ struct AdbTests {
         "Every operation emits its full argv",
         arguments: [
             ({ @Sendable in $0.amForceStop(package: "com.example.app") }, ["shell", "am", "force-stop", "com.example.app"]),
-            ({ @Sendable in $0.getprop("sys.boot_completed") }, ["shell", "getprop", "sys.boot_completed"]),
+            ({ @Sendable in $0.getprop("sys.boot_completed") }, ["shell", "getprop", "--", "sys.boot_completed"]),
             ({ @Sendable in $0.pmListPackages() }, ["shell", "pm", "list", "packages"]),
             ({ @Sendable in $0.pmPath(package: "com.example.app") }, ["shell", "pm", "path", "com.example.app"]),
             (
@@ -111,11 +111,11 @@ struct AdbTests {
             ({ @Sendable in $0.shellPkill(process: "screenrecord") }, ["shell", "pkill", "--", "screenrecord"]),
             (
                 { @Sendable in $0.shellPkill(signal: .interrupt, process: "screenrecord") },
-                ["shell", "pkill", "-INT", "--", "screenrecord"]
+                ["shell", "pkill", "-l", "INT", "--", "screenrecord"]
             ),
             (
                 { @Sendable in $0.shellPkill(signal: AdbSignal("9"), process: "screenrecord") },
-                ["shell", "pkill", "-9", "--", "screenrecord"]
+                ["shell", "pkill", "-l", "9", "--", "screenrecord"]
             ),
             ({ @Sendable in $0.inputKeyevent([.home]) }, ["shell", "input", "keyevent", "KEYCODE_HOME"]),
             ({ @Sendable in $0.inputKeyevent([AdbKeycode(code: 3)]) }, ["shell", "input", "keyevent", "3"]),
