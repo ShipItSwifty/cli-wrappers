@@ -28,7 +28,7 @@ public enum XcodeGenDumpType: String, Sendable, Equatable, Hashable, CaseIterabl
 /// parameters of its method.
 ///
 /// ```swift
-/// try await XcodeGen(context: shell)
+/// let generated = try await XcodeGen(context: shell)
 ///     .spec("project.yml")
 ///     .quiet()
 ///     .generate(project: "./ExampleApp", useCache: true)

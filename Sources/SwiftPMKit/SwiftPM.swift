@@ -43,7 +43,7 @@ public enum SwiftPMDependencyFormat: String, Sendable, Equatable, Hashable, Case
 /// operations that take them.
 ///
 /// ```swift
-/// try await SwiftPM(context: shell)
+/// let output = try await SwiftPM(context: shell)
 ///     .packagePath(".")
 ///     .test(parallel: true, eventStreamOutputPath: "events.jsonl", xunitOutput: "xunit.xml")
 ///     .run()

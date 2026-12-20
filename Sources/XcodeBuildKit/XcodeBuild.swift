@@ -121,7 +121,7 @@ public struct XcodeBuild: RunnableCommandFamily {
     /// ``XcodeBuildOption/testProductsPath(_:)`` to bundle everything into one `.xctestproducts`.
     ///
     /// ```swift
-    /// try await XcodeBuild(context: shell)
+    /// let output = try await XcodeBuild(context: shell)
     ///     .workspace("App.xcworkspace")
     ///     .option(.scheme("App"))
     ///     .option(.destination(.generic(platform: "iOS Simulator")))
@@ -140,7 +140,7 @@ public struct XcodeBuild: RunnableCommandFamily {
     /// ``XcodeBuildOption/testProductsPath(_:)`` to run without the project.
     ///
     /// ```swift
-    /// try await XcodeBuild(context: shell)
+    /// let output = try await XcodeBuild(context: shell)
     ///     .option(.xctestrun("./build/DerivedData/Build/Products/App_iphonesimulator.xctestrun"))
     ///     .option(.destination(.simulator(name: "iPhone 16")))
     ///     .testWithoutBuilding()

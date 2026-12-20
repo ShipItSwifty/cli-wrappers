@@ -9,7 +9,7 @@ extension DeviceCtl {
     /// display options. Fields left `nil` are not changed.
     ///
     /// ```swift
-    /// DeviceCtl(context: shell).appearance(DeviceCtlAppearanceSettings(mode: .dark), device: udid)
+    /// let darkMode = DeviceCtl(context: shell).appearance(DeviceCtlAppearanceSettings(mode: .dark), device: udid)
     /// ```
     ///
     /// **Mutating**.

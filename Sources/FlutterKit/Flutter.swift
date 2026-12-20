@@ -9,14 +9,14 @@ internal import WrapperSupport
 /// `build(.ipa())` is `flutter build ipa` and `devices()` is `flutter devices`.
 ///
 /// ```swift
-/// try await Flutter(context: shell).pubGet().run()
+/// let dependencies = try await Flutter(context: shell).pubGet().run()
 /// let app = try await Flutter(context: shell).build(.ios(mode: .debug, simulator: true)).run()
 ///
 /// // Newline-delimited JSON events
 /// let events = try await Flutter(context: shell).test(machine: true).run()
 ///
 /// // fvm flutter pub get
-/// try await Flutter(context: shell, prefix: ["fvm"]).pubGet().run()
+/// let pinned = try await Flutter(context: shell, prefix: ["fvm"]).pubGet().run()
 /// ```
 public struct Flutter: RunnableCommandFamily {
     private var spec: CommandSpec
@@ -92,10 +92,10 @@ public struct Flutter: RunnableCommandFamily {
     ///
     /// ```swift
     /// // flutter build ios --no-codesign: a compile check without signing
-    /// Flutter(context: shell).build(.ios(codesign: false))
+    /// let compileCheck = Flutter(context: shell).build(.ios(codesign: false))
     ///
     /// // flutter build ipa --flavor prod --export-options-plist=ExportOptions.plist
-    /// Flutter(context: shell).build(.ipa(flavor: "prod", export: .optionsPlist("ExportOptions.plist")))
+    /// let ipa = Flutter(context: shell).build(.ipa(flavor: "prod", export: .optionsPlist("ExportOptions.plist")))
     /// ```
     ///
     /// - Parameters:
@@ -180,10 +180,10 @@ public struct Flutter: RunnableCommandFamily {
     ///
     /// ```swift
     /// // Unit and widget tests with coverage
-    /// Flutter(context: shell).test(coverage: true)
+    /// let unitTests = Flutter(context: shell).test(coverage: true)
     ///
     /// // integration_test on a device, as JSON events
-    /// Flutter(context: shell).test(paths: ["integration_test"], device: "emulator-5554", machine: true)
+    /// let integrationTests = Flutter(context: shell).test(paths: ["integration_test"], device: "emulator-5554", machine: true)
     /// ```
     ///
     /// - Parameters:

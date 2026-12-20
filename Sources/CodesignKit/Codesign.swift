@@ -53,7 +53,7 @@ public enum CodesignEntitlementsFormat: String, Sendable, Equatable, Hashable, C
 /// path. Selecting an operation replaces the previous one together with its ``trailingArguments(_:)``.
 ///
 /// ```swift
-/// try await Codesign(context: shell).verify("Build/ExampleApp.app", deep: true, strict: true).run()
+/// let output = try await Codesign(context: shell).verify("Build/ExampleApp.app", deep: true, strict: true).run()
 /// ```
 public struct Codesign: RunnableCommandFamily {
     private var spec: CommandSpec

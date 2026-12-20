@@ -9,7 +9,7 @@ import Foundation
 ///
 /// ## Usage
 /// ```swift
-/// let output = try await Gradle(context: context.shell)
+/// let output = try await Gradle(context: shell)
 ///     .task(.bundleRelease)
 ///     .run()
 /// ```
@@ -154,9 +154,9 @@ public struct GradleTask: Sendable, Equatable, Hashable {
     ///
     /// ```swift
     /// // bundleFreeRelease
-    /// GradleTask.variantTask(prefix: "bundle", flavor: "free", variant: "release")
+    /// let bundle = GradleTask.variantTask(prefix: "bundle", flavor: "free", variant: "release")
     /// // testDebugUnitTest
-    /// GradleTask.variantTask(prefix: "test", variant: "debug", suffix: "UnitTest")
+    /// let unitTest = GradleTask.variantTask(prefix: "test", variant: "debug", suffix: "UnitTest")
     /// ```
     ///
     /// - Parameters:
@@ -244,7 +244,7 @@ public struct GradleTask: Sendable, Equatable, Hashable {
     /// test task (e.g. `testDebugUnitTest`) to matching test classes or methods.
     ///
     /// ```swift
-    /// GradleTask.unitTest(variant: "debug")
+    /// let task = GradleTask.unitTest(variant: "debug")
     ///     .qualified(module: "app")
     ///     .filteringTests(["com.example.FooTest.testBar"])
     /// // → :app:testDebugUnitTest --tests com.example.FooTest.testBar

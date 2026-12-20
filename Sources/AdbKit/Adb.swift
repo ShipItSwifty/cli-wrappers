@@ -16,19 +16,19 @@ internal import WrapperSupport
 /// ## Usage
 /// ```swift
 /// // Install an APK on a specific device
-/// try await Adb(context: context)
+/// let install = try await Adb(context: shell)
 ///     .device("emulator-5554")
 ///     .install(path: "./build/app-release.apk", replace: true)
 ///     .run()
 ///
 /// // Launch an activity
-/// try await Adb(context: context)
+/// let launch = try await Adb(context: shell)
 ///     .device("emulator-5554")
 ///     .amStartActivity(AdbIntent(component: "com.example.app/.MainActivity", extras: [.string("mode", "test")]))
 ///     .run()
 ///
 /// // List installed packages
-/// let output = try await Adb(context: context).pmListPackages().run()
+/// let packages = try await Adb(context: shell).pmListPackages().run()
 /// ```
 public struct Adb: RunnableCommandFamily {
     private var spec: CommandSpec
@@ -227,10 +227,10 @@ public struct Adb: RunnableCommandFamily {
     ///
     /// ```swift
     /// // Launch a component with extras and wait for it to draw
-    /// adb.amStartActivity(AdbIntent(component: "com.example.app/.MainActivity", extras: [.bool("debug", true)]), wait: true)
+    /// let launch = adb.amStartActivity(AdbIntent(component: "com.example.app/.MainActivity", extras: [.bool("debug", true)]), wait: true)
     ///
     /// // Open a URL or deep link
-    /// adb.amStartActivity(.view(url: "https://example.com/item/1"))
+    /// let deepLink = adb.amStartActivity(.view(url: "https://example.com/item/1"))
     /// ```
     ///
     /// - Parameters:

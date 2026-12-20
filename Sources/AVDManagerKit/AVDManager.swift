@@ -9,7 +9,7 @@ internal import WrapperSupport
 /// and persist when another action is selected; selecting an action replaces the previous one.
 ///
 /// ```swift
-/// try await AVDManager(context: shell)
+/// let output = try await AVDManager(context: shell)
 ///     .createAVD(name: "Pixel_8", package: "system-images;android-35;google_apis;arm64-v8a", device: "pixel_8")
 ///     .run()
 /// ```

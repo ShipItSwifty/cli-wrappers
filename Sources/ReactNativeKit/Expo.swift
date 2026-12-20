@@ -8,7 +8,7 @@ internal import WrapperSupport
 /// build. Expo has no `--non-interactive` flag; set `CI=1` in the environment to suppress prompts.
 ///
 /// ```swift
-/// try await Expo(context: shell).prebuild(platform: .ios, clean: true).env("CI", "1").run()
+/// let prebuild = try await Expo(context: shell).prebuild(platform: .ios, clean: true).env("CI", "1").run()
 /// let server = try await Expo(context: shell, runner: .pnpm).start(port: 8081).spawn()
 /// ```
 public struct Expo: RunnableCommandFamily {

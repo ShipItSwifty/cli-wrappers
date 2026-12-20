@@ -11,8 +11,8 @@ internal import WrapperSupport
 /// name, or `booted`.
 ///
 /// ```swift
-/// try await Simctl(context: shell).boot(device: udid).run()
-/// try await Simctl(context: shell)
+/// let boot = try await Simctl(context: shell).boot(device: udid).run()
+/// let launch = try await Simctl(context: shell)
 ///     .launch(device: "booted", bundleID: "com.example.app", environment: ["MODE": "test"])
 ///     .run()
 /// ```

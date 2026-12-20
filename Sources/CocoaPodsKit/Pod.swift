@@ -10,7 +10,7 @@ internal import WrapperSupport
 /// take them.
 ///
 /// ```swift
-/// try await Pod(context: shell, bundlerPath: "bundle")
+/// let output = try await Pod(context: shell, bundlerPath: "bundle")
 ///     .projectDirectory("ios")
 ///     .install(deployment: true)
 ///     .run()

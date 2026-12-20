@@ -73,8 +73,8 @@ public struct TuistCleanCategory: Sendable, Equatable, Hashable {
 /// parameters of its method.
 ///
 /// ```swift
-/// try await Tuist(context: shell).path("ExampleApp").install().run()
-/// try await Tuist(context: shell).path("ExampleApp").generate(open: false).run()
+/// let install = try await Tuist(context: shell).path("ExampleApp").install().run()
+/// let generate = try await Tuist(context: shell).path("ExampleApp").generate(open: false).run()
 /// ```
 public struct Tuist: RunnableCommandFamily {
     private var spec: CommandSpec

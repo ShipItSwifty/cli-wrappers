@@ -6,7 +6,7 @@ internal import WrapperSupport
 /// package runner.
 ///
 /// ```swift
-/// try await ReactNative(context: shell).runIOS(device: .simulator("iPhone 16"), mode: .debug).run()
+/// let app = try await ReactNative(context: shell).runIOS(device: .simulator("iPhone 16"), mode: .debug).run()
 /// let metro = try await ReactNative(context: shell, runner: .yarn).start(port: 8081).spawn()
 /// ```
 public struct ReactNative: RunnableCommandFamily {
