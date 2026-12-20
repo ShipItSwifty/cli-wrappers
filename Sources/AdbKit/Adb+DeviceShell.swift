@@ -520,22 +520,29 @@ extension Adb {
 
     // MARK: - Processes and files
 
-    /// **Mutating**: `adb shell pkill [-<signal>] <process>` — Signal a process on the device by name.
+    /// **Mutating**: `adb shell pkill [-<signal>] -- <process>` — Signal a process on the device by
+    /// name.
+    ///
+    /// `--` keeps a pattern that starts with `-` from being read as an option. The device's
+    /// `pkill` (toybox) still reads the first operand that starts with `-` as the signal, so a
+    /// pattern like that also needs a `signal`.
     ///
     /// - Parameters:
     ///   - signal: The signal to send. `nil` passes none, so `pkill` sends its default, `SIGTERM`.
-    ///   - process: The process name pattern.
+    ///   - process: The process name pattern, an extended regular expression.
     public func shellPkill(signal: AdbSignal? = nil, process: String) -> Self {
-        shellOperation(["pkill"] + (signal.map { ["-\($0.rawValue)"] } ?? []) + [process])
+        shellOperation(["pkill"] + (signal.map { ["-\($0.rawValue)"] } ?? []) + ["--", process])
     }
 
-    /// **Mutating**: `adb shell rm [-f] <path>` — Remove a file on the device.
+    /// **Mutating**: `adb shell rm [-f] -- <path>` — Remove a file on the device.
+    ///
+    /// `--` keeps a path that starts with `-` from being read as an option.
     ///
     /// - Parameters:
     ///   - path: Path on the device.
     ///   - force: Pass `-f` to ignore a missing file.
     public func removeFile(path: String, force: Bool = false) -> Self {
-        shellOperation(["rm"] + flag("-f", force) + [path])
+        shellOperation(["rm"] + flag("-f", force) + ["--", path])
     }
 
     // MARK: - Private

@@ -108,14 +108,14 @@ struct AdbTests {
             ({ @Sendable in $0.execOutScreencap() }, ["exec-out", "screencap"]),
             ({ @Sendable in $0.execOutScreencap(png: true) }, ["exec-out", "screencap", "-p"]),
             ({ @Sendable in $0.screenrecord(path: "/sdcard/demo.mp4") }, ["shell", "screenrecord", "/sdcard/demo.mp4"]),
-            ({ @Sendable in $0.shellPkill(process: "screenrecord") }, ["shell", "pkill", "screenrecord"]),
+            ({ @Sendable in $0.shellPkill(process: "screenrecord") }, ["shell", "pkill", "--", "screenrecord"]),
             (
                 { @Sendable in $0.shellPkill(signal: .interrupt, process: "screenrecord") },
-                ["shell", "pkill", "-INT", "screenrecord"]
+                ["shell", "pkill", "-INT", "--", "screenrecord"]
             ),
             (
                 { @Sendable in $0.shellPkill(signal: AdbSignal("9"), process: "screenrecord") },
-                ["shell", "pkill", "-9", "screenrecord"]
+                ["shell", "pkill", "-9", "--", "screenrecord"]
             ),
             ({ @Sendable in $0.inputKeyevent([.home]) }, ["shell", "input", "keyevent", "KEYCODE_HOME"]),
             ({ @Sendable in $0.inputKeyevent([AdbKeycode(code: 3)]) }, ["shell", "input", "keyevent", "3"]),
@@ -130,8 +130,8 @@ struct AdbTests {
             ({ @Sendable in $0.cmdUimodeNight(.yes) }, ["shell", "cmd", "uimode", "night", "yes"]),
             ({ @Sendable in $0.cmdUimodeNight(.auto) }, ["shell", "cmd", "uimode", "night", "auto"]),
             ({ @Sendable in $0.cmdUimodeNight(.customBedtime) }, ["shell", "cmd", "uimode", "night", "custom_bedtime"]),
-            ({ @Sendable in $0.removeFile(path: "/sdcard/a.png") }, ["shell", "rm", "/sdcard/a.png"]),
-            ({ @Sendable in $0.removeFile(path: "/sdcard/a.png", force: true) }, ["shell", "rm", "-f", "/sdcard/a.png"]),
+            ({ @Sendable in $0.removeFile(path: "/sdcard/a.png") }, ["shell", "rm", "--", "/sdcard/a.png"]),
+            ({ @Sendable in $0.removeFile(path: "/sdcard/a.png", force: true) }, ["shell", "rm", "-f", "--", "/sdcard/a.png"]),
             ({ @Sendable in $0.emuKill() }, ["emu", "kill"]),
             ({ @Sendable in $0.emuAVDName() }, ["emu", "avd", "name"]),
             (

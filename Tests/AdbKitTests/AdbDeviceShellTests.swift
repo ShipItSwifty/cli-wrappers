@@ -205,9 +205,15 @@ struct AdbDeviceShellTests {
             ({ @Sendable in $0.cmdUimodeCar(false) }, ["shell", "cmd", "uimode", "car", "no"]),
             ({ @Sendable in $0.cmdUimodeTime(.start, time: "22:00") }, ["shell", "cmd", "uimode", "time", "start", "22:00"]),
             ({ @Sendable in $0.cmdUimodeTime(.end, time: "06:30") }, ["shell", "cmd", "uimode", "time", "end", "06:30"]),
-            ({ @Sendable in $0.shellPkill(process: "screenrecord") }, ["shell", "pkill", "screenrecord"]),
-            ({ @Sendable in $0.shellPkill(signal: .interrupt, process: "screenrecord") }, ["shell", "pkill", "-INT", "screenrecord"]),
-            ({ @Sendable in $0.removeFile(path: "/sdcard/a.png", force: true) }, ["shell", "rm", "-f", "/sdcard/a.png"]),
+            ({ @Sendable in $0.shellPkill(process: "screenrecord") }, ["shell", "pkill", "--", "screenrecord"]),
+            (
+                { @Sendable in $0.shellPkill(signal: .interrupt, process: "screenrecord") },
+                ["shell", "pkill", "-INT", "--", "screenrecord"]
+            ),
+            ({ @Sendable in $0.shellPkill(signal: .kill, process: "-x") }, ["shell", "pkill", "-KILL", "--", "-x"]),
+            ({ @Sendable in $0.removeFile(path: "/sdcard/a.png") }, ["shell", "rm", "--", "/sdcard/a.png"]),
+            ({ @Sendable in $0.removeFile(path: "/sdcard/a.png", force: true) }, ["shell", "rm", "-f", "--", "/sdcard/a.png"]),
+            ({ @Sendable in $0.removeFile(path: "-rf", force: true) }, ["shell", "rm", "-f", "--", "-rf"]),
         ] as [(@Sendable (Adb) -> Adb, [String])]
     )
     func operations(build: @Sendable (Adb) -> Adb, expected: [String]) {
