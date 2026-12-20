@@ -19,7 +19,17 @@ The output options (`--json-output`, `--timeout`, `--quiet`, `--verbose`,
 every option value is attached to its option as one `--name=value` argument, so a value that starts
 with a dash (a device named `-Lab`, a latitude of `-33.8`) is never read as an option.
 
-Every operation that addresses a device takes `device:` as its first parameter.
+Every operation that addresses a device takes `device:` as its first parameter. The parameter after
+it is unlabeled only when it is the operation's single subject, the setting, action, or outcome the
+operation applies, and its DeviceCtlKit type already names it:
+``DeviceCtl/appearance(device:_:)``, ``DeviceCtl/biometrics(device:_:)``,
+``DeviceCtl/standby(device:_:duration:)``, ``DeviceCtl/setOrientation(device:_:)``,
+``DeviceCtl/rotate(device:_:)``, ``DeviceCtl/simulateLocationRoute(device:_:)``,
+``DeviceCtl/overrideStatusBar(device:_:)``, ``DeviceCtl/applyStatusBarPreset(device:_:)``, and
+``DeviceCtl/simulateBiometrics(device:_:)``, as in `Simctl.statusBar(device:_:)`. Every other
+parameter is labelled: a string, array, number, or Bool (`bundleID:`, `paths:`, `names:`, `url:`,
+`scenario:`, `pid:`, `enabled:`), what the operation acts on (`app:`, `domain:`), and option and
+filter values (`options:`, `filter:`, `columns:`).
 
 ``DeviceCtl/displays(device:stream:)`` has a typed result, ``DeviceCtlDisplays``, for its JSON output. The
 `--stream` form prints human-readable text instead, which it does not decode.
