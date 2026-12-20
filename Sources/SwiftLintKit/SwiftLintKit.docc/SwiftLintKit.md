@@ -4,10 +4,15 @@ Typed argv builders for `swiftlint`, which enforces Swift style and conventions.
 
 ## Overview
 
-``SwiftLint`` collects ``SwiftLintOption`` values and renders them before the paths of
-``SwiftLint/lint(_:useStdin:cachePath:noCache:enableAllRules:disableSourceKit:silenceDeprecationWarnings:)``; ``SwiftLint/version(verbose:checkForUpdates:)`` takes none of them. Paths, `--config` files, and the
-default `.swiftlint.yml` resolve against the process working directory, so set the working
-directory to lint another project.
+``SwiftLint`` collects ``SwiftLintOption`` values and renders them right after the `lint` or
+`analyze` subcommand (``SwiftLint/lint(_:useStdin:cachePath:noCache:enableAllRules:disableSourceKit:silenceDeprecationWarnings:)``,
+``SwiftLint/analyze(_:compilerLogPath:compileCommands:)``), and after the arguments of
+``SwiftLint/custom(_:)``. The subcommand's own options follow, then
+``SwiftLint/trailingArguments(_:)``, then a `--` and the paths, so a path that starts with `-`
+stays a path. The other subcommands (`baseline`, `docs`, `generate-docs`, `reporters`, `rules`,
+`version`, `help`) take none of the configured options. Paths, `--config` files, and the default
+`.swiftlint.yml` resolve against the process working directory, so set the working directory to
+lint another project.
 
 ```swift
 let report = try await SwiftLint(context: shell)
@@ -16,6 +21,9 @@ let report = try await SwiftLint(context: shell)
     .lint(["Sources"])
     .run()
 ```
+
+With ``SwiftLintOption/fix(format:)`` configured, `lint` and `analyze` correct violations and so
+**mutate** the files; ``SwiftLint/generateDocs(path:config:enablement:correctable:)`` writes files.
 
 ``SwiftLintReporter`` is open: its static members are the reporters SwiftLint documents, and its
 initializer takes any other name. ``SwiftLintOption`` has a public initializer for a flag without a
@@ -31,3 +39,4 @@ factory.
 
 - ``SwiftLintOption``
 - ``SwiftLintReporter``
+- ``SwiftLintRuleEnablement``

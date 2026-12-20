@@ -24,8 +24,9 @@ struct SwiftLintTests {
         "Every operation emits its full argv",
         arguments: [
             ({ @Sendable in $0.lint() }, ["lint"]),
-            ({ @Sendable in $0.lint(["Sources", "Tests"]) }, ["lint", "Sources", "Tests"]),
-            ({ @Sendable in $0.lint(["My Sources", "-odd.swift"]) }, ["lint", "My Sources", "-odd.swift"]),
+            ({ @Sendable in $0.lint(["Sources", "Tests"]) }, ["lint", "--", "Sources", "Tests"]),
+            ({ @Sendable in $0.lint(["My Sources", "-odd.swift"]) }, ["lint", "--", "My Sources", "-odd.swift"]),
+            ({ @Sendable in $0.analyze(["-odd.swift"]) }, ["analyze", "--", "-odd.swift"]),
             (
                 { @Sendable in
                     $0.lint(
@@ -34,13 +35,13 @@ struct SwiftLintTests {
                 },
                 [
                     "lint", "--use-stdin", "--silence-deprecation-warnings", "--cache-path", "/tmp/lint cache", "--no-cache",
-                    "--enable-all-rules", "--disable-sourcekit", "Sources",
+                    "--enable-all-rules", "--disable-sourcekit", "--", "Sources",
                 ]
             ),
             ({ @Sendable in $0.analyze() }, ["analyze"]),
             (
                 { @Sendable in $0.analyze(["Sources"], compilerLogPath: "build.log", compileCommands: "compile_commands.json") },
-                ["analyze", "--compiler-log-path", "build.log", "--compile-commands", "compile_commands.json", "Sources"]
+                ["analyze", "--compiler-log-path", "build.log", "--compile-commands", "compile_commands.json", "--", "Sources"]
             ),
             ({ @Sendable in $0.baselineReport("baseline.json") }, ["baseline", "report", "baseline.json"]),
             (
@@ -116,8 +117,8 @@ struct SwiftLintTests {
     )
     func factories(option: SwiftLintOption, expected: [String]) {
         #expect(option.arguments == expected)
-        #expect(Self.swiftlint().option(option).lint(["Sources"]).command().arguments == ["lint"] + expected + ["Sources"])
-        #expect(Self.swiftlint().option(option).analyze(["Sources"]).command().arguments == ["analyze"] + expected + ["Sources"])
+        #expect(Self.swiftlint().option(option).lint(["Sources"]).command().arguments == ["lint"] + expected + ["--", "Sources"])
+        #expect(Self.swiftlint().option(option).analyze(["Sources"]).command().arguments == ["analyze"] + expected + ["--", "Sources"])
     }
 
     @Test("Options render before the paths, in order, and repeat for a --config chain")
@@ -132,7 +133,7 @@ struct SwiftLintTests {
             .arguments
         #expect(
             arguments == [
-                "lint", "--config", ".swiftlint.yml", "--config", "Tests/.swiftlint.yml", "--strict", "--quiet", "Sources", "Tests",
+                "lint", "--config", ".swiftlint.yml", "--config", "Tests/.swiftlint.yml", "--strict", "--quiet", "--", "Sources", "Tests",
             ])
     }
 
@@ -141,7 +142,7 @@ struct SwiftLintTests {
         let configured = Self.swiftlint().option(.strict)
         #expect(configured.lint().command().arguments == ["lint", "--strict"])
         #expect(configured.analyze().command().arguments == ["analyze", "--strict"])
-        #expect(Self.swiftlint().lint(["Sources"]).option(.strict).command().arguments == ["lint", "--strict", "Sources"])
+        #expect(Self.swiftlint().lint(["Sources"]).option(.strict).command().arguments == ["lint", "--strict", "--", "Sources"])
         #expect(configured.version().command().arguments == ["version"])
         #expect(configured.version().lint().command().arguments == ["lint", "--strict"])
         #expect(configured.custom(["future"]).command().arguments == ["future", "--strict"])
@@ -163,11 +164,11 @@ struct SwiftLintTests {
         let configured = Self.swiftlint().options([.config(".swiftlint.yml"), .fix()])
         #expect(
             configured.lint(["Sources"], noCache: true).command().arguments == [
-                "lint", "--config", ".swiftlint.yml", "--fix", "--no-cache", "Sources",
+                "lint", "--config", ".swiftlint.yml", "--fix", "--no-cache", "--", "Sources",
             ])
         #expect(
             configured.analyze(["Sources"], compilerLogPath: "build.log").command().arguments == [
-                "analyze", "--config", ".swiftlint.yml", "--fix", "--compiler-log-path", "build.log", "Sources",
+                "analyze", "--config", ".swiftlint.yml", "--fix", "--compiler-log-path", "build.log", "--", "Sources",
             ])
         #expect(configured.lint(noCache: true).analyze().command().arguments == ["analyze", "--config", ".swiftlint.yml", "--fix"])
         #expect(
@@ -183,7 +184,7 @@ struct SwiftLintTests {
         #expect(Self.swiftlint().baselineReport("b.json").trailingArguments(["--x"]).analyze().command().arguments == ["analyze"])
     }
 
-    @Test("Trailing arguments come last and a second call replaces the first")
+    @Test("Trailing arguments follow the options, precede the paths' --, and a second call replaces the first")
     func trailingArguments() {
         let arguments = Self.swiftlint()
             .option(.quiet)
@@ -192,7 +193,8 @@ struct SwiftLintTests {
             .trailingArguments(["--only-rule", "two words", "-dash"])
             .command()
             .arguments
-        #expect(arguments == ["lint", "--quiet", "Sources", "--only-rule", "two words", "-dash"])
+        #expect(arguments == ["lint", "--quiet", "--only-rule", "two words", "-dash", "--", "Sources"])
+        #expect(Self.swiftlint().lint().trailingArguments(["--progress"]).command().arguments == ["lint", "--progress"])
         #expect(Self.swiftlint().version().trailingArguments([]).command().arguments == ["version"])
         #expect(
             Self.swiftlint().rules("line_length").trailingArguments(["--future"]).command().arguments == [
