@@ -1,7 +1,7 @@
 import Foundation
 
 /// The kind of component `android run --type` launches
-/// (``AndroidCLI/runApp(apks:device:activity:type:installOptions:useDeltaInstall:debug:)``).
+/// (``AndroidCLI/runApp(_:device:activity:type:installOptions:useDeltaInstall:debug:)``).
 public enum AndroidComponentType: String, Codable, Sendable, Equatable, Hashable, CaseIterable {
     /// `ACTIVITY`.
     case activity = "ACTIVITY"

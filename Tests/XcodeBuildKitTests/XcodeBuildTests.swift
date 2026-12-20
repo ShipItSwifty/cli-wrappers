@@ -204,6 +204,8 @@ struct XcodeBuildTests {
             ({ @Sendable in $0.option(.scheme("A")).clean() }, ["-scheme", "A", "clean"]),
             ({ @Sendable in $0.option(.scheme("A")).analyze() }, ["-scheme", "A", "analyze"]),
             ({ @Sendable in $0.option(.scheme("A")).docbuild() }, ["-scheme", "A", "docbuild"]),
+            ({ @Sendable in $0.option(.target("A")).install() }, ["-target", "A", "install"]),
+            ({ @Sendable in $0.option(.target("A")).installsrc() }, ["-target", "A", "installsrc"]),
             (
                 { @Sendable in $0.project("A.xcodeproj").resolvePackageDependencies() },
                 ["-project", "A.xcodeproj", "-resolvePackageDependencies"]
@@ -212,6 +214,194 @@ struct XcodeBuildTests {
     )
     func operations(build: @Sendable (XcodeBuild) -> XcodeBuild, expected: [String]) {
         #expect(build(xcodebuild()).command().arguments == expected)
+    }
+
+    // MARK: - Build actions
+
+    @Test func actionEnumerationListsEveryDocumentedActionWithItsArgument() {
+        #expect(
+            XcodeBuildAction.allCases.map(\.rawValue) == [
+                "build", "build-for-testing", "analyze", "archive", "test", "test-without-building", "docbuild", "installsrc",
+                "install", "clean",
+            ])
+    }
+
+    @Test func actionsRenderInOrderAfterBuildSettings() {
+        let arguments = xcodebuild()
+            .project("App.xcodeproj")
+            .option(.target("App"))
+            .buildSetting("DSTROOT", "/tmp/App dst")
+            .actions([.clean, .install])
+            .command()
+            .arguments
+        #expect(arguments == ["-project", "App.xcodeproj", "-target", "App", "DSTROOT=/tmp/App dst", "clean", "install"])
+        #expect(xcodebuild().actions([]).command().arguments.isEmpty)
+        #expect(xcodebuild().actions(XcodeBuildAction.allCases).command().arguments == XcodeBuildAction.allCases.map(\.rawValue))
+    }
+
+    @Test func archiveCanCleanFirstAndKeepsItsPathAfterTheOptions() {
+        let arguments = xcodebuild()
+            .option(.scheme("App"))
+            .buildSetting("SKIP_INSTALL", "NO")
+            .archive(path: "/tmp/My App.xcarchive", clean: true)
+            .command()
+            .arguments
+        #expect(arguments == ["-scheme", "App", "-archivePath", "/tmp/My App.xcarchive", "SKIP_INSTALL=NO", "clean", "archive"])
+        #expect(xcodebuild().archive(clean: true).command().arguments == ["clean", "archive"])
+    }
+
+    @Test func showBuildSettingsTakesASchemeActionAfterTheBuildSettings() {
+        let arguments = xcodebuild()
+            .workspace("App.xcworkspace")
+            .option(.scheme("App"))
+            .buildSetting("A", "1")
+            .showBuildSettings(json: true, action: .test)
+            .command()
+            .arguments
+        #expect(arguments == ["-workspace", "App.xcworkspace", "-scheme", "App", "-showBuildSettings", "-json", "A=1", "test"])
+        #expect(
+            xcodebuild().showBuildSettings(action: .buildForTesting).command().arguments == ["-showBuildSettings", "build-for-testing"])
+    }
+
+    // MARK: - Usage forms
+
+    @Test(
+        "Every inspection, localization, and component operation emits its full argv",
+        arguments: [
+            (
+                { @Sendable in $0.workspace("A.xcworkspace").option(.scheme("A")).showTestPlans() },
+                ["-workspace", "A.xcworkspace", "-scheme", "A", "-showTestPlans"]
+            ),
+            ({ @Sendable in $0.option(.scheme("A")).showTestPlans(json: true) }, ["-scheme", "A", "-showTestPlans", "-json"]),
+            ({ @Sendable in $0.option(.scheme("A")).showBuildSettingsForIndex() }, ["-scheme", "A", "-showBuildSettingsForIndex"]),
+            ({ @Sendable in $0.version(json: true) }, ["-version", "-json"]),
+            (
+                { @Sendable in $0.option(.sdk()).version(json: true) },
+                ["-version", "-sdk", "-json"]
+            ),
+            (
+                { @Sendable in $0.option(.sdk("iphonesimulator")).version(infoItem: "SDKVersion") },
+                ["-version", "-sdk", "iphonesimulator", "SDKVersion"]
+            ),
+            (
+                { @Sendable in $0.option(.sdk("iphoneos")).findExecutable("clang") },
+                ["-find-executable", "clang", "-sdk", "iphoneos"]
+            ),
+            ({ @Sendable in $0.findLibrary("libz.tbd") }, ["-find-library", "libz.tbd"]),
+            ({ @Sendable in $0.usage() }, ["-usage"]),
+            ({ @Sendable in $0.help() }, ["-help"]),
+            (
+                { @Sendable in $0.exportNotarizedApp(archivePath: "/tmp/My App.xcarchive", exportPath: "/tmp/out") },
+                ["-exportNotarizedApp", "-archivePath", "/tmp/My App.xcarchive", "-exportPath", "/tmp/out"]
+            ),
+            (
+                { @Sendable in $0.project("A.xcodeproj").exportLocalizations(localizationPath: "/tmp/loc") },
+                ["-exportLocalizations", "-localizationPath", "/tmp/loc", "-project", "A.xcodeproj"]
+            ),
+            (
+                { @Sendable in
+                    $0.project("A.xcodeproj")
+                        .exportLocalizations(
+                            localizationPath: "/tmp/loc",
+                            exportLanguages: ["zh-Hans", "es-MX"],
+                            defaultLanguage: "en",
+                            includeScreenshots: true
+                        )
+                },
+                [
+                    "-exportLocalizations", "-localizationPath", "/tmp/loc", "-defaultLanguage", "en", "-exportLanguage", "zh-Hans",
+                    "-exportLanguage", "es-MX", "-includeScreenshots", "-project", "A.xcodeproj",
+                ]
+            ),
+            (
+                { @Sendable in $0.project("A.xcodeproj").importLocalizations(localizationPath: "/tmp/fr.xliff") },
+                ["-importLocalizations", "-localizationPath", "/tmp/fr.xliff", "-project", "A.xcodeproj"]
+            ),
+            (
+                { @Sendable in $0.importLocalizations(localizationPath: "/tmp/loc", mergeImport: true) },
+                ["-importLocalizations", "-localizationPath", "/tmp/loc", "-mergeImport"]
+            ),
+            (
+                { @Sendable in $0.project("A.xcodeproj").convertProject(format: "-odd format") },
+                ["-convert-project", "-odd format", "-project", "A.xcodeproj"]
+            ),
+            ({ @Sendable in $0.license() }, ["-license"]),
+            ({ @Sendable in $0.checkFirstLaunchStatus() }, ["-checkFirstLaunchStatus"]),
+            ({ @Sendable in $0.runFirstLaunch() }, ["-runFirstLaunch"]),
+            ({ @Sendable in $0.runFirstLaunch(checkForNewerComponents: true) }, ["-runFirstLaunch", "-checkForNewerComponents"]),
+            ({ @Sendable in $0.downloadPlatform(.iOS) }, ["-downloadPlatform", "iOS"]),
+            (
+                { @Sendable in
+                    $0.downloadPlatform(.visionOS, exportPath: "/tmp/runtimes", buildVersion: "26.2", architectureVariant: .arm64)
+                },
+                ["-downloadPlatform", "visionOS", "-exportPath", "/tmp/runtimes", "-buildVersion", "26.2", "-architectureVariant", "arm64"]
+            ),
+            ({ @Sendable in $0.downloadPlatform(XcodeBuildPlatform("newOS")) }, ["-downloadPlatform", "newOS"]),
+            ({ @Sendable in $0.downloadAllPlatforms() }, ["-downloadAllPlatforms"]),
+            (
+                { @Sendable in $0.downloadAllPlatforms(exportPath: "/tmp/r", architectureVariant: .universal) },
+                ["-downloadAllPlatforms", "-exportPath", "/tmp/r", "-architectureVariant", "universal"]
+            ),
+            ({ @Sendable in $0.importPlatform(path: "/tmp/iOS Runtime.dmg") }, ["-importPlatform", "/tmp/iOS Runtime.dmg"]),
+            ({ @Sendable in $0.downloadComponent(.metalToolchain) }, ["-downloadComponent", "metaltoolchain"]),
+            (
+                { @Sendable in $0.downloadComponent(.deviceSupport, exportPath: "/tmp/c", buildVersion: "1.0") },
+                ["-downloadComponent", "devicesupport", "-exportPath", "/tmp/c", "-buildVersion", "1.0"]
+            ),
+            (
+                { @Sendable in $0.importComponent(.metalToolchain, importPath: "/tmp/Metal Toolchain.bundle") },
+                ["-importComponent", "metaltoolchain", "-importPath", "/tmp/Metal Toolchain.bundle"]
+            ),
+            ({ @Sendable in $0.deleteComponent(.metalToolchain) }, ["-deleteComponent", "metaltoolchain"]),
+            (
+                { @Sendable in $0.deleteComponent(.metalToolchain, buildVersion: "2.0") },
+                ["-deleteComponent", "metaltoolchain", "-buildVersion", "2.0"]
+            ),
+            ({ @Sendable in $0.showComponent(.deviceSupport) }, ["-showComponent", "devicesupport"]),
+            (
+                { @Sendable in $0.showComponent(XcodeBuildComponent("other"), json: true, buildVersion: "3.0") },
+                ["-showComponent", "other", "-json", "-buildVersion", "3.0"]
+            ),
+            (
+                { @Sendable in $0.prepareDeviceSupport(platform: .iOS, osVersion: "26.2") },
+                ["-prepareDeviceSupport", "-platform", "iOS", "-osVersion", "26.2"]
+            ),
+            (
+                { @Sendable in
+                    $0.prepareDeviceSupport(platform: .macOS, osVersion: "26.0", modelCode: "iMac20,1", architecture: "arm64e")
+                },
+                [
+                    "-prepareDeviceSupport", "-platform", "macOS", "-osVersion", "26.0", "-modelCode", "iMac20,1", "-architecture",
+                    "arm64e",
+                ]
+            ),
+        ] as [(@Sendable (XcodeBuild) -> XcodeBuild, [String])]
+    )
+    func usageForms(build: @Sendable (XcodeBuild) -> XcodeBuild, expected: [String]) {
+        #expect(build(xcodebuild()).command().arguments == expected)
+    }
+
+    @Test func usageFormsReplaceThePreviousOperationAndKeepConfiguration() {
+        let arguments = xcodebuild()
+            .project("App.xcodeproj")
+            .option(.scheme("App"))
+            .test()
+            .trailingArguments(["-raw"])
+            .showTestPlans(json: true)
+            .command()
+            .arguments
+        #expect(arguments == ["-project", "App.xcodeproj", "-scheme", "App", "-showTestPlans", "-json"])
+        #expect(
+            xcodebuild().downloadPlatform(.iOS).importPlatform(path: "/tmp/r.dmg").command().arguments == ["-importPlatform", "/tmp/r.dmg"])
+    }
+
+    @Test func platformAndComponentValuesMatchTheHelp() {
+        #expect(
+            [XcodeBuildPlatform.iOS, .watchOS, .tvOS, .visionOS, .macOS].map(\.rawValue) == ["iOS", "watchOS", "tvOS", "visionOS", "macOS"])
+        #expect(XcodeBuildArchitectureVariant.allCases.map(\.rawValue) == ["universal", "arm64"])
+        #expect([XcodeBuildComponent.metalToolchain, .deviceSupport].map(\.rawValue) == ["metaltoolchain", "devicesupport"])
+        #expect(XcodeBuildPlatform("iOS") == .iOS)
+        #expect(XcodeBuildComponent("x") != .metalToolchain)
     }
 
     // MARK: - Options persist, operations replace
@@ -295,10 +485,10 @@ struct XcodeBuildTests {
             .option(.scheme("App"))
             .buildSetting("A", "1")
             .test()
-            .custom(["-showTestPlans"])
+            .custom(["-newAction"])
             .command()
             .arguments
-        #expect(arguments == ["-project", "App.xcodeproj", "-scheme", "App", "A=1", "-showTestPlans"])
+        #expect(arguments == ["-project", "App.xcodeproj", "-scheme", "App", "A=1", "-newAction"])
         #expect(xcodebuild().custom([]).command().arguments.isEmpty)
         #expect(xcodebuild().custom(["install", "two words", "-dash"]).command().arguments == ["install", "two words", "-dash"])
     }
@@ -350,6 +540,72 @@ struct XcodeBuildOptionTests {
             XcodeBuildOption.onlyTesting("AppTests/LoginTests/testSuccess").arguments == ["-only-testing:AppTests/LoginTests/testSuccess"])
         #expect(XcodeBuildOption.onlyTesting(responseFile: "/tmp/tests.txt").arguments == ["-only-testing", "@/tmp/tests.txt"])
         #expect(XcodeBuildOption.skipTesting("AppTests/FlakyTests").arguments == ["-skip-testing:AppTests/FlakyTests"])
+        #expect(XcodeBuildOption.skipTesting(responseFile: "/tmp/skip list.txt").arguments == ["-skip-testing", "@/tmp/skip list.txt"])
+    }
+
+    @Test(
+        "Closed value sets render the values xcodebuild -help lists",
+        arguments: [
+            (XcodeBuildOption.collectTestDiagnostics(.onFailure), ["-collect-test-diagnostics", "on-failure"]),
+            (.collectTestDiagnostics(.never), ["-collect-test-diagnostics", "never"]),
+            (.testEnumerationStyle(.flat), ["-test-enumeration-style", "flat"]),
+            (.testEnumerationStyle(.hierarchical), ["-test-enumeration-style", "hierarchical"]),
+            (.testEnumerationFormat(.json), ["-test-enumeration-format", "json"]),
+            (.testEnumerationFormat(.text), ["-test-enumeration-format", "text"]),
+            (.packageAuthorizationProvider(.keychain), ["-packageAuthorizationProvider", "keychain"]),
+            (.packageAuthorizationProvider(.netrc), ["-packageAuthorizationProvider", "netrc"]),
+            (
+                .packageDependencySCMToRegistryTransformation(.noTransformation),
+                ["-packageDependencySCMToRegistryTransformation", "none"]
+            ),
+            (
+                .packageDependencySCMToRegistryTransformation(.useRegistryIdentityAndSources),
+                ["-packageDependencySCMToRegistryTransformation", "useRegistryIdentityAndSources"]
+            ),
+            (.packageFingerprintPolicy(.strict), ["-packageFingerprintPolicy", "strict"]),
+            (.packageSigningEntityPolicy(.warn), ["-packageSigningEntityPolicy", "warn"]),
+            (.scmProvider(.system), ["-scmProvider", "system"]),
+            (.scmProvider(.xcode), ["-scmProvider", "xcode"]),
+        ] as [(XcodeBuildOption, [String])]
+    )
+    func closedValueSets(option: XcodeBuildOption, expected: [String]) {
+        #expect(option.arguments == expected)
+    }
+
+    @Test func closedValueSetsListEveryDocumentedValue() {
+        #expect(XcodeBuildTestDiagnosticsCollection.allCases.map(\.rawValue) == ["on-failure", "never"])
+        #expect(XcodeBuildTestEnumerationStyle.allCases.map(\.rawValue) == ["hierarchical", "flat"])
+        #expect(XcodeBuildTestEnumerationFormat.allCases.map(\.rawValue) == ["text", "json"])
+        #expect(XcodeBuildPackageAuthorizationProvider.allCases.map(\.rawValue) == ["keychain", "netrc"])
+        #expect(
+            XcodeBuildPackageRegistryTransformation.allCases.map(\.rawValue) == [
+                "none", "useRegistryIdentity", "useRegistryIdentityAndSources",
+            ])
+        #expect(XcodeBuildPackagePolicy.allCases.map(\.rawValue) == ["warn", "strict"])
+        #expect(XcodeBuildSCMProvider.allCases.map(\.rawValue) == ["system", "xcode"])
+    }
+
+    @Test func destinationTestingAndProfilingOptionsRenderTheirFlags() {
+        #expect(XcodeBuildOption.disableConcurrentDestinationTesting.arguments == ["-disable-concurrent-destination-testing"])
+        #expect(XcodeBuildOption.parallelizeTestsAmongDestinations.arguments == ["-parallelize-tests-among-destinations"])
+        #expect(XcodeBuildOption.enableCodesizeProfile(true).arguments == ["-enableCodesizeProfile", "YES"])
+        #expect(XcodeBuildOption.enableCodesizeProfile(false).arguments == ["-enableCodesizeProfile", "NO"])
+        #expect(XcodeBuildOption.codesizeProfileOutputDir("/tmp/code size").arguments == ["-codesizeProfileOutputDir", "/tmp/code size"])
+        #expect(XcodeBuildOption.resultBundleVersion(3).arguments == ["-resultBundleVersion", "3"])
+        #expect(XcodeBuildOption.testEnumerationOutputPath("-").arguments == ["-test-enumeration-output-path", "-"])
+    }
+
+    @Test func userDefaultRendersOneNameEqualsValueArgument() {
+        #expect(XcodeBuildOption.userDefault("IDEPackageSupportUseBuiltinSCM", "YES").arguments == ["-IDEPackageSupportUseBuiltinSCM=YES"])
+        #expect(XcodeBuildOption.userDefault("Name", "two words").arguments == ["-Name=two words"])
+        let arguments = XcodeBuild(context: ShellContext(environment: [:]))
+            .option(.scheme("App"))
+            .option(.userDefault("Name", "1"))
+            .buildSetting("A", "1")
+            .build()
+            .command()
+            .arguments
+        #expect(arguments == ["-scheme", "App", "-Name=1", "A=1", "build"])
     }
 
     @Test(

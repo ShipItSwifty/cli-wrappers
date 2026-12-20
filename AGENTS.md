@@ -5,7 +5,7 @@ tools, physical-device tools, the Android SDK, Gradle, Flutter, React Native/Exp
 Tuist, CocoaPods, and signing tools. Built on [SwiftyShell](https://github.com/maniramezan/SwiftyShell).
 
 Consumers: [`ShipItSwifty/mobile-kits`](https://github.com/ShipItSwifty/mobile-kits) (build, devices,
-test execution), [`ShipItSwifty/shipitswifty`](https://github.com/ShipItSwifty/shipitswifty), and Amoo.
+test execution) and [`ShipItSwifty/shipitswifty`](https://github.com/ShipItSwifty/shipitswifty).
 
 ## Layout
 
@@ -16,6 +16,10 @@ test execution), [`ShipItSwifty/shipitswifty`](https://github.com/ShipItSwifty/s
   or test name: `swift test --filter AdbTests`.
 - `Sources/WrapperSupport/` (internal, not a product): `CommandSpec`, argv helpers, Android SDK
   binary lookup.
+- Every wrapper has a DocC catalog, `Sources/<Tool>Kit/<Tool>Kit.docc/<Tool>Kit.md`, and a README row.
+  Every Swift sample in the README, a catalog, or a doc comment is copied into
+  `Tests/DocumentationSnippetTests/`, which the test build compiles; `DocumentationSnippetTests`
+  fails when a sample is missing there or a wrapper lacks its catalog or README row.
 - Wrappers build argv and may include typed decoders for the tool's own structured output. They do not
   run processes beyond building the command, and they add no retries, workflow defaults, error
   mapping, or logging.
@@ -29,12 +33,23 @@ swift format lint --recursive --strict --configuration .swift-format Sources Tes
 swift format --in-place --recursive --configuration .swift-format Sources Tests Package.swift
 ```
 
-Run the format lint after the final edit. Linux CI builds and tests everything (Swift 6.2 and
+The DocC site builds like the `docs.yml` job, which fails on any DocC warning:
+
+```bash
+CLI_WRAPPERS_DOCS=1 swift package --allow-writing-to-directory ./docs-output generate-documentation \
+  --enable-experimental-combined-documentation --target AdbKit --target XcrunKit \
+  --disable-indexing --output-path ./docs-output --warnings-as-errors
+```
+
+Pass one `--target` per wrapper (the job derives them from `swift package dump-package`). Run the
+format lint after the final edit. Linux CI builds and tests everything (Swift 6.2 and
 latest); no `#if os(macOS)` around argv construction.
 
 ## Conventions
 
 - Swift tools 6.2, Swift 6 language mode, `Sendable` public types, Swift Testing.
+- Every public declaration has a doc comment (swift-format's `AllPublicDeclarationsHaveDocumentation`),
+  and a `- Parameters:` list names every parameter once it names one.
 - Bare SemVer tags (`0.1.0`), no `v` prefix. Pre-1.0, minor releases may change APIs.
   Use a next-minor version requirement in consumer examples.
 - No `CHANGELOG.md`; release notes go in GitHub Releases.
