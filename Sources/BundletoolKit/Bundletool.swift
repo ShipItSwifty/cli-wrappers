@@ -2,25 +2,19 @@ import Foundation
 import SwiftyShell
 internal import WrapperSupport
 
-/// A fluent wrapper for `bundletool` — the tool for manipulating Android App Bundles.
+/// A fluent wrapper for `bundletool`, the tool for working with Android App Bundles (AABs).
 ///
-/// `bundletool` is a command-line tool from Google for working with Android App Bundles (AABs).
-/// It is distributed as a JAR and invoked via `java -jar bundletool.jar`.
+/// `bundletool` ships as a JAR run with `java -jar bundletool.jar`, or as a native `bundletool`
+/// launcher (for example from Homebrew).
 ///
 /// ## Usage
 /// ```swift
-/// // Build APK set from AAB for a connected device
-/// let output = try await Bundletool(context: context.shell)
-///     .buildApks(
-///         bundle: "./build/app-release.aab",
-///         output: "./build/app.apks",
-///         connectedDevice: true
-///     )
+/// // Build an APK set for the connected device, then install it
+/// try await Bundletool(context: shell)
+///     .buildApks(bundle: "build/app-release.aab", output: "build/app.apks", mode: .connectedDevice())
 ///     .run()
+/// try await Bundletool(context: shell).installApks(apks: "build/app.apks", device: "emulator-5554").run()
 /// ```
-///
-/// - Note: Set `BUNDLETOOL_JAR` or pass `jarPath` to specify the JAR location.
-///   The default fallback is `bundletool` on PATH (if installed as a native binary on macOS via Homebrew).
 public struct Bundletool: RunnableCommandFamily {
     private var spec: CommandSpec
 
@@ -35,17 +29,21 @@ public struct Bundletool: RunnableCommandFamily {
     /// context's environment, so ``command()`` stays a pure function of the value.
     ///
     /// - Parameters:
-    ///   - context: Shell execution context.
-    ///   - jarPath: Explicit path to `bundletool.jar`. Defaults to `BUNDLETOOL_JAR` from the
-    ///     context's environment; when neither is set the `bundletool` executable is used.
+    ///   - context: The shell context that supplies the executor, environment, and search paths
+    ///     used at runtime.
     ///   - executablePath: The native `bundletool` executable, used when no JAR is configured.
+    ///   - jarPath: Path to `bundletool.jar`, run as `java -jar <jarPath>`. `nil` uses
+    ///     `BUNDLETOOL_JAR` from the context's environment; when neither is set, `executablePath`
+    ///     runs.
+    ///   - javaPath: The `java` executable that runs the JAR.
     public init(
-        context: ShellContext = .init(),
+        context: ShellContext = ShellContext(),
+        executablePath: String = "bundletool",
         jarPath: String? = nil,
-        executablePath: String = "bundletool"
+        javaPath: String = "java"
     ) {
         if let jar = jarPath ?? Self.jarPath(environment: context.environment) {
-            self.spec = CommandSpec(executable: "java", prefix: ["-jar", jar], context: context)
+            self.spec = CommandSpec(executable: javaPath, prefix: ["-jar", jar], context: context)
         } else {
             self.spec = CommandSpec(executable: executablePath, context: context)
         }
@@ -63,117 +61,98 @@ public struct Bundletool: RunnableCommandFamily {
         modified(self) { $0.spec.config = update($0.spec.config) }
     }
 
-    /// Redirects stdout.
+    /// Redirects stdout for the built `bundletool` command.
     public func settingStdoutDestination(_ destination: OutputDestination) -> Self {
         modified(self) { $0.spec.stdout = destination }
     }
 
-    /// Redirects stderr.
+    /// Redirects stderr for the built `bundletool` command.
     public func settingStderrDestination(_ destination: OutputDestination) -> Self {
         modified(self) { $0.spec.stderr = destination }
     }
 
-    /// Builds the raw command.
+    /// Builds the raw `bundletool` (or `java -jar bundletool.jar`) command. Pure: launches nothing.
     public func command() -> Command {
         spec.command()
     }
 
-    // MARK: - Subcommands
+    // MARK: - Escape hatches
 
-    /// `bundletool build-apks` — Build an APK set from an AAB.
+    /// Selects an operation this wrapper does not model. `arguments` replace the current operation.
+    public func custom(_ arguments: [String]) -> Self {
+        operation(arguments)
+    }
+
+    /// Sets raw arguments placed after the selected operation's own, replacing earlier ones, for a
+    /// flag this wrapper does not model (`--adb=<path>`, `--modules=<list>`, …). Selecting another
+    /// operation drops them.
+    public func trailingArguments(_ arguments: [String]) -> Self {
+        modified(self) { $0.spec.trailingArguments = arguments }
+    }
+
+    // MARK: - Operations
+
+    /// `bundletool build-apks --bundle=<aab> --output=<apks> [options]` — Build an APK set from an AAB.
     ///
-    /// Passwords given as `String` are passed on the command line (`pass:<value>`), where other
-    /// local users can read them from the process list. On shared machines prefer
-    /// ``buildApks(bundle:output:signing:connectedDevice:mode:overwrite:)`` with
-    /// ``BundletoolPassword/file(_:)``.
+    /// ```swift
+    /// // Universal APK for sideloading; the keystore password is read from a file, not argv.
+    /// Bundletool(context: shell).buildApks(
+    ///     bundle: "app-release.aab",
+    ///     output: "app.apks",
+    ///     mode: .universal,
+    ///     signing: BundletoolSigning(keystorePath: "release.jks", keyAlias: "upload", keystorePassword: .file("ks-pass.txt")),
+    ///     overwrite: true
+    /// )
+    /// ```
     ///
     /// - Parameters:
     ///   - bundle: Path to the `.aab` file.
     ///   - output: Path for the output `.apks` archive.
-    ///   - keystorePath: Keystore for signing the APKs (optional if the bundle is already signed).
-    ///   - keystorePassword: Keystore password.
-    ///   - keyAlias: Key alias in the keystore.
-    ///   - keyPassword: Key password.
-    ///   - connectedDevice: Generate APKs optimized for the currently connected device.
-    ///   - mode: APK generation mode (`--mode=`). `nil` uses bundletool's default (split APKs).
+    ///   - mode: Which APKs to generate. The default, ``BundletoolBuildMode/default``, passes nothing.
+    ///   - signing: Keystore signing. `nil` lets bundletool use the debug keystore when it exists.
+    ///     A ``BundletoolPassword/plain(_:)`` password is visible to other local users in the
+    ///     process list; prefer ``BundletoolPassword/file(_:)`` or leave it `nil` to be prompted.
     ///   - overwrite: Pass `--overwrite` to replace an existing output file.
+    ///   - localTesting: Pass `--local-testing` to build the set in local testing mode.
     public func buildApks(
         bundle: String,
         output: String,
-        keystorePath: String? = nil,
-        keystorePassword: String? = nil,
-        keyAlias: String? = nil,
-        keyPassword: String? = nil,
-        connectedDevice: Bool = false,
-        mode: BundletoolBuildMode? = nil,
-        overwrite: Bool = false
+        mode: BundletoolBuildMode = .default,
+        signing: BundletoolSigning? = nil,
+        overwrite: Bool = false,
+        localTesting: Bool = false
     ) -> Self {
-        var args = [
-            "build-apks",
-            "--bundle=\(bundle)",
-            "--output=\(output)",
-        ]
-        if let ks = keystorePath { args.append("--ks=\(ks)") }
-        if let ksPw = keystorePassword { args.append("--ks-pass=\(BundletoolPassword.plain(ksPw).argumentValue)") }
-        if let alias = keyAlias { args.append("--ks-key-alias=\(alias)") }
-        if let keyPw = keyPassword { args.append("--key-pass=\(BundletoolPassword.plain(keyPw).argumentValue)") }
-        if connectedDevice { args.append("--connected-device") }
-        if let mode { args.append("--mode=\(mode.rawValue)") }
-        if overwrite { args.append("--overwrite") }
-        return operation(args)
+        var args = ArgumentList(["build-apks", "--bundle=\(bundle)", "--output=\(output)"])
+        args.append(contentsOf: mode.arguments)
+        args.append(contentsOf: signing?.arguments ?? [])
+        args.flag("--overwrite", overwrite)
+        args.flag("--local-testing", localTesting)
+        return operation(args.arguments)
     }
 
-    /// `bundletool build-apks` — Build a signed APK set from an AAB using typed password sources.
-    ///
-    /// ```swift
-    /// // Universal APK for QA sideloading; passwords read from files, not visible in `ps`.
-    /// let output = try await Bundletool(context: shell)
-    ///     .buildApks(
-    ///         bundle: "app-release.aab",
-    ///         output: "app.apks",
-    ///         signing: .init(
-    ///             keystorePath: "release.jks",
-    ///             keystorePassword: .file("/run/secrets/ks-pass"),
-    ///             keyAlias: "upload"
-    ///         ),
-    ///         mode: .universal,
-    ///         overwrite: true
-    ///     )
-    ///     .run()
-    /// ```
-    public func buildApks(
-        bundle: String,
-        output: String,
-        signing: BundletoolSigning,
-        connectedDevice: Bool = false,
-        mode: BundletoolBuildMode? = nil,
-        overwrite: Bool = false
-    ) -> Self {
-        var args = [
-            "build-apks",
-            "--bundle=\(bundle)",
-            "--output=\(output)",
-            "--ks=\(signing.keystorePath)",
-            "--ks-pass=\(signing.keystorePassword.argumentValue)",
-            "--ks-key-alias=\(signing.keyAlias)",
-        ]
-        if let keyPassword = signing.keyPassword { args.append("--key-pass=\(keyPassword.argumentValue)") }
-        if connectedDevice { args.append("--connected-device") }
-        if let mode { args.append("--mode=\(mode.rawValue)") }
-        if overwrite { args.append("--overwrite") }
-        return operation(args)
-    }
-
-    /// `bundletool install-apks --apks=<path> [--device-id=<serial>]` — Install an APK set on a
+    /// **Mutating**: `bundletool install-apks --apks=<path> [options]` — Install an APK set on a
     /// connected device.
     ///
     /// - Parameters:
     ///   - apks: Path to the `.apks` archive.
-    ///   - deviceID: Target device serial when several devices are connected.
-    public func installApks(apks: String, deviceID: String? = nil) -> Self {
-        var args = ["install-apks", "--apks=\(apks)"]
-        if let deviceID { args.append("--device-id=\(deviceID)") }
-        return operation(args)
+    ///   - device: Pass `--device-id` with the target device serial when several are connected.
+    ///   - allowDowngrade: Pass `--allow-downgrade` to install over a newer version.
+    ///   - allowTestOnly: Pass `--allow-test-only` to install `android:testOnly` APKs.
+    ///   - grantRuntimePermissions: Pass `--grant-runtime-permissions` to grant every runtime
+    ///     permission at install.
+    public func installApks(
+        apks: String,
+        device: String? = nil,
+        allowDowngrade: Bool = false,
+        allowTestOnly: Bool = false,
+        grantRuntimePermissions: Bool = false
+    ) -> Self {
+        var args = ArgumentList(["install-apks", "--apks=\(apks)"])
+        args.equalsOption("--device-id", device)
+        args.flag("--allow-downgrade", allowDowngrade)
+        args.flag("--allow-test-only", allowTestOnly)
+        args.flag("--grant-runtime-permissions", grantRuntimePermissions)
+        return operation(args.arguments)
     }
 
     /// `bundletool validate --bundle=<path>` — Validate an AAB file.
@@ -181,26 +160,49 @@ public struct Bundletool: RunnableCommandFamily {
         operation(["validate", "--bundle=\(bundle)"])
     }
 
-    /// `bundletool get-device-spec --output=<path>` — Write the connected device spec to a JSON file.
-    public func getDeviceSpec(output: String) -> Self {
-        operation(["get-device-spec", "--output=\(output)"])
+    /// `bundletool get-device-spec --output=<path> [--device-id=<serial>] [--overwrite]` — Write a
+    /// connected device's spec to a JSON file.
+    ///
+    /// - Parameters:
+    ///   - output: Path for the device spec JSON.
+    ///   - device: Pass `--device-id` with the device serial when several are connected.
+    ///   - overwrite: Pass `--overwrite` to replace an existing output file.
+    public func getDeviceSpec(output: String, device: String? = nil, overwrite: Bool = false) -> Self {
+        var args = ArgumentList(["get-device-spec", "--output=\(output)"])
+        args.equalsOption("--device-id", device)
+        args.flag("--overwrite", overwrite)
+        return operation(args.arguments)
     }
 
-    /// `bundletool get-size total --apks=<path>` — Estimate download size for an APK set.
-    public func getSize(apks: String) -> Self {
-        operation(["get-size", "total", "--apks=\(apks)"])
+    /// `bundletool get-size total --apks=<path> [options]` — Estimate the download size of an APK set.
+    ///
+    /// - Parameters:
+    ///   - apks: Path to the `.apks` archive.
+    ///   - deviceSpec: Pass `--device-spec` with a device spec JSON to size for that device.
+    ///   - humanReadableSizes: Pass `--human-readable-sizes` to print sizes in KB/MB instead of bytes.
+    public func getSize(apks: String, deviceSpec: String? = nil, humanReadableSizes: Bool = false) -> Self {
+        var args = ArgumentList(["get-size", "total", "--apks=\(apks)"])
+        args.equalsOption("--device-spec", deviceSpec)
+        args.flag("--human-readable-sizes", humanReadableSizes)
+        return operation(args.arguments)
+    }
+
+    /// `bundletool version` — Report the bundletool version.
+    public func version() -> Self {
+        operation(["version"])
     }
 
     // MARK: - Private
 
     private func operation(_ values: [String]) -> Self {
-        modified(self) { $0.spec.arguments = values }
+        modified(self) { $0.spec.select(values) }
     }
 }
 
-/// A keystore or key password source for ``Bundletool``.
+/// A keystore or key password source for ``BundletoolSigning``.
 public enum BundletoolPassword: Sendable, Equatable, Hashable {
-    /// The password itself, passed as `pass:<value>`. Visible to other users via the process list.
+    /// The password itself, passed as `pass:<value>`. Other local users can read it from the
+    /// process list.
     case plain(String)
     /// A file whose first line is the password, passed as `file:<path>`.
     case file(String)
@@ -214,35 +216,83 @@ public enum BundletoolPassword: Sendable, Equatable, Hashable {
     }
 }
 
-/// Keystore signing configuration for ``Bundletool/buildApks(bundle:output:signing:connectedDevice:mode:overwrite:)``.
+/// Keystore signing for ``Bundletool/buildApks(bundle:output:mode:signing:overwrite:localTesting:)``.
 public struct BundletoolSigning: Sendable, Equatable, Hashable {
     /// Path to the keystore (`--ks`).
     public var keystorePath: String
-    /// Keystore password source (`--ks-pass`).
-    public var keystorePassword: BundletoolPassword
-    /// Key alias in the keystore (`--ks-key-alias`).
+    /// Alias of the signing key (`--ks-key-alias`). bundletool requires it with `--ks`.
     public var keyAlias: String
-    /// Key password source (`--key-pass`). `nil` means the key shares the keystore password.
+    /// Keystore password source (`--ks-pass`). `nil` makes bundletool prompt for it on stdin.
+    public var keystorePassword: BundletoolPassword?
+    /// Key password source (`--key-pass`). `nil` makes bundletool try the keystore password, then
+    /// prompt.
     public var keyPassword: BundletoolPassword?
 
-    public init(keystorePath: String, keystorePassword: BundletoolPassword, keyAlias: String, keyPassword: BundletoolPassword? = nil) {
+    /// Creates a signing configuration.
+    public init(
+        keystorePath: String,
+        keyAlias: String,
+        keystorePassword: BundletoolPassword? = nil,
+        keyPassword: BundletoolPassword? = nil
+    ) {
         self.keystorePath = keystorePath
-        self.keystorePassword = keystorePassword
         self.keyAlias = keyAlias
+        self.keystorePassword = keystorePassword
         self.keyPassword = keyPassword
+    }
+
+    /// The `--ks`, `--ks-pass`, `--ks-key-alias`, and `--key-pass` arguments this configuration renders.
+    public var arguments: [String] {
+        var args = ArgumentList(["--ks=\(keystorePath)"])
+        args.equalsOption("--ks-pass", keystorePassword?.argumentValue)
+        args.append("--ks-key-alias=\(keyAlias)")
+        args.equalsOption("--key-pass", keyPassword?.argumentValue)
+        return args.arguments
     }
 }
 
-/// The APK generation mode for `bundletool build-apks --mode=<mode>`.
-public enum BundletoolBuildMode: String, Sendable, Equatable, Hashable, CaseIterable {
-    /// Split APKs per device configuration (bundletool's default).
+/// Which APKs `bundletool build-apks` generates.
+///
+/// Device targeting is part of the mode because bundletool only accepts it with some modes:
+/// `--connected-device` with the default mode, and `--device-spec` with the default mode or (where
+/// it is required) `system`.
+public enum BundletoolBuildMode: Sendable, Equatable, Hashable {
+    /// Split, standalone, and instant APKs for every device: bundletool's default, passes nothing.
     case `default`
-    /// A single universal APK containing every configuration — handy for QA sideloading.
+    /// APKs optimized for the connected device: `--connected-device [--device-id=<serial>]`.
+    case connectedDevice(device: String? = nil)
+    /// APKs optimized for a spec written by `get-device-spec`: `--device-spec=<path>`.
+    case deviceSpec(String)
+    /// A single universal APK: `--mode=universal`.
     case universal
-    /// Standalone APKs for pre-Lollipop devices without split support.
-    case system
-    /// APKs for instant-app delivery.
+    /// APKs for a system image: `--mode=system --device-spec=<path>`.
+    case system(deviceSpec: String)
+    /// `--mode=persistent`.
+    case persistent
+    /// APKs for instant-app delivery: `--mode=instant`.
     case instant
-    /// APKs for archived (Play-archived) apps.
+    /// The archived APK: `--mode=archive`.
     case archive
+
+    /// The arguments this mode renders.
+    public var arguments: [String] {
+        switch self {
+        case .default:
+            []
+        case .connectedDevice(let device):
+            ["--connected-device"] + equalsOption("--device-id", device)
+        case .deviceSpec(let path):
+            ["--device-spec=\(path)"]
+        case .universal:
+            ["--mode=universal"]
+        case .system(let deviceSpec):
+            ["--mode=system", "--device-spec=\(deviceSpec)"]
+        case .persistent:
+            ["--mode=persistent"]
+        case .instant:
+            ["--mode=instant"]
+        case .archive:
+            ["--mode=archive"]
+        }
+    }
 }
