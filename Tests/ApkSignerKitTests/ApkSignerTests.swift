@@ -9,7 +9,7 @@ struct ApkSignerTests {
         ApkSigner(context: ShellContext(environment: [:]), executablePath: "apksigner")
     }
 
-    private static let keyStore = ApkSignerKey.keyStore(path: "release.jks")
+    private static let keystore = ApkSignerKey.keystore(path: "release.jks")
 
     // MARK: - Executable
 
@@ -54,11 +54,11 @@ struct ApkSignerTests {
     @Test(
         "Every operation emits its full argv",
         arguments: [
-            ({ @Sendable in $0.sign("app.apk", signer: Self.keyStore) }, ["sign", "--ks", "release.jks", "app.apk"]),
+            ({ @Sendable in $0.sign("app.apk", signer: Self.keystore) }, ["sign", "--ks", "release.jks", "app.apk"]),
             (
                 { @Sendable in
                     $0.sign(
-                        "app.apk", signer: Self.keyStore, out: "signed.apk",
+                        "app.apk", signer: Self.keystore, out: "signed.apk",
                         options: [.v1SigningEnabled(false), .v4SigningEnabled(true), .minSDKVersion(24), .alignFileSize])
                 },
                 [
@@ -89,10 +89,10 @@ struct ApkSignerTests {
     @Test(
         "Signers render their key and certificate flags",
         arguments: [
-            (ApkSignerKey.keyStore(path: "release.jks"), ["--ks", "release.jks"]),
+            (ApkSignerKey.keystore(path: "release.jks"), ["--ks", "release.jks"]),
             (
-                ApkSignerKey.keyStore(
-                    path: "/keys/Example Keys/release.jks", alias: "upload", password: .environment("KS_PASS"),
+                ApkSignerKey.keystore(
+                    path: "/keys/Example Keys/release.jks", keyAlias: "upload", keystorePassword: .environment("KS_PASS"),
                     keyPassword: .file("/secure/key-pass.txt"), type: "PKCS12"),
                 [
                     "--ks", "/keys/Example Keys/release.jks", "--ks-key-alias", "upload", "--ks-pass", "env:KS_PASS", "--key-pass",
@@ -163,7 +163,7 @@ struct ApkSignerTests {
                 "verify", "-v", "-Werr", "--in", "x", "--", "-app.apk",
             ])
         #expect(
-            Self.signer().sign("-app.apk", signer: Self.keyStore).command().arguments == [
+            Self.signer().sign("-app.apk", signer: Self.keystore).command().arguments == [
                 "sign", "--ks", "release.jks", "--", "-app.apk",
             ])
     }
@@ -171,7 +171,7 @@ struct ApkSignerTests {
     @Test("Selecting another operation drops the previous one, its APK, and its trailing arguments")
     func operationsReplace() {
         #expect(
-            Self.signer().sign("a.apk", signer: Self.keyStore, out: "b.apk").verify("c.apk").command().arguments == ["verify", "c.apk"])
+            Self.signer().sign("a.apk", signer: Self.keystore, out: "b.apk").verify("c.apk").command().arguments == ["verify", "c.apk"])
         #expect(Self.signer().verify("a.apk").trailingArguments(["--in", "x"]).version().command().arguments == ["version"])
     }
 
@@ -181,7 +181,7 @@ struct ApkSignerTests {
     func verbose() {
         #expect(Self.signer().verbose().verify("app.apk").command().arguments == ["verify", "-v", "app.apk"])
         #expect(
-            Self.signer().sign("app.apk", signer: Self.keyStore).verbose().command().arguments == [
+            Self.signer().sign("app.apk", signer: Self.keystore).verbose().command().arguments == [
                 "sign", "-v", "--ks", "release.jks", "app.apk",
             ])
         #expect(Self.signer().verbose().version().verify("app.apk").command().arguments == ["verify", "-v", "app.apk"])
@@ -212,7 +212,7 @@ struct ApkSignerTests {
     @Test("trailingArguments go before the APK and replace earlier ones")
     func trailingArguments() {
         #expect(
-            Self.signer().sign("app.apk", signer: Self.keyStore).trailingArguments(["--next-signer", "--ks", "second.jks"]).command()
+            Self.signer().sign("app.apk", signer: Self.keystore).trailingArguments(["--next-signer", "--ks", "second.jks"]).command()
                 .arguments == ["sign", "--ks", "release.jks", "--next-signer", "--ks", "second.jks", "app.apk"])
         #expect(
             Self.signer().verify("app.apk").trailingArguments(["-a"]).trailingArguments(["-b"]).command().arguments == [
@@ -225,7 +225,7 @@ struct ApkSignerTests {
     @Test("An empty options list adds nothing")
     func emptyOptions() {
         #expect(
-            Self.signer().sign("app.apk", signer: Self.keyStore, options: []).command().arguments == [
+            Self.signer().sign("app.apk", signer: Self.keystore, options: []).command().arguments == [
                 "sign", "--ks", "release.jks", "app.apk",
             ])
     }

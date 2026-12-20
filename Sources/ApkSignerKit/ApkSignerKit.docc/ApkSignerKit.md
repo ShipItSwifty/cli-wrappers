@@ -18,7 +18,7 @@ always comes last, after `--` when its path starts with `-`.
 let signed = try await ApkSigner(context: shell, buildToolsVersion: "37.0.0")
     .sign(
         "app-release-unsigned.apk",
-        signer: .keyStore(path: "release.jks", alias: "upload", password: .environment("KS_PASS")),
+        signer: .keystore(path: "release.jks", keyAlias: "upload", keystorePassword: .environment("KS_PASS")),
         out: "app-release.apk"
     )
     .run()
