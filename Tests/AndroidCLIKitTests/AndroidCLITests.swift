@@ -71,7 +71,8 @@ struct AndroidCLITests {
         arguments: [
             ({ @Sendable in $0.version() }, ["--version"]),
             ({ @Sendable in $0.help() }, ["help"]),
-            ({ @Sendable in $0.help(command: ["emulator", "start"]) }, ["help", "emulator", "start"]),
+            ({ @Sendable in $0.help("emulator") }, ["help", "emulator"]),
+            ({ @Sendable in $0.custom(["emulator", "start", "--help"]) }, ["emulator", "start", "--help"]),
             ({ @Sendable in $0.update() }, ["update"]),
             ({ @Sendable in $0.create() }, ["create"]),
             (

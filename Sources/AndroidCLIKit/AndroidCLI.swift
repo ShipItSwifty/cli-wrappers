@@ -146,9 +146,16 @@ public struct AndroidCLI: RunnableCommandFamily {
         operation(["--version"])
     }
 
-    /// `android help [command…]` — Show help for a command.
-    public func help(command: [String] = []) -> Self {
-        operation(["help"] + command)
+    /// `android help [<command>]` — Show help for the tool or one top-level command.
+    ///
+    /// `android help` takes a single command name: it rejects a subcommand such as
+    /// `help emulator start`, so for a subcommand's help use
+    /// `custom(["emulator", "start", "--help"])`.
+    ///
+    /// - Parameter command: The top-level command to describe, e.g. `emulator`, or `nil` for the
+    ///   tool's overview.
+    public func help(_ command: String? = nil) -> Self {
+        operation(["help"] + [command].compactMap(\.self))
     }
 
     /// **Mutating**: `android update [--url=<url>]` — Update Android CLI itself.
