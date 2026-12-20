@@ -20,6 +20,7 @@ Import only the tools you drive. Each one is its own library product:
 | | `DeviceCtlKit` | `xcrun devicectl` (physical devices and, from Xcode 27, simulators): every `device`, `list`, `manage`, and `diagnose` command |
 | | `XcodeMCPKit` | `xcrun mcpbridge` (and `xcrun agent`), `xcrun mcp-server`, `xcrun lldb-mcp` |
 | | `IProxyKit` | `iproxy` (USB port forwarding to iOS devices) |
+| | `XCTraceKit` | `xcrun xctrace` (Instruments traces: record, export, show, triage) |
 | | `XcodeGenKit` / `TuistCLIKit` | `xcodegen`, `tuist` |
 | | `SwiftLintKit` | `swiftlint` |
 | | `XCStringsToolKit` | `xcrun xcstringstool` (string catalogs: compile, sync, extract, symbols) |
