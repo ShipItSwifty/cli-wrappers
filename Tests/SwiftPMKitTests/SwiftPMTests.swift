@@ -48,13 +48,13 @@ struct SwiftPMTests {
                 { @Sendable in
                     $0.test(
                         parallel: .enabled(workers: 1), maximumRepetitions: 5, repeatUntil: .fail, eventStreamOutputPath: "events.jsonl",
-                        eventStreamVersion: 0, xunitOutput: "xctest.xml", attachmentsPath: "attachments dir", codeCoverage: true,
+                        eventStreamVersion: "6.3", xunitOutput: "xctest.xml", attachmentsPath: "attachments dir", codeCoverage: true,
                         testableImports: false,
                         xctest: false, swiftTesting: true, skipBuild: true, filter: ["Suite/test", "Other"], skip: ["Integration"])
                 },
                 [
                     "test", "--parallel", "--num-workers", "1", "--maximum-repetitions", "5", "--repeat-until", "fail",
-                    "--event-stream-output-path", "events.jsonl", "--event-stream-version", "0", "--xunit-output", "xctest.xml",
+                    "--event-stream-output-path", "events.jsonl", "--event-stream-version", "6.3", "--xunit-output", "xctest.xml",
                     "--attachments-path", "attachments dir",
                     "--enable-code-coverage", "--disable-testable-imports", "--disable-xctest", "--enable-swift-testing", "--skip-build",
                     "--filter", "Suite/test", "--filter", "Other", "--skip", "Integration",

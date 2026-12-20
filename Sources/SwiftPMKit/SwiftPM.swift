@@ -146,9 +146,9 @@ public struct SwiftPM: RunnableCommandFamily {
     ///     (`--repeat-until`).
     ///   - eventStreamOutputPath: Write the newline-delimited JSON event stream here
     ///     (`--event-stream-output-path`).
-    ///   - eventStreamVersion: The schema version of the event stream (`--event-stream-version`,
-    ///     which `swift test --help` hides and lists only under `--help-hidden`); `nil` keeps the
-    ///     tool's default.
+    ///   - eventStreamVersion: The schema version of the event stream, such as `"0"` or `"6.3"`
+    ///     (`--event-stream-version`, which `swift test --help` hides and lists only under
+    ///     `--help-hidden`); `nil` keeps the tool's default.
     ///   - xunitOutput: Write the XCTest JUnit report here (`--xunit-output`).
     ///   - attachmentsPath: Write Swift Testing attachments here (`--attachments-path`); the
     ///     directory must exist.
@@ -169,7 +169,7 @@ public struct SwiftPM: RunnableCommandFamily {
         maximumRepetitions: Int? = nil,
         repeatUntil: SwiftPMRepeatCondition? = nil,
         eventStreamOutputPath: String? = nil,
-        eventStreamVersion: Int? = nil,
+        eventStreamVersion: String? = nil,
         xunitOutput: String? = nil,
         attachmentsPath: String? = nil,
         codeCoverage: Bool? = nil,
