@@ -6,13 +6,22 @@ import XcrunKit
 /// A typed wrapper for `llvm-cov`, which reports source-based code coverage from an instrumented
 /// binary and its `.profdata`.
 ///
+/// Configure ``LLVMCovOption`` values with ``option(_:)`` or ``options(_:)`` and select
+/// ``report(binary:instrumentProfile:sources:)``, ``show(binary:instrumentProfile:sources:)``, or
+/// ``export(binary:instrumentProfile:sources:format:summaryOnly:)``. Options stay configured when
+/// another of those subcommands is selected, in either call order, and render after the
+/// subcommand's own flags and before the binary.
+///
 /// ```swift
 /// let lcov = try await LLVMCov(context: shell)
+///     .options([.ignoreFilenameRegex("Tests/"), .pathEquivalence(from: "/ci/src", to: "/src")])
 ///     .export(binary: "App", instrumentProfile: "default.profdata", format: .lcov)
 ///     .run()
 /// ```
 public struct LLVMCov: RunnableCommandFamily {
     private var spec: CommandSpec
+    private var operation: Operation?
+    private var options: [LLVMCovOption] = []
 
     /// The shell context used when running this command family.
     public var context: ShellContext { spec.config.context }
@@ -40,69 +49,116 @@ public struct LLVMCov: RunnableCommandFamily {
         modified(self) { $0.spec.stderr = destination }
     }
 
+    // MARK: - Options
+
+    /// Appends an option shared by `report`, `show`, and `export`. Options render in the order they
+    /// were added; an option added twice renders twice, as repeatable options such as `-object=`
+    /// and `-ignore-filename-regex=` need.
+    public func option(_ option: LLVMCovOption) -> Self {
+        modified(self) { $0.options.append(option) }
+    }
+
+    /// Appends several options shared by `report`, `show`, and `export`, in order.
+    public func options(_ values: [LLVMCovOption]) -> Self {
+        modified(self) { $0.options += values }
+    }
+
     // MARK: - Operations
 
-    /// `llvm-cov report [-instr-profile=<path>] <binary>`: a coverage summary per file.
+    /// `llvm-cov report [-instr-profile=<path>] [<options>] <binary> [<sources>…]`: a coverage
+    /// summary per file.
     ///
     /// - Parameters:
     ///   - binary: The instrumented executable or object file.
     ///   - instrumentProfile: The `.profdata` file from an instrumented run.
-    public func report(binary: String, instrumentProfile: String? = nil) -> Self {
-        operation(["report"] + equalsOption("-instr-profile", instrumentProfile) + [binary])
+    ///   - sources: Source files or directories to limit the report to; every file when empty.
+    public func report(binary: String, instrumentProfile: String? = nil, sources: [String] = []) -> Self {
+        coverage("report", flags: equalsOption("-instr-profile", instrumentProfile), binary: binary, sources: sources)
     }
 
-    /// `llvm-cov show [-instr-profile=<path>] <binary>`: annotated source with line coverage.
+    /// `llvm-cov show [-instr-profile=<path>] [<options>] <binary> [<sources>…]`: annotated source
+    /// with line coverage.
     ///
     /// - Parameters:
     ///   - binary: The instrumented executable or object file.
     ///   - instrumentProfile: The `.profdata` file from an instrumented run.
-    public func show(binary: String, instrumentProfile: String? = nil) -> Self {
-        operation(["show"] + equalsOption("-instr-profile", instrumentProfile) + [binary])
+    ///   - sources: Source files or directories to show; every file when empty.
+    public func show(binary: String, instrumentProfile: String? = nil, sources: [String] = []) -> Self {
+        coverage("show", flags: equalsOption("-instr-profile", instrumentProfile), binary: binary, sources: sources)
     }
 
-    /// `llvm-cov export [-instr-profile=<path>] [-format=<format>] [-summary-only] <binary>`: coverage
-    /// data in a structured format.
+    /// `llvm-cov export [-instr-profile=<path>] [-format=<format>] [-summary-only] [<options>]
+    /// <binary> [<sources>…]`: coverage data in a structured format.
     ///
     /// - Parameters:
     ///   - binary: The instrumented executable or object file.
     ///   - instrumentProfile: The `.profdata` file from an instrumented run.
+    ///   - sources: Source files or directories to export; every file when empty.
     ///   - format: The output format; `nil` uses llvm-cov's default, JSON (`text`).
     ///   - summaryOnly: Pass `-summary-only` to export only each file's summary.
     public func export(
         binary: String,
         instrumentProfile: String? = nil,
+        sources: [String] = [],
         format: LLVMCovExportFormat? = nil,
         summaryOnly: Bool = false
     ) -> Self {
-        var args = ArgumentList(["export"])
-        args.equalsOption("-instr-profile", instrumentProfile)
-        args.equalsOption("-format", format?.rawValue)
-        args.flag("-summary-only", summaryOnly)
-        args.append(binary)
-        return operation(args.arguments)
+        var flags = ArgumentList()
+        flags.equalsOption("-instr-profile", instrumentProfile)
+        flags.equalsOption("-format", format?.rawValue)
+        flags.flag("-summary-only", summaryOnly)
+        return coverage("export", flags: flags.arguments, binary: binary, sources: sources)
     }
 
     // MARK: - Escape hatches
 
-    /// Selects an operation this wrapper does not model. `arguments` replace the current operation.
+    /// Selects an operation this wrapper does not model. `arguments` replace the current operation;
+    /// the configured ``LLVMCovOption`` values are kept but not rendered for it.
     public func custom(_ arguments: [String]) -> Self {
-        operation(arguments)
+        select(.plain(arguments))
     }
 
     /// Sets raw arguments placed after the selected operation's own, replacing earlier ones, for a
-    /// flag this wrapper does not model (`-sources`, `-ignore-filename-regex=`). Selecting another
-    /// operation drops them.
+    /// flag this wrapper does not model. Selecting another operation drops them.
     public func trailingArguments(_ arguments: [String]) -> Self {
         modified(self) { $0.spec.trailingArguments = arguments }
     }
 
     /// Builds the raw `llvm-cov` command. Pure: launches nothing.
     public func command() -> Command {
-        spec.command()
+        modified(spec) { built in
+            var args = ArgumentList()
+            switch operation {
+            case .coverage(let subcommand, let flags, let positionals):
+                args.append(subcommand)
+                args.append(contentsOf: flags)
+                args.append(contentsOf: options.flatMap(\.arguments))
+                args.append(contentsOf: positionals)
+            case .plain(let arguments):
+                args.append(contentsOf: arguments)
+            case nil:
+                break
+            }
+            built.arguments = args.arguments
+        }.command()
     }
 
-    private func operation(_ values: [String]) -> Self {
-        modified(self) { $0.spec.select(values) }
+    private func coverage(_ subcommand: String, flags: [String], binary: String, sources: [String]) -> Self {
+        select(.coverage(subcommand: subcommand, flags: flags, positionals: [binary] + sources))
+    }
+
+    private func select(_ value: Operation) -> Self {
+        modified(self) {
+            $0.spec.select([])
+            $0.operation = value
+        }
+    }
+}
+
+extension LLVMCov {
+    private enum Operation: Sendable {
+        case coverage(subcommand: String, flags: [String], positionals: [String])
+        case plain([String])
     }
 }
 
