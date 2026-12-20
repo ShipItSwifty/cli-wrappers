@@ -166,4 +166,28 @@ enum AdbKitSnippets {
         _ = deepLink
         _ = launch
     }
+
+    /// A sample in `Sources/AdbKit/Adb.swift` and `Sources/AdbKit/AdbKit.docc/AdbKit.md`.
+    static func adbShellSample(adb: Adb) {
+        let clear = adb.shell(.arguments(["pm", "clear", "com.example.app"]))
+        let pipeline = adb.shell(.line("dumpsys window | grep mCurrentFocus"))
+        _ = clear
+        _ = pipeline
+    }
+
+    /// A sample in `Sources/AdbKit/AdbHostValues.swift`.
+    static func adbShellCommandSample(adb: Adb) {
+        let clear = adb.shell(.arguments(["pm", "clear", "com.example.app"]))
+        let remove = adb.shell(.arguments(["rm", "-f", "--", "/sdcard/Download/my file.txt"]))
+        let pipeline = adb.shell(.line("dumpsys window | grep mCurrentFocus"))
+        _ = clear
+        _ = remove
+        _ = pipeline
+    }
+
+    /// A sample in `Sources/AdbKit/AdbIntent.swift`.
+    static func adbIntentLauncherSample(adb: Adb) {
+        let launch = adb.amStartActivity(.launcher(package: "com.example.app"))
+        _ = launch
+    }
 }

@@ -62,6 +62,20 @@ struct AdbActivityManagerTests {
                 [
                     "shell", "am", "broadcast", "--user", "all", "--receiver-permission", "com.example.app.PERMISSION",
                     "--allow-background-activity-starts", "--async", "-a", "com.example.app.REFRESH", "--receiver-foreground",
+                    "-p", "com.example.app",
+                ]
+            ),
+            (
+                { @Sendable in
+                    $0.amStartService(
+                        AdbIntent(action: "com.example.app.SYNC", extras: [.bool("full", true)], package: "com.example.app"))
+                },
+                ["shell", "am", "start-service", "-a", "com.example.app.SYNC", "-p", "com.example.app", "--ez", "full", "true"]
+            ),
+            (
+                { @Sendable in $0.amStartActivity(.launcher(package: "com.example.app")) },
+                [
+                    "shell", "am", "start", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER", "-p",
                     "com.example.app",
                 ]
             ),
@@ -287,16 +301,42 @@ struct AdbActivityManagerTests {
             ])
     }
 
-    @Test("Intents render the identifier after the type and the package last")
+    @Test("Intents render the identifier after the type and the package as -p, never as a trailing argument")
     func intentIdentifierAndPackage() {
         let intent = AdbIntent(
             component: "com.example.app/.Main", action: "a", mimeType: "text/plain", identifier: "id-1",
             categories: ["c"], extras: [.int("n", 1)], package: "com.example.app")
         #expect(
             intent.arguments == [
-                "-a", "a", "-t", "text/plain", "-i", "id-1", "-c", "c", "-n", "com.example.app/.Main", "--ei", "n", "1",
-                "com.example.app",
+                "-a", "a", "-t", "text/plain", "-i", "id-1", "-c", "c", "-n", "com.example.app/.Main", "-p", "com.example.app",
+                "--ei", "n", "1",
             ])
+        #expect(AdbIntent(package: "com.example.app").arguments == ["-p", "com.example.app"])
+        #expect(AdbIntent().arguments.isEmpty)
+    }
+
+    @Test("String array extras reach am escaped once for am and quoted once for the device shell")
+    func stringArrayExtraFullArgv() {
+        let intent = AdbIntent(
+            component: "com.example.app/.Main", extras: [.stringArray("tags", ["a", "b,c d"]), .stringList("names", ["x", ""])])
+        #expect(
+            Self.adb().amStartActivity(intent).command().arguments == [
+                "shell", "am", "start", "-n", "com.example.app/.Main", "--esa", "tags", "'a,b\\,c d'", "--esal", "names", "x,",
+            ])
+    }
+
+    @Test(
+        "Non-finite float and double extras render as Java reads them",
+        arguments: [
+            (AdbIntentExtra.float("k", .nan), ["--ef", "k", "NaN"]),
+            (.double("k", .infinity), ["--ed", "k", "Infinity"]),
+            (.double("k", -.infinity), ["--ed", "k", "-Infinity"]),
+            (.floatArray("k", [1, .infinity, -.infinity, .nan]), ["--efa", "k", "1.0,Infinity,-Infinity,NaN"]),
+            (.doubleList("k", [0.00001]), ["--edal", "k", "0.00001"]),
+        ] as [(AdbIntentExtra, [String])]
+    )
+    func nonFiniteExtras(extra: AdbIntentExtra, expected: [String]) {
+        #expect(extra.arguments == expected)
     }
 
     @Test(

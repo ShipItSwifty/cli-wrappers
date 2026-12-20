@@ -20,7 +20,7 @@ public struct AVDManager: RunnableCommandFamily {
     private var clearsCache = false
 
     /// Candidate locations under the SDK root, newest layout first.
-    public static let sdkRelativePaths = ["cmdline-tools/latest/bin/avdmanager", "tools/bin/avdmanager"]
+    static let sdkRelativePaths = ["cmdline-tools/latest/bin/avdmanager", "tools/bin/avdmanager"]
 
     /// The shell context used when running this command family.
     public var context: ShellContext { spec.config.context }
@@ -31,9 +31,9 @@ public struct AVDManager: RunnableCommandFamily {
     ///   - context: The shell context that supplies the executor, environment, and search paths
     ///     used at runtime.
     ///   - executablePath: The `avdmanager` executable. The bare name `avdmanager` (the default) is
-    ///     looked up under ``sdkRelativePaths`` in `ANDROID_HOME` or `ANDROID_SDK_ROOT` from the
-    ///     shell context's environment and otherwise left to `PATH`; any other value is used
-    ///     unchanged.
+    ///     looked up as `cmdline-tools/latest/bin/avdmanager`, then `tools/bin/avdmanager`, under
+    ///     `ANDROID_HOME` or `ANDROID_SDK_ROOT` from the shell context's environment and otherwise
+    ///     left to `PATH`; any other value is used unchanged.
     public init(context: ShellContext = ShellContext(), executablePath: String = "avdmanager") {
         self.spec = CommandSpec(
             executable: Self.resolveExecutable(executablePath, environment: context.environment),

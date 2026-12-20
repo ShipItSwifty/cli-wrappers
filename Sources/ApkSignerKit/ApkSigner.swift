@@ -8,16 +8,17 @@ internal import WrapperSupport
 /// `apksigner` ships in `build-tools/<version>/` and is a Java program: it needs a JDK, found
 /// through `JAVA_HOME` or `PATH` in the shell context's environment.
 ///
-/// `sign` and `verify` render `apksigner <command> [-v] [options] <apk>`: the APK is always last,
-/// after the operation's options and ``trailingArguments(_:)``, because `apksigner` reads options
-/// only up to the first non-option argument. ``verbose(_:)`` persists across operations and
-/// reaches only `sign` and `verify`.
+/// `sign` and `verify` render `apksigner <command> [-v] [options] [--] <apk>`: the APK is always
+/// last, after the operation's options and ``trailingArguments(_:)``, because `apksigner` reads
+/// options only up to the first non-option argument. When the APK's path starts with `-`, `--`
+/// goes before it so `apksigner` does not read it as an option. ``verbose(_:)`` persists across
+/// operations and reaches only `sign` and `verify`.
 ///
 /// ```swift
 /// let signed = try await ApkSigner(context: shell, buildToolsVersion: "37.0.0")
 ///     .sign(
 ///         "app-release-unsigned.apk",
-///         signer: .keyStore(path: "release.jks", alias: "upload", password: .environment("KS_PASS")),
+///         signer: .keystore(path: "release.jks", keyAlias: "upload", keystorePassword: .environment("KS_PASS")),
 ///         out: "app-release.apk"
 ///     )
 ///     .run()
@@ -173,6 +174,7 @@ public struct ApkSigner: RunnableCommandFamily {
             arguments.append(contentsOf: selection.options)
             arguments.append(contentsOf: built.trailingArguments)
             if let path = selection.path {
+                arguments.flag("--", path.hasPrefix("-"))
                 arguments.append(path)
             }
             built.arguments = arguments.arguments
@@ -220,16 +222,17 @@ public enum ApkSignerPassword: Sendable, Equatable, Hashable {
 
 /// The private key and certificate of one `apksigner sign` signer.
 public enum ApkSignerKey: Sendable, Equatable, Hashable {
-    /// A Java KeyStore: `--ks <path> [--ks-key-alias <alias>] [--ks-pass <password>] [--key-pass
+    /// A Java keystore: `--ks <path> [--ks-key-alias <alias>] [--ks-pass <password>] [--key-pass
     /// <password>] [--ks-type <type>]`.
     ///
-    /// `path` is the KeyStore file, or `NONE` for a KeyStore that needs no file (some PKCS #11
-    /// KeyStores). `alias` is required when the KeyStore holds several keys. A `nil` password makes
-    /// `apksigner` prompt for it; a `nil` key password makes it try the KeyStore password first.
-    case keyStore(
+    /// `path` is the keystore file, or `NONE` for a keystore that needs no file (some PKCS #11
+    /// keystores). `keyAlias` is required when the keystore holds several keys. A `nil`
+    /// `keystorePassword` makes `apksigner` prompt for it; a `nil` `keyPassword` makes it try the
+    /// keystore password first. `type` is the keystore type, e.g. `PKCS12`.
+    case keystore(
         path: String,
-        alias: String? = nil,
-        password: ApkSignerPassword? = nil,
+        keyAlias: String? = nil,
+        keystorePassword: ApkSignerPassword? = nil,
         keyPassword: ApkSignerPassword? = nil,
         type: String? = nil
     )
@@ -241,10 +244,10 @@ public enum ApkSignerKey: Sendable, Equatable, Hashable {
     public var arguments: [String] {
         var args = ArgumentList()
         switch self {
-        case .keyStore(let path, let alias, let password, let keyPassword, let type):
+        case .keystore(let path, let keyAlias, let keystorePassword, let keyPassword, let type):
             args.option("--ks", path)
-            args.option("--ks-key-alias", alias)
-            args.option("--ks-pass", password?.argumentValue)
+            args.option("--ks-key-alias", keyAlias)
+            args.option("--ks-pass", keystorePassword?.argumentValue)
             args.option("--key-pass", keyPassword?.argumentValue)
             args.option("--ks-type", type)
         case .keyAndCertificate(let key, let cert, let keyPassword):

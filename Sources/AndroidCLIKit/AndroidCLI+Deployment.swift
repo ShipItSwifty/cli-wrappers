@@ -66,8 +66,11 @@ extension AndroidCLI {
         )
     }
 
-    /// `android layout [options]` — Dump the app's UI tree as JSON. Decode it with
-    /// ``AndroidCLIOutputParser/layoutElements(from:)``.
+    /// `android layout [options]` — Dump the on-screen windows and their UI trees as JSON. Decode
+    /// it with ``AndroidCLIOutputParser/layoutWindows(from:)``.
+    ///
+    /// **Mutating** on a device that lacks the tool's instrumentation server app: `android layout`
+    /// installs and starts it there first.
     ///
     /// The deprecated no-op `--diff` flag is not modelled.
     ///
@@ -159,9 +162,7 @@ extension AndroidCLI {
         guard case .build(let reference, let buildArguments) = source else {
             return operation(args.arguments)
         }
-        if let reference {
-            args.append(reference.rawValue)
-        }
+        args.append(contentsOf: reference?.arguments ?? [])
         return operation(args.arguments, passthrough: buildArguments)
     }
 }

@@ -124,7 +124,7 @@ extension Adb {
     ///   - source: The input source; `nil` leaves `input`'s default, `keyboard`.
     ///   - display: Pass `-d` to target a display.
     public func inputKeyevent(
-        _ keycodes: AdbKeycode...,
+        _ keycodes: [AdbKeycode],
         press: AdbKeyPress? = nil,
         doubleTap: Bool = false,
         async: Bool = false,
@@ -150,7 +150,7 @@ extension Adb {
     ///   - source: The input source; `nil` leaves `input`'s default, `keyboard`.
     ///   - display: Pass `-d` to target a display.
     public func inputKeyCombination(
-        _ keycodes: AdbKeycode...,
+        _ keycodes: [AdbKeycode],
         durationMilliseconds: Int? = nil,
         source: AdbInputSource? = nil,
         display: Int? = nil
@@ -497,22 +497,8 @@ extension Adb {
     /// mode.
     ///
     /// **Mutating** when `value` is set.
-    public func cmdUimodeNight(_ value: UimodeNight? = nil) -> Self {
+    public func cmdUimodeNight(_ value: AdbUimodeNight? = nil) -> Self {
         shellOperation(["cmd", "uimode", "night"] + (value.map { [$0.rawValue] } ?? []))
-    }
-
-    /// Values accepted by ``cmdUimodeNight(_:)``.
-    public enum UimodeNight: String, Sendable, Equatable, Hashable, CaseIterable {
-        /// Dark mode (`yes`).
-        case yes
-        /// Light mode (`no`).
-        case no
-        /// System auto (`auto`).
-        case auto
-        /// Dark mode on a custom schedule (`custom_schedule`). Older Android releases reject it.
-        case customSchedule = "custom_schedule"
-        /// Dark mode at bedtime (`custom_bedtime`). Older Android releases reject it.
-        case customBedtime = "custom_bedtime"
     }
 
     /// `adb shell cmd uimode car [yes|no]` — Print or set car mode.
@@ -523,7 +509,7 @@ extension Adb {
     }
 
     /// **Mutating**: `adb shell cmd uimode time start|end <time>` — Set the custom dark mode schedule;
-    /// it applies once night mode is ``UimodeNight/customSchedule``.
+    /// it applies once night mode is ``AdbUimodeNight/customSchedule``.
     ///
     /// - Parameters:
     ///   - boundary: Whether `time` starts or ends the schedule.
@@ -534,22 +520,29 @@ extension Adb {
 
     // MARK: - Processes and files
 
-    /// **Mutating**: `adb shell pkill [-<signal>] <process>` — Signal a process on the device by name.
+    /// **Mutating**: `adb shell pkill [-<signal>] -- <process>` — Signal a process on the device by
+    /// name.
+    ///
+    /// `--` keeps a pattern that starts with `-` from being read as an option. The device's
+    /// `pkill` (toybox) still reads the first operand that starts with `-` as the signal, so a
+    /// pattern like that also needs a `signal`.
     ///
     /// - Parameters:
     ///   - signal: The signal to send. `nil` passes none, so `pkill` sends its default, `SIGTERM`.
-    ///   - process: The process name pattern.
+    ///   - process: The process name pattern, an extended regular expression.
     public func shellPkill(signal: AdbSignal? = nil, process: String) -> Self {
-        shellOperation(["pkill"] + (signal.map { ["-\($0.rawValue)"] } ?? []) + [process])
+        shellOperation(["pkill"] + (signal.map { ["-\($0.rawValue)"] } ?? []) + ["--", process])
     }
 
-    /// **Mutating**: `adb shell rm [-f] <path>` — Remove a file on the device.
+    /// **Mutating**: `adb shell rm [-f] -- <path>` — Remove a file on the device.
+    ///
+    /// `--` keeps a path that starts with `-` from being read as an option.
     ///
     /// - Parameters:
     ///   - path: Path on the device.
     ///   - force: Pass `-f` to ignore a missing file.
     public func removeFile(path: String, force: Bool = false) -> Self {
-        shellOperation(["rm"] + flag("-f", force) + [path])
+        shellOperation(["rm"] + flag("-f", force) + ["--", path])
     }
 
     // MARK: - Private

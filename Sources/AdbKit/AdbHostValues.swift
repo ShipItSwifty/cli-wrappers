@@ -1,4 +1,5 @@
 import Foundation
+internal import WrapperSupport
 
 /// How ``Adb/device(selector:)`` picks the target device.
 public enum AdbDeviceSelector: Sendable, Equatable, Hashable {
@@ -132,6 +133,33 @@ public enum AdbSyncPartition: String, Sendable, Equatable, Hashable, CaseIterabl
     case vendor
     /// `vendor_dlkm`.
     case vendorDLKM = "vendor_dlkm"
+}
+
+/// What ``Adb/shell(_:escapeCharacter:noStdin:pty:disableExitCodes:)`` runs on the device.
+///
+/// `adb` joins its arguments after `shell` with spaces and hands the result to the device shell,
+/// which splits it into words again and expands it.
+///
+/// ```swift
+/// let clear = adb.shell(.arguments(["pm", "clear", "com.example.app"]))
+/// let remove = adb.shell(.arguments(["rm", "-f", "--", "/sdcard/Download/my file.txt"]))
+/// let pipeline = adb.shell(.line("dumpsys window | grep mCurrentFocus"))
+/// ```
+public enum AdbShellCommand: Sendable, Equatable, Hashable {
+    /// A command line sent as-is. The device shell interprets it, so pipes, redirections, `;`, and
+    /// variables work, and any value in it must already be quoted for the device shell.
+    case line(String)
+    /// A command and its arguments. Each element is quoted for the device shell, so it arrives as
+    /// one word with no expansion. An empty list runs an interactive shell.
+    case arguments([String])
+
+    /// The arguments this command renders after `adb shell` and its options.
+    public var arguments: [String] {
+        switch self {
+        case .line(let line): [line]
+        case .arguments(let values): values.map(quoteShellArgument)
+        }
+    }
 }
 
 /// Pseudo-terminal allocation for ``Adb/shell(_:escapeCharacter:noStdin:pty:disableExitCodes:)``.

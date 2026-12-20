@@ -3,31 +3,35 @@ internal import WrapperSupport
 
 // MARK: - Input commands
 //
-// `android input` targets UI elements with a selector: comma-separated `key=value` (or `key:value`)
-// pairs matched against the accessibility node tree, e.g. `text=Submit` or
-// `id=submit_btn,class=Button,clickable=true`. String fields (`text`, `id`, `class`, `desc`) match
-// case-insensitive substrings, or a regular expression wrapped in slashes; boolean fields
-// (`clickable`, `scrollable`, `checkable`, `focusable`, `longclickable`, `checked`, `focused`,
-// `selected`) take `true` or `false`. The `input` group's `--device` option renders before the
-// subcommand.
+// `android input` targets UI elements with an `AndroidCLISelector`. The `input` group's `--device`
+// option renders before the subcommand.
 
 extension AndroidCLI {
 
-    /// **Mutating**: `android input [--device=<serial>] tap [options] <target>` — Tap the center of
-    /// the UI element matching a selector.
+    /// **Mutating**: `android input [--device=<serial>] tap [options] <selector>` — Tap the center
+    /// of the UI element matching a selector.
+    ///
+    /// ```swift
+    /// let tap = cli.inputTap(selector: .text("Sign in").and(.clickable()), device: "emulator-5554")
+    /// ```
     ///
     /// - Parameters:
-    ///   - target: The selector of the element to tap.
+    ///   - selector: The selector of the element to tap.
     ///   - device: Pass `--device` with the target serial.
     ///   - match: Pass `--match` to choose what happens when several elements match. The tool
     ///     defaults to ``AndroidCLIInputMatch/single``, which fails.
     ///   - wait: Pass `--wait` with the longest time, in milliseconds, to wait for the element to
     ///     appear.
-    public func inputTap(target: String, device: String? = nil, match: AndroidCLIInputMatch? = nil, wait: Int? = nil) -> Self {
+    public func inputTap(
+        selector: AndroidCLISelector,
+        device: String? = nil,
+        match: AndroidCLIInputMatch? = nil,
+        wait: Int? = nil
+    ) -> Self {
         var args = inputArguments(command: "tap", device: device)
         args.equalsOption("--match", match?.rawValue)
         args.equalsOption("--wait", wait)
-        args.append(target)
+        args.append(selector.rawValue)
         return operation(args.arguments)
     }
 
@@ -44,7 +48,7 @@ extension AndroidCLI {
     ///     appear.
     public func inputText(
         _ text: String,
-        selector: String,
+        selector: AndroidCLISelector,
         device: String? = nil,
         submit: Bool = false,
         match: AndroidCLIInputMatch? = nil,
@@ -54,15 +58,15 @@ extension AndroidCLI {
         args.flag("--submit", submit)
         args.equalsOption("--match", match?.rawValue)
         args.equalsOption("--wait", wait)
-        args.append(contentsOf: [text, selector])
+        args.append(contentsOf: [text, selector.rawValue])
         return operation(args.arguments)
     }
 
-    /// **Mutating**: `android input [--device=<serial>] scroll [options] <target>` — Scroll a
+    /// **Mutating**: `android input [--device=<serial>] scroll [options] <selector>` — Scroll a
     /// container element, optionally until another element appears.
     ///
     /// - Parameters:
-    ///   - target: The selector of the container to scroll.
+    ///   - selector: The selector of the container to scroll.
     ///   - device: Pass `--device` with the target serial.
     ///   - direction: Pass `--dir` with the direction to scroll.
     ///   - until: Pass `--until` with the selector of an element to scroll to.
@@ -73,10 +77,10 @@ extension AndroidCLI {
     ///   - wait: Pass `--wait` with the longest time, in milliseconds, to wait for the target to
     ///     appear.
     public func inputScroll(
-        target: String,
+        selector: AndroidCLISelector,
         device: String? = nil,
         direction: AndroidCLIInputDirection? = nil,
-        until: String? = nil,
+        until: AndroidCLISelector? = nil,
         amount: Double? = nil,
         speed: Int? = nil,
         match: AndroidCLIInputMatch? = nil,
@@ -84,20 +88,20 @@ extension AndroidCLI {
     ) -> Self {
         var args = inputArguments(command: "scroll", device: device)
         args.equalsOption("--dir", direction?.rawValue)
-        args.equalsOption("--until", until)
+        args.equalsOption("--until", until?.rawValue)
         args.equalsOption("--amount", amount)
         args.equalsOption("--speed", speed)
         args.equalsOption("--match", match?.rawValue)
         args.equalsOption("--wait", wait)
-        args.append(target)
+        args.append(selector.rawValue)
         return operation(args.arguments)
     }
 
-    /// **Mutating**: `android input [--device=<serial>] swipe [options] <target>` — Swipe from the
-    /// UI element matching a selector.
+    /// **Mutating**: `android input [--device=<serial>] swipe [options] <selector>` — Swipe from
+    /// the UI element matching a selector.
     ///
     /// - Parameters:
-    ///   - target: The selector of the element to swipe from.
+    ///   - selector: The selector of the element to swipe from.
     ///   - device: Pass `--device` with the target serial.
     ///   - direction: Pass `--dir` with the direction to swipe.
     ///   - distance: Pass `--distance` with the swipe distance as a fraction of the screen size,
@@ -107,7 +111,7 @@ extension AndroidCLI {
     ///   - wait: Pass `--wait` with the longest time, in milliseconds, to wait for the element to
     ///     appear.
     public func inputSwipe(
-        target: String,
+        selector: AndroidCLISelector,
         device: String? = nil,
         direction: AndroidCLIInputDirection? = nil,
         distance: Double? = nil,
@@ -121,7 +125,7 @@ extension AndroidCLI {
         args.equalsOption("--speed", speed)
         args.equalsOption("--match", match?.rawValue)
         args.equalsOption("--wait", wait)
-        args.append(target)
+        args.append(selector.rawValue)
         return operation(args.arguments)
     }
 
@@ -154,6 +158,142 @@ extension AndroidCLI {
         args.equalsOption("--device", device)
         args.append(command)
         return args
+    }
+}
+
+/// A UI element selector for `android input`: comma-separated `key=value` conditions an element
+/// must all satisfy, matched against the device's accessibility node tree.
+///
+/// The string factories match a case-insensitive substring of the field, as a plain selector value
+/// does. The tool cuts a plain value at the first comma, trims spaces around it, reads a value that
+/// starts with `/` as a regular expression, and reads `*` as "any non-empty value", so a value with a
+/// comma, leading or trailing whitespace, a leading `/`, or that is exactly `*` is rendered instead
+/// as an escaped, case-insensitive `/…/i` regular expression that matches the same text:
+///
+/// ```swift
+/// let login = AndroidCLISelector.id("com.example.app:id/login").and(.clickable())
+/// let price = AndroidCLISelector.text("1,299")
+/// ```
+///
+/// `login` renders `id=com.example.app:id/login,clickable=true` and `price` renders
+/// `text=/1,299/i`. Use ``init(_:)`` for a selector the factories do not model, such as
+/// `text=/^Item [0-9]+$/` or `desc=*`.
+public struct AndroidCLISelector: Sendable, Equatable, Hashable {
+    /// The selector passed to `android input`.
+    public let rawValue: String
+
+    /// Creates a selector from its raw text, passed unchanged, e.g. `text=/^Submit$/`.
+    public init(_ rawValue: String) {
+        self.rawValue = rawValue
+    }
+
+    /// `text=<value>`: the element's visible text contains `value`, ignoring case.
+    ///
+    /// - Parameter value: The text to look for.
+    public static func text(_ value: String) -> Self {
+        field("text", value)
+    }
+
+    /// `id=<value>`: the element's view resource ID contains `value`, ignoring case, e.g. `login`
+    /// or `com.example.app:id/login`.
+    ///
+    /// - Parameter value: The resource ID, or part of it, to look for.
+    public static func id(_ value: String) -> Self {
+        field("id", value)
+    }
+
+    /// `class=<value>`: the element's class name contains `value`, ignoring case, e.g. `Button` or
+    /// `android.widget.Button`.
+    ///
+    /// - Parameter value: The class name, or part of it, to look for.
+    public static func className(_ value: String) -> Self {
+        field("class", value)
+    }
+
+    /// `desc=<value>`: the element's accessibility content description contains `value`, ignoring
+    /// case.
+    ///
+    /// - Parameter value: The content description, or part of it, to look for.
+    public static func desc(_ value: String) -> Self {
+        field("desc", value)
+    }
+
+    /// `clickable=<value>`: whether the element can be clicked.
+    ///
+    /// - Parameter value: The required value.
+    public static func clickable(_ value: Bool = true) -> Self {
+        Self("clickable=\(value)")
+    }
+
+    /// `scrollable=<value>`: whether the element is a scrollable container.
+    ///
+    /// - Parameter value: The required value.
+    public static func scrollable(_ value: Bool = true) -> Self {
+        Self("scrollable=\(value)")
+    }
+
+    /// `checkable=<value>`: whether the element can be checked or toggled.
+    ///
+    /// - Parameter value: The required value.
+    public static func checkable(_ value: Bool = true) -> Self {
+        Self("checkable=\(value)")
+    }
+
+    /// `focusable=<value>`: whether the element can receive focus.
+    ///
+    /// - Parameter value: The required value.
+    public static func focusable(_ value: Bool = true) -> Self {
+        Self("focusable=\(value)")
+    }
+
+    /// `longclickable=<value>`: whether the element supports long clicks.
+    ///
+    /// - Parameter value: The required value.
+    public static func longClickable(_ value: Bool = true) -> Self {
+        Self("longclickable=\(value)")
+    }
+
+    /// `checked=<value>`: whether the element is checked.
+    ///
+    /// - Parameter value: The required value.
+    public static func checked(_ value: Bool = true) -> Self {
+        Self("checked=\(value)")
+    }
+
+    /// `focused=<value>`: whether the element has focus.
+    ///
+    /// - Parameter value: The required value.
+    public static func focused(_ value: Bool = true) -> Self {
+        Self("focused=\(value)")
+    }
+
+    /// `selected=<value>`: whether the element is selected.
+    ///
+    /// - Parameter value: The required value.
+    public static func selected(_ value: Bool = true) -> Self {
+        Self("selected=\(value)")
+    }
+
+    /// A selector that requires this selector's conditions and `other`'s, joined with a comma.
+    ///
+    /// - Parameter other: The conditions to add.
+    public func and(_ other: Self) -> Self {
+        Self("\(rawValue),\(other.rawValue)")
+    }
+
+    private static func field(_ key: String, _ value: String) -> Self {
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        let isPlain = !value.contains(",") && trimmed == value && !value.hasPrefix("/") && value != "*"
+        return Self(isPlain ? "\(key)=\(value)" : "\(key)=/\(escapedPattern(value))/i")
+    }
+
+    private static func escapedPattern(_ value: String) -> String {
+        value.reduce(into: "") { result, character in
+            if "\\^$.|?*+()[]{}/".contains(character) {
+                result.append("\\")
+            }
+            result.append(character)
+        }
     }
 }
 

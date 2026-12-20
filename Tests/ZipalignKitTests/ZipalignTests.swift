@@ -80,13 +80,16 @@ struct ZipalignTests {
             ])
     }
 
-    @Test("Paths with spaces or a leading dash stay one argument")
+    @Test("A path with spaces stays one argument and leading-dash paths put -- before the alignment")
     func pathValues() {
         #expect(
             Self.zipalign().align("/tmp/Example App/in.apk", output: "/tmp/Example App/out.apk", alignment: 4).command().arguments == [
                 "4", "/tmp/Example App/in.apk", "/tmp/Example App/out.apk",
             ])
-        #expect(Self.zipalign().check("-app.apk", alignment: 4).command().arguments == ["-c", "4", "-app.apk"])
+        #expect(Self.zipalign().check("-app.apk", alignment: 4).command().arguments == ["-c", "--", "4", "-app.apk"])
+        #expect(
+            Self.zipalign().verbose().align("in.apk", output: "-out.apk", alignment: 4, overwrite: true).trailingArguments(["-x"])
+                .command().arguments == ["-f", "-v", "-x", "--", "4", "in.apk", "-out.apk"])
     }
 
     @Test("Selecting another operation drops the previous one, its operands, and its trailing arguments")

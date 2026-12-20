@@ -13,7 +13,7 @@ struct AdbPackageManagerTests {
     private static let launcher = AdbIntent(
         action: "android.intent.action.MAIN", categories: ["android.intent.category.LAUNCHER"], package: "com.example.app")
     private static let launcherArguments = [
-        "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER", "com.example.app",
+        "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER", "-p", "com.example.app",
     ]
 
     @Test(

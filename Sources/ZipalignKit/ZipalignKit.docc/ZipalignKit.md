@@ -8,7 +8,8 @@ archive such as an APK, or checks that they are aligned.
 ``Zipalign`` builds one `zipalign` operation. ``ZipalignPageAlignment`` and ``ZipalignPageSize``
 select page alignment for uncompressed `.so` files. `zipalign` reads options only before its first
 operand, so an operation renders its own flags, then ``Zipalign/verbose(_:)``'s `-v`, then
-``Zipalign/trailingArguments(_:)``, and the alignment and files last.
+``Zipalign/trailingArguments(_:)``, and the alignment and files last. When a file's path starts with
+`-`, `--` goes before the alignment; `zipalign` accepts it from build-tools 33.0.0.
 
 `zipalign` ships in `build-tools/<version>/`.
 

@@ -19,7 +19,7 @@ internal import WrapperSupport
 /// - Deployment and UI: ``install(_:device:installOptions:useDeltaInstall:)``,
 ///   ``runApp(_:device:activity:type:installOptions:useDeltaInstall:debug:)``,
 ///   ``layout(device:output:pretty:flat:full:noIdle:)``,
-///   ``screenCapture(device:output:annotate:debug:)``, ``inputTap(target:device:match:wait:)``, …
+///   ``screenCapture(device:output:annotate:debug:)``, ``inputTap(selector:device:match:wait:)``, …
 /// - Devices: ``deviceHub(device:codec:)``, ``deviceRemoteCreate(model:connect:project:)``, …
 /// - Emulators: ``emulatorList(long:)``, ``emulatorStart(device:cold:headless:)``, …
 /// - SDK packages: ``sdkList(pattern:all:allVersions:beta:canary:platform:)``,
@@ -39,9 +39,10 @@ internal import WrapperSupport
 /// // Structured project description
 /// let description = try await cli.describe(projectDir: ".").run()
 ///
-/// // Current UI tree as typed elements
+/// // Current UI windows and every element in them
 /// let json = try await cli.layout(device: "emulator-5554").run().stdout
-/// let elements = try AndroidCLIOutputParser.layoutElements(from: json)
+/// let windows = try AndroidCLIOutputParser.layoutWindows(from: json)
+/// let elements = windows.flatMap(\.flattenedElements)
 /// ```
 public struct AndroidCLI: RunnableCommandFamily {
     private var spec: CommandSpec
@@ -56,9 +57,34 @@ public struct AndroidCLI: RunnableCommandFamily {
     /// - Parameters:
     ///   - context: The shell context that supplies the executor, environment, and search paths
     ///     used at runtime.
-    ///   - executablePath: The `android` executable, resolved through `PATH` when it has no slash.
+    ///   - executablePath: The `android` executable. The bare name `android` (the default) is looked
+    ///     up as `cmdline-tools/latest/bin/android` under `ANDROID_HOME` or `ANDROID_SDK_ROOT` from
+    ///     the shell context's environment and otherwise left to `PATH`; any other value is used
+    ///     unchanged.
     public init(context: ShellContext = ShellContext(), executablePath: String = "android") {
-        self.spec = CommandSpec(executable: executablePath, context: context)
+        self.spec = CommandSpec(
+            executable: Self.resolveExecutable(executablePath, environment: context.environment),
+            context: context
+        )
+    }
+
+    /// Candidate locations under the SDK root.
+    static let sdkRelativePaths = ["cmdline-tools/latest/bin/android"]
+
+    /// Resolves the SDK's `android` from `ANDROID_HOME` / `ANDROID_SDK_ROOT` when `executablePath`
+    /// is the bare tool name, falling back to `android` on `PATH`.
+    static func resolveExecutable(
+        _ executablePath: String = "android",
+        environment: [String: String],
+        fileExists: (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) }
+    ) -> String {
+        AndroidSDK.resolve(
+            executablePath,
+            tool: "android",
+            relativePaths: sdkRelativePaths,
+            environment: environment,
+            fileExists: fileExists
+        )
     }
 
     // MARK: - Configuration
@@ -120,9 +146,16 @@ public struct AndroidCLI: RunnableCommandFamily {
         operation(["--version"])
     }
 
-    /// `android help [command…]` — Show help for a command.
-    public func help(command: [String] = []) -> Self {
-        operation(["help"] + command)
+    /// `android help [<command>]` — Show help for the tool or one top-level command.
+    ///
+    /// `android help` takes a single command name: it rejects a subcommand such as
+    /// `help emulator start`, so for a subcommand's help use
+    /// `custom(["emulator", "start", "--help"])`.
+    ///
+    /// - Parameter command: The top-level command to describe, e.g. `emulator`, or `nil` for the
+    ///   tool's overview.
+    public func help(_ command: String? = nil) -> Self {
+        operation(["help"] + [command].compactMap(\.self))
     }
 
     /// **Mutating**: `android update [--url=<url>]` — Update Android CLI itself.

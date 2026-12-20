@@ -276,6 +276,20 @@ public enum AdbDumpsysMode: String, Sendable, Equatable, Hashable, CaseIterable 
     case stability = "--stability"
 }
 
+/// Values accepted by ``Adb/cmdUimodeNight(_:)``.
+public enum AdbUimodeNight: String, Sendable, Equatable, Hashable, CaseIterable {
+    /// Dark mode (`yes`).
+    case yes
+    /// Light mode (`no`).
+    case no
+    /// System auto (`auto`).
+    case auto
+    /// Dark mode on a custom schedule (`custom_schedule`). Older Android releases reject it.
+    case customSchedule = "custom_schedule"
+    /// Dark mode at bedtime (`custom_bedtime`). Older Android releases reject it.
+    case customBedtime = "custom_bedtime"
+}
+
 /// The schedule boundary ``Adb/cmdUimodeTime(_:time:)`` sets.
 public enum AdbUimodeTimeBoundary: String, Sendable, Equatable, Hashable, CaseIterable {
     /// `start`.

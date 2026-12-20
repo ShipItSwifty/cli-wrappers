@@ -121,13 +121,24 @@ struct AdbHostTests {
                 { @Sendable in $0.sync(.systemExt, listOnly: true, dryRun: true, quiet: true, compression: .lz4) },
                 ["sync", "-l", "-n", "-q", "-z", "lz4", "system_ext"]
             ),
-            ({ @Sendable in $0.shell("getprop | head") }, ["shell", "getprop | head"]),
+            ({ @Sendable in $0.shell(.line("getprop | head")) }, ["shell", "getprop | head"]),
             (
-                { @Sendable in $0.shell("ls", escapeCharacter: "none", noStdin: true, pty: .forced, disableExitCodes: true) },
+                { @Sendable in $0.shell(.arguments(["pm", "clear", "com.example.app"])) },
+                ["shell", "pm", "clear", "com.example.app"]
+            ),
+            (
+                { @Sendable in $0.shell(.arguments(["rm", "-f", "--", "/sdcard/my file.txt", "it's", "a|b", ""])) },
+                ["shell", "rm", "-f", "--", "'/sdcard/my file.txt'", "'it'\\''s'", "'a|b'", "''"]
+            ),
+            ({ @Sendable in $0.shell(.arguments([])) }, ["shell"]),
+            (
+                { @Sendable in
+                    $0.shell(.line("ls"), escapeCharacter: "none", noStdin: true, pty: .forced, disableExitCodes: true)
+                },
                 ["shell", "-e", "none", "-n", "-tt", "-x", "ls"]
             ),
-            ({ @Sendable in $0.shell("ls", pty: .disabled) }, ["shell", "-T", "ls"]),
-            ({ @Sendable in $0.shell("ls", pty: .automatic) }, ["shell", "-t", "ls"]),
+            ({ @Sendable in $0.shell(.line("ls"), pty: .disabled) }, ["shell", "-T", "ls"]),
+            ({ @Sendable in $0.shell(.arguments(["ls"]), pty: .automatic) }, ["shell", "-t", "ls"]),
             ({ @Sendable in $0.install(path: "app.apk") }, ["install", "app.apk"]),
             ({ @Sendable in $0.install(path: "app.apk", replace: true) }, ["install", "-r", "app.apk"]),
             (

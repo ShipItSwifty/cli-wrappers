@@ -56,26 +56,27 @@ struct AdbDeviceShellTests {
                 { @Sendable in $0.inputText("hello", source: .keyboard, display: 1) },
                 ["shell", "input", "keyboard", "-d", "1", "text", "hello"]
             ),
-            ({ @Sendable in $0.inputKeyevent(.home) }, ["shell", "input", "keyevent", "KEYCODE_HOME"]),
-            ({ @Sendable in $0.inputKeyevent(.home, .back) }, ["shell", "input", "keyevent", "KEYCODE_HOME", "KEYCODE_BACK"]),
+            ({ @Sendable in $0.inputKeyevent([.home]) }, ["shell", "input", "keyevent", "KEYCODE_HOME"]),
+            ({ @Sendable in $0.inputKeyevent([.home, .back]) }, ["shell", "input", "keyevent", "KEYCODE_HOME", "KEYCODE_BACK"]),
+            ({ @Sendable in $0.inputKeyevent([]) }, ["shell", "input", "keyevent"]),
             (
                 { @Sendable in
-                    $0.inputKeyevent(.power, press: .longPress, doubleTap: true, async: true, delayMilliseconds: 50, display: 0)
+                    $0.inputKeyevent([.power], press: .longPress, doubleTap: true, async: true, delayMilliseconds: 50, display: 0)
                 },
                 ["shell", "input", "-d", "0", "keyevent", "--longpress", "--doubletap", "--async", "--delay", "50", "KEYCODE_POWER"]
             ),
             (
-                { @Sendable in $0.inputKeyevent(.enter, press: .duration(milliseconds: 1500)) },
+                { @Sendable in $0.inputKeyevent([.enter], press: .duration(milliseconds: 1500)) },
                 ["shell", "input", "keyevent", "--duration", "1500", "KEYCODE_ENTER"]
             ),
             (
-                { @Sendable in $0.inputKeyCombination(AdbKeycode("KEYCODE_CTRL_LEFT"), AdbKeycode("KEYCODE_A")) },
+                { @Sendable in $0.inputKeyCombination([AdbKeycode("KEYCODE_CTRL_LEFT"), AdbKeycode("KEYCODE_A")]) },
                 ["shell", "input", "keycombination", "KEYCODE_CTRL_LEFT", "KEYCODE_A"]
             ),
             (
                 { @Sendable in
                     $0.inputKeyCombination(
-                        AdbKeycode("KEYCODE_META_LEFT"), .tab, durationMilliseconds: 200, source: .keyboard)
+                        [AdbKeycode("KEYCODE_META_LEFT"), .tab], durationMilliseconds: 200, source: .keyboard)
                 },
                 ["shell", "input", "keyboard", "keycombination", "-t", "200", "KEYCODE_META_LEFT", "KEYCODE_TAB"]
             ),
@@ -204,9 +205,15 @@ struct AdbDeviceShellTests {
             ({ @Sendable in $0.cmdUimodeCar(false) }, ["shell", "cmd", "uimode", "car", "no"]),
             ({ @Sendable in $0.cmdUimodeTime(.start, time: "22:00") }, ["shell", "cmd", "uimode", "time", "start", "22:00"]),
             ({ @Sendable in $0.cmdUimodeTime(.end, time: "06:30") }, ["shell", "cmd", "uimode", "time", "end", "06:30"]),
-            ({ @Sendable in $0.shellPkill(process: "screenrecord") }, ["shell", "pkill", "screenrecord"]),
-            ({ @Sendable in $0.shellPkill(signal: .interrupt, process: "screenrecord") }, ["shell", "pkill", "-INT", "screenrecord"]),
-            ({ @Sendable in $0.removeFile(path: "/sdcard/a.png", force: true) }, ["shell", "rm", "-f", "/sdcard/a.png"]),
+            ({ @Sendable in $0.shellPkill(process: "screenrecord") }, ["shell", "pkill", "--", "screenrecord"]),
+            (
+                { @Sendable in $0.shellPkill(signal: .interrupt, process: "screenrecord") },
+                ["shell", "pkill", "-INT", "--", "screenrecord"]
+            ),
+            ({ @Sendable in $0.shellPkill(signal: .kill, process: "-x") }, ["shell", "pkill", "-KILL", "--", "-x"]),
+            ({ @Sendable in $0.removeFile(path: "/sdcard/a.png") }, ["shell", "rm", "--", "/sdcard/a.png"]),
+            ({ @Sendable in $0.removeFile(path: "/sdcard/a.png", force: true) }, ["shell", "rm", "-f", "--", "/sdcard/a.png"]),
+            ({ @Sendable in $0.removeFile(path: "-rf", force: true) }, ["shell", "rm", "-f", "--", "-rf"]),
         ] as [(@Sendable (Adb) -> Adb, [String])]
     )
     func operations(build: @Sendable (Adb) -> Adb, expected: [String]) {

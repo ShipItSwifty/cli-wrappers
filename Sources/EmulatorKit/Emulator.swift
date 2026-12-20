@@ -53,6 +53,9 @@ public struct Emulator: RunnableCommandFamily {
         )
     }
 
+    /// Candidate locations under the SDK root.
+    static let sdkRelativePaths = ["emulator/emulator"]
+
     /// Resolves the SDK's `emulator` binary from `ANDROID_HOME` / `ANDROID_SDK_ROOT` when
     /// `executablePath` is the bare tool name, falling back to `emulator` on `PATH`.
     static func resolveExecutable(
@@ -63,7 +66,7 @@ public struct Emulator: RunnableCommandFamily {
         AndroidSDK.resolve(
             executablePath,
             tool: "emulator",
-            relativePaths: ["emulator/emulator"],
+            relativePaths: sdkRelativePaths,
             environment: environment,
             fileExists: fileExists
         )

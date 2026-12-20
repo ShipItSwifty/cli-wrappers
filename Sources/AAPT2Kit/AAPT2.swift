@@ -146,7 +146,8 @@ public struct AAPT2: RunnableCommandFamily {
     /// - Parameters:
     ///   - kind: What to print, with that subcommand's options.
     ///   - path: The APK (or, for ``AAPT2DumpKind/apc(noValues:verbose:)``, the compiled container)
-    ///     to read. Further files go in ``trailingArguments(_:)``.
+    ///     to read. Further files go in ``trailingArguments(_:)``. `aapt2` reads any argument that
+    ///     starts with `-` as an option and has no `--`, so write such a path as `./-app.apk`.
     public func dump(_ kind: AAPT2DumpKind, path: String) -> Self {
         select(["dump"] + kind.arguments, paths: [path])
     }
