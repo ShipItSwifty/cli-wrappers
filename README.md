@@ -32,7 +32,7 @@ Import only the tools you drive. Each one is its own library product:
 | | `CodesignKit` / `SecurityKit` | `codesign`, `security` (keychains) |
 | | `NotaryToolKit` / `StaplerKit` | `xcrun notarytool`, `xcrun stapler` (notarization and ticket stapling) |
 | | `XCSigningToolKit` | `xcrun xcsigningtool` (cloud signing) |
-| | `PlutilKit` / `FrameitKit` | `plutil`, `frameit` |
+| | `PlutilKit` | `plutil` |
 | | `AltoolKit` | `xcrun altool` (App Store uploads, validation, build status) |
 | Android | `GradleKit` | Gradle tasks, flags, properties |
 | | `AdbKit` | `adb` |

@@ -17,6 +17,15 @@ let output = try await Fastlane(context: shell, bundlerPath: "bundle")
     .run()
 ```
 
+To frame screenshots, run fastlane's `frame_screenshots` action. It frames the images under `path`
+in place, writing the framed copies next to the originals.
+
+```swift
+let framed = try await Fastlane(context: shell, bundlerPath: "bundle")
+    .runAction("frame_screenshots", parameters: ["path": "screenshots"])
+    .run()
+```
+
 **Mutating** operations include plugin changes and documentation generation.
 Lanes and actions can also modify files or publish builds. Keep secrets out of lane
 options and action parameters because they appear in the command arguments.
