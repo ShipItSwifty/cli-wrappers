@@ -123,7 +123,9 @@ public struct Tool: RunnableCommandFamily {
   positionals, `trailingArguments`, and passthrough arguments.
 - **An option never reaches an operation that does not take it.** When an option applies to some
   operations only (Tuist `--device`, CocoaPods `--project-directory`), keep it as typed state and
-  render it in `command()` only for the operations that accept it.
+  render it in `command()` only for the operations that accept it. Drop only what an operation
+  rejects: xcodebuild's standalone forms (`-exportArchive`, `-create-xcframework`) leave out the
+  container, scheme, and build settings but keep the options they accept.
 - **Setters are idempotent.** A setter stores typed state (`Bool`, `String?`, an enum) and
   `command()` renders it once; calling it twice never repeats a flag. Only the explicit list
   appenders (`option(_:)`, `options(_:)`, `flag(_:)`, `task(_:)`, `property(_:)`,
@@ -131,7 +133,28 @@ public struct Tool: RunnableCommandFamily {
 - **Argument placement matches the tool.** Keep separate state for parts the tool orders
   (Bazel: startup options, command, options, targets, `--` args; devicectl: options before a
   launched app's bundle id and argv; Gradle: global flags before tasks, task options after their
-  task). Render them in `command()`.
+  task). Render them in `command()`. For simctl `launch` and `spawn`, `trailingArguments` go
+  before the device and app argv (`simctl launch <options> <trailing> <device> <bundle id> [app args]`),
+  so a flag reaches simctl, not the app.
+- **Positionals that may start with `-` go after `--`** (set `passthroughArguments`) when the tool
+  accepts `--`, so a leading-dash path or name stays an operand (`llvm-cov`, `llvm-profdata`,
+  `xcstringstool`, `swiftlint`). Say in the DocC whether `--` is always rendered or only when an
+  operand starts with `-`. Bazel, apksigner, apkanalyzer and zipalign render it only when needed,
+  and zipalign in build-tools 30.0.3 rejects `--` outright (it accepts it from 33.0.0). A tool with no
+  escape (`altool`, `aapt2`) documents writing such a path as `./-name`.
+- **A dash-leading value reaches the tool as `--name=value`** when the tool's parser rejects it as a
+  separate argument: ArgumentParser tools (`notarytool`, `xcstringstool`, `xcsigningtool`,
+  `devicectl`), Expo's `arg`, and commander options with an optional value. Use
+  `ArgumentList.equalsOption`.
+- **The target parameter comes first.** `device:` leads every operation that takes one
+  (`DeviceCtl.install(device:path:)`), so call sites read the same across a wrapper.
+- **Name a default subcommand when omitting it could misroute a positional.** A group command that
+  defaults to a subcommand renders it explicitly: `fastlane trigger <lane>` so a lane named like a
+  built-in stays a lane, and Tuist's `generate run`, `build run` and `test run`.
+- **A verb that overwrites its input by default takes a required output.** `Plutil.extract` has a
+  required `output:`, and the replace-the-input case is documented **Mutating**.
+- **Credential labels follow each tool's flags.** `Altool` takes `apiIssuer:` (`--api-issuer`),
+  `NotaryTool` takes `issuer:` (`--issuer`); do not unify them.
 - **No policy in argv.** Every parameter defaults to the tool's own default and emits nothing at
   that default. A flag the tool needs for a particular workflow (`--parallel`, `--force`,
   `--no-open`, `--json`) is a parameter the caller sets, never a constant in the wrapper.
@@ -154,7 +177,7 @@ public struct Tool: RunnableCommandFamily {
 
 - Every wrapper's initializer is `init(context: ShellContext = ShellContext(), executablePath: String = "<tool>")`.
   `executablePath` always names the tool's own executable. Extra launcher parameters come after it
-  (`Bundletool(jarPath:javaPath:)`, `Pod(bundlerPath:)`, `Flutter(prefix:)`).
+  (`Bundletool(jarPath:javaPath:)`, `Pod(bundlerPath:)`, `Flutter(launcher:)`, which runs `fvm flutter …` for `["fvm"]`).
 - Android SDK tools (`adb`, `emulator`, `avdmanager`, `sdkmanager`, `apkanalyzer`, and `android`)
   look up their default: `AndroidSDK.resolve(_:tool:relativePaths:environment:)` searches
   `ANDROID_HOME` / `ANDROID_SDK_ROOT` (read from `context.environment`, never `ProcessInfo`) only
@@ -231,7 +254,8 @@ public struct ToolOption: Sendable, Equatable, Hashable {
 
 | Concept | Spelling | Not |
 | --- | --- | --- |
-| Device, simulator, or emulator selector | `device:` (`devices:` for several) | `udid:`, `deviceID:`, `serial:`, an unlabeled first parameter |
+| Device, simulator, or emulator selector | `device:` (`devices:` for several), the first parameter of the operation | `udid:`, `deviceID:`, `serial:`, an unlabeled first parameter |
+| The one subject value of an operation that also takes a device | unlabeled second parameter when its type or name already says what it is (`setOrientation(device:_ orientation:)`) | an unlabeled value that needs a label to be understood (`install(device:path:)`, `uninstall(device:bundleID:)` keep theirs) |
 | Apple app identifier | `bundleID:` | `bundleIdentifier:`, `appID:` |
 | Android app identifier | `package:` | `applicationID:`, `packageName:` |
 | The file or directory an operation acts on | `path:` (`paths:`); unlabeled only when it is the first parameter and the operation's direct object (`verify(_ path:)`, `lint(_ paths:)`) | `at:`, `appAt:`, `appPath:`, `plistPath:`, `xcresultPath:` |
@@ -279,6 +303,9 @@ test type names must be unique across tools; filter with `swift test --filter <S
   operation-specific options not reaching other operations; a new operation dropping the previous
   positionals and trailing arguments; each setter called twice; `custom(_:)` and
   `trailingArguments(_:)`; empty arrays; values with spaces and with a leading dash.
+- A leading-dash test asserts the argv the real tool accepts (`["--", "-app.apk"]`, `--name=-value`,
+  or `./-name`), not merely that the value is one argument: a lone `-app.apk` is one argument and
+  still an option to the tool.
 - Use Swift Testing `arguments:` with plain values or operation builders.
 
 ## Documentation
