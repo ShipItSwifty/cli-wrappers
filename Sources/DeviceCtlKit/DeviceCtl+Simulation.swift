@@ -40,8 +40,10 @@ extension DeviceCtl {
     ///
     /// **Mutating**.
     ///
-    /// - Parameter nameOrFile: A scenario from ``listLocationScenarios(device:)``, or the path of a
-    ///   scenario file inside the simulator runtime.
+    /// - Parameters:
+    ///   - nameOrFile: A scenario from ``listLocationScenarios(device:)``, or the path of a
+    ///     scenario file inside the simulator runtime.
+    ///   - device: The device's identifier, ECID, serial number, UDID, name, or DNS name.
     public func simulateLocationScenario(_ nameOrFile: String, device: String) -> Self {
         deviceOperation(["device", "simulate", "location", "scenario"], device: device, positionals: [nameOrFile])
     }

@@ -2,16 +2,16 @@
 ///
 /// ```swift
 /// // npx react-native config
-/// ReactNative(context: shell).config()
+/// let npx = ReactNative(context: shell).config()
 ///
 /// // pnpm exec expo prebuild
-/// Expo(context: shell, runner: .pnpm).prebuild()
+/// let pnpm = Expo(context: shell, runner: .pnpm).prebuild()
 ///
 /// // node_modules/.bin/expo prebuild: no package-runner startup on every call
-/// Expo(context: shell, runner: .direct(path: "node_modules/.bin/expo")).prebuild()
+/// let direct = Expo(context: shell, runner: .direct(path: "node_modules/.bin/expo")).prebuild()
 ///
 /// // npm exec -- expo prebuild
-/// Expo(context: shell, runner: .custom(executable: "npm", arguments: ["exec", "--"])).prebuild()
+/// let npm = Expo(context: shell, runner: .custom(executable: "npm", arguments: ["exec", "--"])).prebuild()
 /// ```
 public enum JSPackageRunner: Sendable, Equatable, Hashable {
     /// Runs `npx <cli> …`.

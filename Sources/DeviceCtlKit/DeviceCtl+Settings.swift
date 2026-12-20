@@ -9,7 +9,7 @@ extension DeviceCtl {
     /// display options. Fields left `nil` are not changed.
     ///
     /// ```swift
-    /// DeviceCtl(context: shell).appearance(DeviceCtlAppearanceSettings(mode: .dark), device: udid)
+    /// let darkMode = DeviceCtl(context: shell).appearance(DeviceCtlAppearanceSettings(mode: .dark), device: udid)
     /// ```
     ///
     /// **Mutating**.
@@ -45,9 +45,12 @@ extension DeviceCtl {
     ///
     /// **Mutating**.
     ///
-    /// - Parameter duration: Seconds to hold StandBy before dismissing it (`--duration`). Without it
-    ///   the command returns at once, and StandBy persists only on devices that sustain it without
-    ///   a client.
+    /// - Parameters:
+    ///   - action: Whether to show or hide StandBy.
+    ///   - device: The device's identifier, ECID, serial number, UDID, name, or DNS name.
+    ///   - duration: Seconds to hold StandBy before dismissing it (`--duration`). Without it
+    ///     the command returns at once, and StandBy persists only on devices that sustain it without
+    ///     a client.
     public func standby(_ action: DeviceCtlStandbyAction, device: String, duration: Double? = nil) -> Self {
         var values = ArgumentList(["--\(action.rawValue)"])
         values.option("--duration", duration)

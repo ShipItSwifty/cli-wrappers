@@ -9,7 +9,7 @@ internal import WrapperSupport
 /// and persist when another action is selected; selecting an action replaces the previous one.
 ///
 /// ```swift
-/// try await AVDManager(context: shell)
+/// let output = try await AVDManager(context: shell)
 ///     .createAVD(name: "Pixel_8", package: "system-images;android-35;google_apis;arm64-v8a", device: "pixel_8")
 ///     .run()
 /// ```
@@ -91,25 +91,39 @@ public struct AVDManager: RunnableCommandFamily {
 
     // MARK: - Operations
 
-    /// `avdmanager list avd [--compact]` — List the existing AVDs.
-    ///
-    /// - Parameter compact: Pass `--compact` to print one name per line.
-    public func listAVDs(compact: Bool = false) -> Self {
-        operation(["list", "avd"] + flag("--compact", compact))
+    /// `avdmanager list` — List the installed targets, the AVDs, and the hardware profiles.
+    public func list() -> Self {
+        operation(["list"])
     }
 
-    /// `avdmanager list device [--compact]` — List the hardware profiles.
+    /// `avdmanager list avd [--compact] [--null]` — List the existing AVDs.
     ///
-    /// - Parameter compact: Pass `--compact` to print one id per line.
-    public func listDeviceProfiles(compact: Bool = false) -> Self {
-        operation(["list", "device"] + flag("--compact", compact))
+    /// - Parameters:
+    ///   - compact: Pass `--compact` to print one name per line.
+    ///   - null: Pass `--null` to end each compact line with `\0` instead of a newline, for
+    ///     `xargs -0`. `avdmanager` uses it only with `compact`.
+    public func listAVDs(compact: Bool = false, null: Bool = false) -> Self {
+        listOperation("avd", compact: compact, null: null)
     }
 
-    /// `avdmanager list target [--compact]` — List the installed targets.
+    /// `avdmanager list device [--compact] [--null]` — List the hardware profiles.
     ///
-    /// - Parameter compact: Pass `--compact` to print one target per line.
-    public func listTargets(compact: Bool = false) -> Self {
-        operation(["list", "target"] + flag("--compact", compact))
+    /// - Parameters:
+    ///   - compact: Pass `--compact` to print one id per line.
+    ///   - null: Pass `--null` to end each compact line with `\0` instead of a newline.
+    ///     `avdmanager` uses it only with `compact`.
+    public func listDeviceProfiles(compact: Bool = false, null: Bool = false) -> Self {
+        listOperation("device", compact: compact, null: null)
+    }
+
+    /// `avdmanager list target [--compact] [--null]` — List the installed targets.
+    ///
+    /// - Parameters:
+    ///   - compact: Pass `--compact` to print one target per line.
+    ///   - null: Pass `--null` to end each compact line with `\0` instead of a newline.
+    ///     `avdmanager` uses it only with `compact`.
+    public func listTargets(compact: Bool = false, null: Bool = false) -> Self {
+        listOperation("target", compact: compact, null: null)
     }
 
     /// **Mutating**: `avdmanager create avd --name <name> --package <package> [options]` — Create an AVD.
@@ -191,5 +205,12 @@ public struct AVDManager: RunnableCommandFamily {
 
     private func operation(_ values: [String]) -> Self {
         modified(self) { $0.spec.select(values) }
+    }
+
+    private func listOperation(_ object: String, compact: Bool, null: Bool) -> Self {
+        var args = ArgumentList(["list", object])
+        args.flag("--compact", compact)
+        args.flag("--null", null)
+        return operation(args.arguments)
     }
 }
