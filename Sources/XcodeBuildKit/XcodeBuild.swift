@@ -21,12 +21,12 @@ internal import WrapperSupport
 /// ``createXCFramework(inputs:output:allowInternalDistribution:)``,
 /// ``exportNotarizedApp(archivePath:exportPath:)``, ``version(json:infoItem:)``,
 /// ``findExecutable(_:)``, ``findLibrary(_:)``, ``showSDKs(json:)``, ``usage()``, ``help()``, and the
-/// license, first launch, platform, component, and device support forms. `xcodebuild` rejects a
-/// container, a scheme, or build settings next to several of them (`The flag -scheme cannot be
-/// specified along with -exportArchive`), so for these the container and build settings stay
-/// configured but do not render, and only the options the form takes do: `-sdk` for `-version`,
-/// `-sdk` and `-toolchain` for the find forms, and the provisioning and authentication options for
-/// `-exportArchive`.
+/// license, first launch, platform, component, and device support forms. The container stays
+/// configured but does not render for them. Every option and build setting does, except what the
+/// form rejects: `-exportArchive` and `-exportNotarizedApp` reject `-scheme` (`The flag -scheme
+/// cannot be specified along with -exportArchive`) and so `-derivedDataPath`, which needs a scheme,
+/// and `-create-xcframework` has its own parser that rejects every option and build setting, so
+/// it renders only its own arguments.
 public struct XcodeBuild: RunnableCommandFamily {
     private var spec: CommandSpec
     private var container: XcodeBuildContainer?
@@ -278,7 +278,7 @@ public struct XcodeBuild: RunnableCommandFamily {
     ///   - infoItem: A single item of the version information to print, such as `SDKVersion`;
     ///     `nil` prints all of it.
     public func version(json: Bool = false, infoItem: String? = nil) -> Self {
-        var operation = XcodeBuildOperation.standalone(["-version"], optionFlags: XcodeBuildOperation.versionOptionFlags)
+        var operation = XcodeBuildOperation.standalone(["-version"])
         operation.argumentsAfterOptions = json ? ["-json"] : []
         operation.buildActions = infoItem.map { [$0] } ?? []
         return select(operation)
@@ -290,13 +290,13 @@ public struct XcodeBuild: RunnableCommandFamily {
     /// Choose the SDK and toolchain with ``XcodeBuildOption/sdk(_:)`` and
     /// ``XcodeBuildOption/toolchain(_:)``.
     public func findExecutable(_ name: String) -> Self {
-        select(.standalone(["-find-executable", name], optionFlags: XcodeBuildOperation.findOptionFlags))
+        select(.standalone(["-find-executable", name]))
     }
 
     /// Prints the full path of a library in the selected SDK and toolchain
     /// (`xcodebuild -find-library <name>`).
     public func findLibrary(_ name: String) -> Self {
-        select(.standalone(["-find-library", name], optionFlags: XcodeBuildOperation.findOptionFlags))
+        select(.standalone(["-find-library", name]))
     }
 
     /// Prints brief usage (`xcodebuild -usage`).
@@ -313,10 +313,9 @@ public struct XcodeBuild: RunnableCommandFamily {
 
     /// Configures the command to export an existing archive.
     ///
-    /// Standalone: renders no container or build settings, and of the options only
-    /// ``XcodeBuildOption/allowProvisioningUpdates``,
-    /// ``XcodeBuildOption/allowProvisioningDeviceRegistration``, and the `authenticationKey…`
-    /// options.
+    /// Standalone: renders no container, and every option and build setting except
+    /// ``XcodeBuildOption/scheme(_:)`` and ``XcodeBuildOption/derivedDataPath(_:)``, which
+    /// `xcodebuild` rejects with `-exportArchive`.
     /// - Parameters:
     ///   - archivePath: Path to the `.xcarchive` to export.
     ///   - exportPath: Optional destination directory for exported products.
@@ -329,11 +328,14 @@ public struct XcodeBuild: RunnableCommandFamily {
         var arguments = ArgumentList(["-exportArchive", "-archivePath", archivePath])
         arguments.option("-exportPath", exportPath)
         arguments.option("-exportOptionsPlist", exportOptionsPlist)
-        return select(.standalone(arguments.arguments, optionFlags: XcodeBuildOperation.exportArchiveOptionFlags))
+        return select(.standalone(arguments.arguments, rejectedOptionFlags: XcodeBuildOperation.exportRejectedOptionFlags))
     }
 
     /// Configures the command to create an XCFramework from prebuilt inputs.
-    /// An empty `inputs` list produces an argv `xcodebuild` itself rejects; this wrapper does not trap.
+    ///
+    /// Renders only its own arguments: `-create-xcframework` rejects every option and build setting
+    /// (`invalid argument '-quiet'`), so the configured ones stay configured but do not render. An
+    /// empty `inputs` list produces an argv `xcodebuild` itself rejects; this wrapper does not trap.
     /// - Parameters:
     ///   - inputs: Frameworks and libraries to package. Library headers and debug symbols remain grouped with their input.
     ///   - output: Destination path for the `.xcframework`.
@@ -347,7 +349,7 @@ public struct XcodeBuild: RunnableCommandFamily {
         arguments.append(contentsOf: inputs.flatMap(\.arguments))
         arguments.option("-output", output)
         arguments.flag("-allow-internal-distribution", allowInternalDistribution)
-        return select(.standalone(arguments.arguments))
+        return select(XcodeBuildOperation(prefixArguments: arguments.arguments, scope: .ownArgumentsOnly))
     }
 
     /// **Mutating**: resolves Swift package dependencies (`xcodebuild -resolvePackageDependencies`).
@@ -361,12 +363,18 @@ public struct XcodeBuild: RunnableCommandFamily {
     /// (`xcodebuild -exportNotarizedApp -archivePath <path> -exportPath <path>`).
     ///
     /// `xcodebuild` exits with an error when the notary service has not finished or failed. It needs
-    /// an account of the archive's team in Xcode's Accounts settings.
+    /// an account of the archive's team in Xcode's Accounts settings. Like
+    /// ``exportArchive(archivePath:exportPath:exportOptionsPlist:)``, it renders no container, and
+    /// every option and build setting except the scheme and derived data path.
     /// - Parameters:
     ///   - archivePath: The notarized `.xcarchive`.
     ///   - exportPath: Where to write the exported product.
     public func exportNotarizedApp(archivePath: String, exportPath: String) -> Self {
-        select(.standalone(["-exportNotarizedApp", "-archivePath", archivePath, "-exportPath", exportPath]))
+        select(
+            .standalone(
+                ["-exportNotarizedApp", "-archivePath", archivePath, "-exportPath", exportPath],
+                rejectedOptionFlags: XcodeBuildOperation.exportRejectedOptionFlags
+            ))
     }
 
     // MARK: - Localization
@@ -567,17 +575,17 @@ public struct XcodeBuild: RunnableCommandFamily {
 
     /// Builds the raw `xcodebuild` command. Pure: launches nothing.
     ///
-    /// A standalone usage form renders without the container and build settings, and with only the
-    /// options it takes.
+    /// A standalone usage form renders without the container and without the options it rejects;
+    /// `-create-xcframework` renders only its own arguments.
     public func command() -> Command {
         let operation = operation ?? XcodeBuildOperation()
         var arguments = operation.prefixArguments
-        if !operation.isStandalone {
+        if operation.rendersContainer {
             arguments += container?.arguments ?? []
         }
         arguments += options.filter(operation.accepts).flatMap(\.arguments)
         arguments += operation.argumentsAfterOptions
-        if !operation.isStandalone {
+        if operation.rendersBuildSettings {
             arguments += settings.map(\.argument)
         }
         arguments += operation.buildActions

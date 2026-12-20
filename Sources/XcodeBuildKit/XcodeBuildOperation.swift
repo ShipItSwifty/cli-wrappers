@@ -54,21 +54,35 @@ public enum XcodeBuildXCFrameworkInput: Sendable, Equatable, Hashable {
 /// The selected `xcodebuild` operation, split by where its arguments render.
 ///
 /// `XcodeBuild.command()` renders `prefixArguments`, the container, the options,
-/// `argumentsAfterOptions`, the build settings, and then `buildActions`. A standalone operation
-/// renders no container and no build settings, and only the options whose flag it accepts.
+/// `argumentsAfterOptions`, the build settings, and then `buildActions`. ``scope`` decides which of
+/// the configured container, options, and build settings render for the operation.
 struct XcodeBuildOperation: Sendable, Equatable {
+    /// Which configured state an operation renders besides its own arguments.
+    enum Scope: Sendable, Equatable {
+        /// An operation on the container: the container, every option, and the build settings.
+        case project
+        /// A usage form that reads no project: every option except those whose flag is in
+        /// `rejectedOptionFlags`, and the build settings, but no container.
+        case standalone(rejectedOptionFlags: Set<String>)
+        /// A usage form with its own argument parser, `-create-xcframework`: only its own
+        /// arguments, because it rejects every other one.
+        case ownArgumentsOnly
+    }
+
     /// The operation's flag and its values, placed before the container (`-exportArchive …`).
     var prefixArguments: [String] = []
     /// Arguments placed after the options (`-list -json`, `-archivePath <path>`).
     var argumentsAfterOptions: [String] = []
     /// Arguments placed after the build settings: build actions, an info item, or a custom operation.
     var buildActions: [String] = []
-    /// For a usage form that reads no project, such as `-exportArchive` or `-version`, the option
-    /// flags it accepts; `nil` for an operation on the container, which renders every option.
-    var standaloneOptionFlags: Set<String>?
+    /// Which configured state the operation renders.
+    var scope: Scope = .project
 
-    /// Whether the operation reads no project, so the container and build settings are left out.
-    var isStandalone: Bool { standaloneOptionFlags != nil }
+    /// Whether the configured container renders.
+    var rendersContainer: Bool { scope == .project }
+
+    /// Whether the configured build settings render.
+    var rendersBuildSettings: Bool { scope != .ownArgumentsOnly }
 
     /// Build actions, in order.
     static func actions(_ actions: [XcodeBuildAction]) -> Self {
@@ -80,10 +94,10 @@ struct XcodeBuildOperation: Sendable, Equatable {
         Self(prefixArguments: arguments)
     }
 
-    /// A usage form that reads no project: rendered without the container and build settings, and
-    /// with only the options whose flag is in `optionFlags`.
-    static func standalone(_ arguments: [String], optionFlags: Set<String> = []) -> Self {
-        Self(prefixArguments: arguments, standaloneOptionFlags: optionFlags)
+    /// A usage form that reads no project: rendered without the container, and without the options
+    /// whose flag is in `rejectedOptionFlags`.
+    static func standalone(_ arguments: [String], rejectedOptionFlags: Set<String> = []) -> Self {
+        Self(prefixArguments: arguments, scope: .standalone(rejectedOptionFlags: rejectedOptionFlags))
     }
 
     /// An operation that inspects the container, placed after the options.
@@ -93,18 +107,18 @@ struct XcodeBuildOperation: Sendable, Equatable {
 
     /// Whether `option` renders for this operation.
     func accepts(_ option: XcodeBuildOption) -> Bool {
-        guard let standaloneOptionFlags else { return true }
-        return option.arguments.first.map(standaloneOptionFlags.contains) ?? false
+        switch scope {
+        case .project:
+            true
+        case .standalone(let rejectedOptionFlags):
+            option.arguments.first.map { !rejectedOptionFlags.contains($0) } ?? true
+        case .ownArgumentsOnly:
+            false
+        }
     }
 
-    /// The options `-version` takes: the SDK whose version to report.
-    static let versionOptionFlags: Set<String> = ["-sdk"]
-    /// The options `-find-executable` and `-find-library` take: the SDK and toolchain to search.
-    static let findOptionFlags: Set<String> = ["-sdk", "-toolchain"]
-    /// The options `-exportArchive` takes: provisioning updates and App Store Connect API key
-    /// authentication.
-    static let exportArchiveOptionFlags: Set<String> = [
-        "-allowProvisioningUpdates", "-allowProvisioningDeviceRegistration", "-authenticationKeyPath",
-        "-authenticationKeyID", "-authenticationKeyIssuerID",
-    ]
+    /// The options `-exportArchive` and `-exportNotarizedApp` reject: `xcodebuild` reports
+    /// `The flag -scheme cannot be specified along with -exportArchive`, and `-derivedDataPath`
+    /// needs a scheme.
+    static let exportRejectedOptionFlags: Set<String> = ["-scheme", "-derivedDataPath"]
 }

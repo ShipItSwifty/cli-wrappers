@@ -65,9 +65,11 @@ or rewrite something on the machine or in the project are marked **Mutating**.
 
 The forms that read no project (`-exportArchive`, `-create-xcframework`, `-exportNotarizedApp`,
 `-version`, `-find-executable`, `-find-library`, `-showsdks`, `-usage`, `-help`, and the license,
-first launch, platform, component, and device support forms) are standalone: the container and
-build settings stay configured but do not render for them, and only the options each form takes
-do. One configured value can archive and then export:
+first launch, platform, component, and device support forms) are standalone: the container stays
+configured but does not render for them. Every option and build setting does, except what the form
+rejects: `-exportArchive` and `-exportNotarizedApp` reject `-scheme` and so `-derivedDataPath`,
+which needs a scheme, and `-create-xcframework` rejects every option and build setting. One
+configured value can archive and then export:
 
 ```swift
 let builder = XcodeBuild(context: shell)
