@@ -157,15 +157,21 @@ public enum XCTraceListSubject: Sendable, Equatable, Hashable {
     }
 }
 
-/// Renders `duration` as the whole number of milliseconds followed by `ms`, the one unit both
-/// `xctrace record --time-limit` and `--window` accept. A sub-millisecond remainder is dropped, and a
-/// duration too long for 64-bit milliseconds saturates instead of trapping.
+/// Renders `duration` as a whole number of milliseconds followed by `ms`, the one unit both
+/// `xctrace record --time-limit` and `--window` accept. A sub-millisecond remainder rounds up, so a
+/// positive duration never renders the `0ms` that xctrace rejects for both options, and a duration
+/// too long for 64-bit milliseconds saturates instead of trapping.
 func millisecondsArgument(_ duration: Duration) -> String {
+    let attosecondsPerMillisecond: Int64 = 1_000_000_000_000_000
     let (seconds, attoseconds) = duration.components
+    let saturated = "\(seconds < 0 ? Int64.min : Int64.max)ms"
     let (scaled, overflowed) = seconds.multipliedReportingOverflow(by: 1000)
-    guard !overflowed else { return "\(seconds < 0 ? Int64.min : Int64.max)ms" }
-    let (milliseconds, overflowedSum) = scaled.addingReportingOverflow(attoseconds / 1_000_000_000_000_000)
-    guard !overflowedSum else { return "\(seconds < 0 ? Int64.min : Int64.max)ms" }
+    guard !overflowed else { return saturated }
+    let (truncated, overflowedSum) = scaled.addingReportingOverflow(attoseconds / attosecondsPerMillisecond)
+    guard !overflowedSum else { return saturated }
+    let roundingUp: Int64 = attoseconds % attosecondsPerMillisecond > 0 ? 1 : 0
+    let (milliseconds, overflowedRounding) = truncated.addingReportingOverflow(roundingUp)
+    guard !overflowedRounding else { return saturated }
     return "\(milliseconds)ms"
 }
 
