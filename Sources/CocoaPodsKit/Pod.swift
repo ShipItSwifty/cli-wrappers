@@ -68,7 +68,7 @@ public struct Pod: RunnableCommandFamily {
     /// `--project-directory=<path>`: the directory holding the `Podfile`; `nil` removes it.
     /// Rendered for ``install(repoUpdate:deployment:cleanInstall:)``,
     /// ``update(_:repoUpdate:sources:excludePods:cleanInstall:)``,
-    /// ``outdated(repoUpdate:ignorePrerelease:)``, ``deintegrate(xcodeproj:)``,
+    /// ``outdated(repoUpdate:ignorePrerelease:)``, ``deintegrate(_:)``,
     /// ``ipcPodfile(_:)``, and ``ipcPodfileJSON(_:)``.
     public func projectDirectory(_ path: String?) -> Self {
         modified(self) { $0.projectDirectoryPath = path }
@@ -84,7 +84,7 @@ public struct Pod: RunnableCommandFamily {
         modified(self) { $0.disablesANSI = enabled }
     }
 
-    /// `--silent`: show nothing. Rendered for every subcommand but ``env()``,
+    /// `--silent`: show nothing. Rendered for every subcommand but ``environmentReport()``,
     /// ``search(_:regex:simple:stats:platforms:pager:)``, and the `plugins` subcommands, which
     /// always print.
     public func silent(_ enabled: Bool = true) -> Self {
@@ -155,24 +155,27 @@ public struct Pod: RunnableCommandFamily {
 
     /// **Mutating**: `pod deintegrate [<xcodeproj>]`: removes CocoaPods from an Xcode project.
     ///
-    /// - Parameter xcodeproj: The Xcode project; the only `.xcodeproj` in the current directory when
-    ///   `nil`.
-    public func deintegrate(xcodeproj: String? = nil) -> Self {
-        select(Operation(arguments: ["deintegrate"] + (xcodeproj.map { [$0] } ?? []), takesProjectDirectory: true))
+    /// - Parameter path: The `.xcodeproj` to deintegrate; the only `.xcodeproj` in the current
+    ///   directory when `nil`.
+    public func deintegrate(_ path: String? = nil) -> Self {
+        select(Operation(arguments: ["deintegrate"] + (path.map { [$0] } ?? []), takesProjectDirectory: true))
     }
 
-    /// **Mutating**: `pod init [<xcodeproj>]`: writes a `Podfile` for the current directory.
+    /// **Mutating**: `pod init [<xcodeproj>]`: writes a `Podfile` for the current directory. Named
+    /// `initialize` because `init` is Swift's initializer keyword.
     ///
-    /// - Parameter xcodeproj: The Xcode project whose targets the `Podfile` lists; the only
-    ///   `.xcodeproj` in the current directory when `nil`.
-    public func initialize(xcodeproj: String? = nil) -> Self {
-        select(Operation(arguments: ["init"] + (xcodeproj.map { [$0] } ?? [])))
+    /// - Parameter path: The `.xcodeproj` whose targets the `Podfile` lists; the only `.xcodeproj`
+    ///   in the current directory when `nil`.
+    public func initialize(path: String? = nil) -> Self {
+        select(Operation(arguments: ["init"] + (path.map { [$0] } ?? [])))
     }
 
     // MARK: - Environment and discovery
 
-    /// `pod env`: prints the CocoaPods environment, for bug reports.
-    public func env() -> Self {
+    /// `pod env`: prints the CocoaPods environment, for bug reports. Named `environmentReport`
+    /// because SwiftyShell's `env(_:_:)` already sets process environment variables on every
+    /// command family.
+    public func environmentReport() -> Self {
         select(Operation(arguments: ["env"], takesSilent: false))
     }
 
