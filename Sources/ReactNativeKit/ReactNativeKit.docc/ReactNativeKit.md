@@ -43,6 +43,12 @@ set `CI=1` when inheriting a terminal. `CI=1` also turns off file watching and F
 - ``ReactNative``
 - ``ReactNativePlatform``
 - ``ReactNativeIOSDevice``
+- ``ReactNativeCleanGroup``
+- ``ReactNativePackageManager``
+- ``ReactNativeSPMAction``
+- ``ReactNativeSPMDownloadPolicy``
+- ``ReactNativeCodegenPlatform``
+- ``ReactNativeCodegenSource``
 
 ### Expo CLI
 
@@ -50,6 +56,12 @@ set `CI=1` when inheriting a terminal. `CI=1` also turns off file watching and F
 - ``ExpoPrebuildPlatform``
 - ``ExpoExportPlatform``
 - ``ExpoConfigType``
+- ``ExpoPackageManager``
+- ``ExpoDevServerHost``
+- ``ExpoStartApp``
+- ``ExpoSourceMapMode``
+- ``ExpoInstallMode``
+- ``ExpoPassword``
 
 ### Shared
 
