@@ -2,49 +2,57 @@ import Foundation
 import SwiftyShell
 internal import WrapperSupport
 
-/// A fluent wrapper for the `xcodegen` command.
+/// A dump format accepted by `xcodegen dump --type`.
 ///
-/// XcodeGen generates Xcode project files from a YAML or JSON project spec.
-/// This wrapper provides a typed, fluent API on top of the CLI.
+/// The `parsed` types parse the project into XcodeGen's model and then back again.
+public enum XcodeGenDumpType: String, Sendable, Equatable, Hashable, CaseIterable {
+    /// `yaml`: the resolved spec as YAML (the tool's default).
+    case yaml
+    /// `json`: the resolved spec as JSON.
+    case json
+    /// `parsed-yaml`: the spec parsed into the project model, as YAML.
+    case parsedYAML = "parsed-yaml"
+    /// `parsed-json`: the spec parsed into the project model, as JSON.
+    case parsedJSON = "parsed-json"
+    /// `summary`: a short summary of the project.
+    case summary
+    /// `swift-dump`: a Swift `dump` of the project model.
+    case swiftDump = "swift-dump"
+}
+
+/// A typed wrapper for `xcodegen`, which generates Xcode projects from a YAML or JSON project spec.
 ///
-/// ## Usage
+/// The spec options (``spec(_:)``, ``projectRoot(_:)``, ``quiet(_:)``, ``noEnv(_:)``) stay
+/// configured when another subcommand is selected, in either call order, and render after the
+/// subcommand for every subcommand that takes them. Options that belong to one subcommand are
+/// parameters of its method.
+///
 /// ```swift
-/// // Generate a project from the default project.yml
-/// let output = try await XcodeGen(context: shell)
-///     .generate()
-///     .run()
-///
-/// // Generate from a custom spec with a specific project path
-/// let output = try await XcodeGen(context: shell)
-///     .generate()
-///     .spec("custom-project.yml")
-///     .projectDirectory("./MyApp")
-///     .run()
-///
-/// // Dump the resolved spec (useful for debugging)
-/// let output = try await XcodeGen(context: shell)
-///     .dump()
+/// try await XcodeGen(context: shell)
 ///     .spec("project.yml")
+///     .quiet()
+///     .generate(project: "./ExampleApp", useCache: true)
 ///     .run()
+///
+/// let resolved = try await XcodeGen(context: shell).dump(type: .json).run()
 /// ```
 public struct XcodeGen: RunnableCommandFamily {
     private var commandSpec: CommandSpec
-    private var subcommand: String?
-    private var options: [XcodeGenOption] = []
+    private var operation: Operation?
+    private var specPath: String?
+    private var projectRootPath: String?
+    private var isQuiet = false
+    private var disablesEnvironmentExpansion = false
 
     /// The shell context used when running this command family.
     public var context: ShellContext { commandSpec.config.context }
 
-    // MARK: - Init
-
     /// Creates an `xcodegen` command family bound to a shell context.
     ///
     /// - Parameter executablePath: The executable to run, resolved through `PATH` when it has no slash.
-    public init(context: ShellContext = .init(), executablePath: String = "xcodegen") {
+    public init(context: ShellContext = ShellContext(), executablePath: String = "xcodegen") {
         self.commandSpec = CommandSpec(executable: executablePath, context: context)
     }
-
-    // MARK: - RunnableCommandFamily
 
     /// Returns a new value with updated shared tool configuration.
     public func updatingConfiguration(_ update: (ToolConfiguration) -> ToolConfiguration) -> Self {
@@ -61,65 +69,166 @@ public struct XcodeGen: RunnableCommandFamily {
         modified(self) { $0.commandSpec.stderr = destination }
     }
 
-    // MARK: - Subcommands
-
-    /// `xcodegen generate` — Generate an Xcode project from a spec file.
-    public func generate() -> Self {
-        selecting("generate")
-    }
-
-    /// `xcodegen dump` — Dump the resolved project spec to stdout.
-    public func dump() -> Self {
-        selecting("dump")
-    }
-
-    /// `xcodegen cache` — Write or check the cache.
-    public func cache() -> Self {
-        selecting("cache")
-    }
-
     // MARK: - Options
 
-    /// Appends a typed `xcodegen` option.
-    public func option(_ option: XcodeGenOption) -> Self {
-        modified(self) { $0.options.append(option) }
+    /// `--spec <path>`: the project spec file (the tool defaults to `project.yml`). Several specs
+    /// may be given comma-separated. `nil` removes it. Not rendered for ``version()``.
+    public func spec(_ path: String?) -> Self {
+        modified(self) { $0.specPath = path }
     }
 
-    /// Sets the project spec file path (`--spec <path>`).
-    public func spec(_ path: String) -> Self {
-        option(.spec(path))
+    /// `--project-root <path>`: the project root directory (the tool defaults to the directory
+    /// containing the spec). `nil` removes it. Not rendered for ``version()``.
+    public func projectRoot(_ path: String?) -> Self {
+        modified(self) { $0.projectRootPath = path }
     }
 
-    /// Sets the project directory for the generated `.xcodeproj` (`--project <path>`).
-    public func projectDirectory(_ path: String) -> Self {
-        option(.project(path))
+    /// `--quiet`: suppress all informational and success output. Not rendered for ``version()``.
+    public func quiet(_ enabled: Bool = true) -> Self {
+        modified(self) { $0.isQuiet = enabled }
     }
 
-    /// Enables the spec cache so unchanged specs skip regeneration (`--use-cache`).
-    public func useCache() -> Self {
-        option(.useCache)
+    /// `--no-env`: disable environment variable expansion in the spec. Not rendered for
+    /// ``version()``.
+    public func noEnv(_ enabled: Bool = true) -> Self {
+        modified(self) { $0.disablesEnvironmentExpansion = enabled }
     }
 
-    /// Sets where the cache file is loaded from and saved to (`--cache-path <path>`).
-    public func cachePath(_ path: String) -> Self {
-        option(.cachePath(path))
+    // MARK: - Operations
+
+    /// **Mutating**: `xcodegen generate [--project <path>] [--use-cache] [--cache-path <path>]
+    /// [--only-plists]`: generates an Xcode project from the spec.
+    ///
+    /// - Parameters:
+    ///   - project: The directory the project is generated in (`--project`); the tool defaults to
+    ///     the directory the spec is in.
+    ///   - useCache: Skip generation when the spec has not changed since the last cached run
+    ///     (`--use-cache`).
+    ///   - cachePath: Where the cache file is loaded from and saved to (`--cache-path`).
+    ///   - onlyPlists: Generate only the plist files (`--only-plists`).
+    public func generate(
+        project: String? = nil,
+        useCache: Bool = false,
+        cachePath: String? = nil,
+        onlyPlists: Bool = false
+    ) -> Self {
+        select(.generate(project: project, useCache: useCache, cachePath: cachePath, onlyPlists: onlyPlists))
     }
 
-    /// Enables quiet mode — suppress non-error output (`--quiet`).
-    public func quiet() -> Self {
-        option(.quiet)
+    /// `xcodegen dump [--type <type>] [--file <path>]`: prints the resolved project spec.
+    ///
+    /// - Parameters:
+    ///   - type: The kind of dump (`--type`); the tool defaults to ``XcodeGenDumpType/yaml``.
+    ///   - file: Write the dump to this file instead of stdout (`--file`).
+    public func dump(type: XcodeGenDumpType? = nil, file: String? = nil) -> Self {
+        select(.dump(type: type, file: file))
     }
 
-    // MARK: - Command Builder
+    /// **Mutating**: `xcodegen cache [--cache-path <path>]`: writes the project cache without
+    /// generating the project.
+    ///
+    /// - Parameter cachePath: Where the cache file is saved (`--cache-path`).
+    public func cache(cachePath: String? = nil) -> Self {
+        select(.cache(cachePath: cachePath))
+    }
 
-    /// Builds the raw `xcodegen` command.
+    /// `xcodegen version`: prints the installed XcodeGen version. Takes none of the spec options.
+    public func version() -> Self {
+        select(.version)
+    }
+
+    // MARK: - Escape hatches
+
+    /// Selects a subcommand this wrapper does not model. `arguments` replace the current
+    /// subcommand; the configured spec options are kept and render after them.
+    public func custom(_ arguments: [String]) -> Self {
+        select(.custom(arguments))
+    }
+
+    /// Sets raw arguments placed after the subcommand and its options, replacing earlier ones, for
+    /// a flag this wrapper does not model. Selecting another subcommand drops them.
+    public func trailingArguments(_ arguments: [String]) -> Self {
+        modified(self) { $0.commandSpec.trailingArguments = arguments }
+    }
+
+    /// Builds the raw `xcodegen` command. Pure: launches nothing.
+    ///
+    /// With no subcommand selected it renders only the spec options, which `xcodegen` runs as
+    /// `generate`.
     public func command() -> Command {
-        modified(commandSpec) {
-            $0.arguments = (subcommand.map { [$0] } ?? []) + options.flatMap(\.arguments)
+        modified(commandSpec) { built in
+            var args = ArgumentList(operation?.leadingArguments ?? [])
+            if operation?.takesSpecOptions ?? true {
+                args.option("--spec", specPath)
+                args.option("--project-root", projectRootPath)
+                args.flag("--quiet", isQuiet)
+                args.flag("--no-env", disablesEnvironmentExpansion)
+            }
+            args.append(contentsOf: operation?.ownOptions ?? [])
+            built.arguments = args.arguments
         }.command()
     }
 
-    private func selecting(_ name: String) -> Self {
-        modified(self) { $0.subcommand = name }
+    private func select(_ value: Operation) -> Self {
+        modified(self) {
+            $0.commandSpec.select([])
+            $0.operation = value
+        }
+    }
+}
+
+extension XcodeGen {
+    private enum Operation: Sendable {
+        case generate(project: String?, useCache: Bool, cachePath: String?, onlyPlists: Bool)
+        case dump(type: XcodeGenDumpType?, file: String?)
+        case cache(cachePath: String?)
+        case version
+        case custom([String])
+
+        /// The subcommand, or the caller's own arguments for ``custom``.
+        var leadingArguments: [String] {
+            switch self {
+            case .generate:
+                ["generate"]
+            case .dump:
+                ["dump"]
+            case .cache:
+                ["cache"]
+            case .version:
+                ["version"]
+            case .custom(let arguments):
+                arguments
+            }
+        }
+
+        /// Whether the subcommand accepts `--spec`, `--project-root`, `--quiet`, and `--no-env`.
+        var takesSpecOptions: Bool {
+            switch self {
+            case .version:
+                false
+            case .generate, .dump, .cache, .custom:
+                true
+            }
+        }
+
+        /// The options only this subcommand takes, rendered after the spec options.
+        var ownOptions: [String] {
+            var args = ArgumentList()
+            switch self {
+            case .generate(let project, let useCache, let cachePath, let onlyPlists):
+                args.option("--project", project)
+                args.flag("--use-cache", useCache)
+                args.option("--cache-path", cachePath)
+                args.flag("--only-plists", onlyPlists)
+            case .dump(let type, let file):
+                args.option("--type", type?.rawValue)
+                args.option("--file", file)
+            case .cache(let cachePath):
+                args.option("--cache-path", cachePath)
+            case .version, .custom:
+                break
+            }
+            return args.arguments
+        }
     }
 }
