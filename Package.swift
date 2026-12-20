@@ -15,6 +15,7 @@ let wrappers: [(name: String, dependencies: [Target.Dependency])] = [
     ("DeviceCtlKit", ["XcrunKit"]),
     ("XcodeMCPKit", ["XcrunKit"]),
     ("XcodeGenKit", []),
+    ("XcodeProjCLIKit", ["XcrunKit"]),
     ("TuistCLIKit", []),
     ("CocoaPodsKit", []),
     ("PlutilKit", []),

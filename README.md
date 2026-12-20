@@ -22,6 +22,7 @@ Import only the tools you drive. Each one is its own library product:
 | | `IProxyKit` | `iproxy` (USB port forwarding to iOS devices) |
 | | `XCTraceKit` | `xcrun xctrace` (Instruments traces: record, export, show, triage) |
 | | `XcodeGenKit` / `TuistCLIKit` | `xcodegen`, `tuist` |
+| | `XcodeProjCLIKit` | `xcrun xcodeproj` (edit Xcode projects: settings, targets, phases, groups, packages) |
 | | `SwiftLintKit` | `swiftlint` |
 | | `XCStringsToolKit` | `xcrun xcstringstool` (string catalogs: compile, sync, extract, symbols) |
 | | `CocoaPodsKit` | `pod` (optionally `bundle exec pod`) |
