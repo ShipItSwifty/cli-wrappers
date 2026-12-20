@@ -75,6 +75,38 @@ extension AndroidCLI {
     public func docsFetch(_ url: String) -> Self {
         operation(["docs", "fetch", url])
     }
+
+    /// `android auth status` — Print the signed-in Google account. Exits non-zero when no account
+    /// is signed in, so a script can check authentication with it.
+    ///
+    /// `android auth login` is not modelled: it opens a browser and waits for a person to sign in.
+    /// Select it with ``custom(_:)`` when a person is at the keyboard.
+    public func authStatus() -> Self {
+        operation(["auth", "status"])
+    }
+
+    /// **Mutating**: `android auth logout` — Sign out, revoking the stored refresh token and
+    /// deleting it from the machine.
+    public func authLogout() -> Self {
+        operation(["auth", "logout"])
+    }
+
+    /// `android completion [<shell>]` — Print or install the shell completion script.
+    ///
+    /// - Parameter shell: The shell to print the completion script for, to standard output, without
+    ///   changing any file. `nil` is **Mutating**: the tool detects the active shell and adds the
+    ///   script to the user's shell profile.
+    public func completion(shell: AndroidCLIShell? = nil) -> Self {
+        operation(["completion"] + (shell.map { [$0.rawValue] } ?? []))
+    }
+}
+
+/// A shell ``AndroidCLI/completion(shell:)`` prints a completion script for.
+public enum AndroidCLIShell: String, Sendable, Equatable, Hashable, CaseIterable {
+    /// `bash`.
+    case bash
+    /// `zsh`.
+    case zsh
 }
 
 /// A field ``AndroidCLI/info(field:)`` can print on its own.

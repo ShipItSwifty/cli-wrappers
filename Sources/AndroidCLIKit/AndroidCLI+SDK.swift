@@ -53,27 +53,40 @@ extension AndroidCLI {
             ))
     }
 
-    /// **Mutating**: `android sdk remove <package>…` — Uninstall SDK packages.
-    public func sdkRemove(packages: [String]) -> Self {
-        operation(["sdk", "remove"] + packages)
-    }
-
-    /// `android sdk list [options] [pattern]` — List installed packages, or available ones with `all`.
+    /// **Mutating**: `android sdk [--platform=<p>] remove <package>…` — Uninstall SDK packages.
     ///
     /// - Parameters:
-    ///   - pattern: A package filter.
+    ///   - packages: SDK package paths, e.g. `["platforms/android-34"]`.
+    ///   - platform: Pass `--platform` with the target `<os>_<arch>`. The tool defaults to the host.
+    public func sdkRemove(packages: [String], platform: String? = nil) -> Self {
+        var args = ArgumentList(["sdk"])
+        args.equalsOption("--platform", platform)
+        args.append("remove")
+        args.append(contentsOf: packages)
+        return operation(args.arguments)
+    }
+
+    /// `android sdk [--platform=<p>] list [options] [pattern]` — List installed packages, or
+    /// available ones with `all`.
+    ///
+    /// - Parameters:
+    ///   - pattern: A package filter; supports `*`.
     ///   - all: Pass `--all` to include every package in the repository.
     ///   - allVersions: Pass `--all-versions` to show every version of each package.
     ///   - beta: Pass `--beta` to include beta packages.
     ///   - canary: Pass `--canary` to include canary packages.
+    ///   - platform: Pass `--platform` with the target `<os>_<arch>`. The tool defaults to the host.
     public func sdkList(
         pattern: String? = nil,
         all: Bool = false,
         allVersions: Bool = false,
         beta: Bool = false,
-        canary: Bool = false
+        canary: Bool = false,
+        platform: String? = nil
     ) -> Self {
-        var args = ArgumentList(["sdk", "list"])
+        var args = ArgumentList(["sdk"])
+        args.equalsOption("--platform", platform)
+        args.append("list")
         args.flag("--all", all)
         args.flag("--all-versions", allVersions)
         args.flag("--beta", beta)

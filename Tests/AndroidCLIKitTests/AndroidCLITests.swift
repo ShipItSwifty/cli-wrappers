@@ -76,25 +76,42 @@ struct AndroidCLITests {
             ({ @Sendable in $0.initialize() }, ["init"]),
             ({ @Sendable in $0.docsSearch("compose performance") }, ["docs", "search", "compose performance"]),
             ({ @Sendable in $0.docsFetch("kb://android/topic") }, ["docs", "fetch", "kb://android/topic"]),
-            ({ @Sendable in $0.install(apks: ["app.apk"]) }, ["install", "--apks=app.apk"]),
+            ({ @Sendable in $0.install(.apks(["app.apk"])) }, ["install", "--apks=app.apk"]),
             (
                 { @Sendable in
                     $0.install(
-                        apks: ["base.apk", "split.apk"], device: "emulator-5554", installOptions: ["-g", "-d"], useDeltaInstall: true)
+                        .apks(["base.apk", "split.apk"]), device: "emulator-5554", installOptions: ["-g", "-d"], useDeltaInstall: true)
                 },
                 ["install", "--apks=base.apk,split.apk", "--device=emulator-5554", "--install-options=-g,-d", "--use-delta-install"]
             ),
-            ({ @Sendable in $0.runApp(apks: ["app.apk"]) }, ["run", "--apks=app.apk"]),
+            (
+                { @Sendable in $0.install(.apks(["app.apk"]), useDeltaInstall: false) },
+                ["install", "--apks=app.apk", "--use-delta-install=false"]
+            ),
+            ({ @Sendable in $0.install(.build()) }, ["install"]),
+            (
+                { @Sendable in
+                    $0.install(.build(AndroidCLIBuildReference(path: "/work/my app", target: ":app@debug"), buildArguments: ["--offline"]))
+                },
+                ["install", "/work/my app?:app@debug", "--", "--offline"]
+            ),
+            ({ @Sendable in $0.runApp(.apks(["app.apk"])) }, ["run", "--apks=app.apk"]),
             (
                 { @Sendable in
                     $0.runApp(
-                        apks: ["base.apk", "split.apk"], device: "emulator-5554", activity: ".MainActivity", type: .activity,
+                        .apks(["base.apk", "split.apk"]), device: "emulator-5554", activity: ".MainActivity", type: .activity,
                         installOptions: ["-g"], useDeltaInstall: true, debug: true)
                 },
                 [
                     "run", "--apks=base.apk,split.apk", "--device=emulator-5554", "--activity=.MainActivity", "--type=ACTIVITY",
                     "--install-options=-g", "--use-delta-install", "--debug",
                 ]
+            ),
+            (
+                { @Sendable in
+                    $0.runApp(.build(AndroidCLIBuildReference(target: ":app")), activity: ".MainActivity", useDeltaInstall: false)
+                },
+                ["run", "--activity=.MainActivity", "--use-delta-install=false", ":app"]
             ),
             ({ @Sendable in $0.layout() }, ["layout"]),
             (
@@ -103,8 +120,22 @@ struct AndroidCLITests {
             ),
             ({ @Sendable in $0.screenCapture() }, ["screen", "capture"]),
             (
-                { @Sendable in $0.screenCapture(device: "emulator-5554", output: "screen.png", annotate: true) },
+                { @Sendable in $0.screenCapture(device: "emulator-5554", output: "screen.png", annotate: .defaults) },
                 ["screen", "capture", "--annotate", "--device=emulator-5554", "--output=screen.png"]
+            ),
+            (
+                { @Sendable in
+                    $0.screenCapture(
+                        annotate: AndroidCLIScreenAnnotation(
+                            distance: .minAnisotropic, edgeThreshStrong: 0.1, edgeThreshWeak: 0.00005, features: .greedy, minArea: 5,
+                            minNestedArea: 3600, minRect: 0.2, minRound: 0.25, threshold: 15),
+                        debug: true)
+                },
+                [
+                    "screen", "capture", "--annotate", "--distance=MIN_ANISOTROPIC", "--edge-thresh-strong=0.1",
+                    "--edge-thresh-weak=0.00005", "--features=GREEDY", "--min-area=5.0", "--min-nested-area=3600.0", "--min-rect=0.2",
+                    "--min-round=0.25", "--threshold=15.0", "--debug",
+                ]
             ),
             (
                 { @Sendable in $0.screenResolve(screenshot: "screen.png", string: "input tap #3") },
@@ -142,10 +173,16 @@ struct AndroidCLITests {
                 ["sdk", "--platform=mac_arm64", "update", "--no-downgrade", "emulator"]
             ),
             ({ @Sendable in $0.sdkRemove(packages: ["platforms/android-34"]) }, ["sdk", "remove", "platforms/android-34"]),
+            (
+                { @Sendable in $0.sdkRemove(packages: ["platforms/android-34", "build-tools/30.0.3"], platform: "linux_x86_64") },
+                ["sdk", "--platform=linux_x86_64", "remove", "platforms/android-34", "build-tools/30.0.3"]
+            ),
             ({ @Sendable in $0.sdkList() }, ["sdk", "list"]),
             (
-                { @Sendable in $0.sdkList(pattern: "build-tools", all: true, allVersions: true, beta: true, canary: true) },
-                ["sdk", "list", "--all", "--all-versions", "--beta", "--canary", "build-tools"]
+                { @Sendable in
+                    $0.sdkList(pattern: "build-tools", all: true, allVersions: true, beta: true, canary: true, platform: "mac_arm64")
+                },
+                ["sdk", "--platform=mac_arm64", "list", "--all", "--all-versions", "--beta", "--canary", "build-tools"]
             ),
             ({ @Sendable in $0.skillsAdd(all: true) }, ["skills", "add", "--all"]),
             (
@@ -205,7 +242,7 @@ struct AndroidCLITests {
 
     @Test("Selecting another operation drops the previous one and its trailing arguments")
     func operationsReplace() {
-        #expect(Self.cli().runApp(apks: ["a.apk"], debug: true).emulatorList().command().arguments == ["emulator", "list"])
+        #expect(Self.cli().runApp(.apks(["a.apk"]), debug: true).emulatorList().command().arguments == ["emulator", "list"])
         #expect(Self.cli().layout().trailingArguments(["--diff"]).studioCheck().command().arguments == ["studio", "check"])
     }
 
@@ -220,7 +257,7 @@ struct AndroidCLITests {
     @Test("trailingArguments follow the operation and replace earlier ones")
     func trailingArguments() {
         #expect(
-            Self.cli().screenCapture(annotate: true).trailingArguments(["--threshold=20"]).command().arguments == [
+            Self.cli().screenCapture(annotate: .defaults).trailingArguments(["--threshold=20"]).command().arguments == [
                 "screen", "capture", "--annotate", "--threshold=20",
             ])
         #expect(Self.cli().layout().trailingArguments(["-a"]).trailingArguments(["-b"]).command().arguments == ["layout", "-b"])
