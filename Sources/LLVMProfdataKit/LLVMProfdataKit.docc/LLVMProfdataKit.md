@@ -12,7 +12,8 @@ through `custom(_:)`.
 toolchains ship `llvm-profdata`, pass `launcher: .direct(path:)`.
 
 Modifiers are ``LLVMProfdataMergeOption`` and ``LLVMProfdataShowOption`` values. Valued options
-render as one `--name=value` argument, as the tool's help prints them, in the order given:
+render as one `--name=value` argument, as the tool's help prints them, in the order given. The
+input files render last, after a `--`, so a path that starts with `-` stays a path:
 
 ```swift
 let merge = LLVMProfdata(context: shell)
