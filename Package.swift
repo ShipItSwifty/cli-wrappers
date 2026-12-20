@@ -25,6 +25,7 @@ let wrappers: [(name: String, dependencies: [Target.Dependency])] = [
     ("XCSigningToolKit", ["XcrunKit"]),
     ("IProxyKit", []),
     ("FrameitKit", []),
+    ("XCStringsToolKit", ["XcrunKit"]),
     ("SwiftLintKit", []),
     // Android
     ("GradleKit", []),
