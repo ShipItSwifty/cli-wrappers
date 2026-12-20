@@ -102,6 +102,7 @@ with a timeout, or spawn it and tear it down.
 - ``XCResultComparisonCategory``
 - ``XCResultSchemaCommand``
 - ``Xccov``
+- ``XccovSource``
 - ``XccovReportScope``
 - ``XccovArchiveScope``
 
