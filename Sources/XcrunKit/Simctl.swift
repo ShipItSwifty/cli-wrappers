@@ -19,6 +19,7 @@ internal import WrapperSupport
 public struct Simctl: RunnableCommandFamily {
     private var spec: CommandSpec
     private var childEnvironment: [String: String] = [:]
+    private var operands: [String] = []
     private var deviceSetPath: String?
     private var profilesPath: String?
 
@@ -71,7 +72,8 @@ public struct Simctl: RunnableCommandFamily {
     /// Selects a typed `simctl` operation, replacing the current one.
     public func command(_ value: SimctlCommand) -> Self {
         modified(self) {
-            $0.spec.select(value.arguments)
+            $0.spec.select(value.leadingArguments)
+            $0.operands = value.operands
             $0.childEnvironment = value.childEnvironment
         }
     }
@@ -393,6 +395,9 @@ public struct Simctl: RunnableCommandFamily {
 
     /// Sets raw arguments placed after the selected operation's own, replacing earlier ones, for a
     /// flag this wrapper does not model. Selecting another operation drops them.
+    ///
+    /// For `launch` and `spawn` they go before the device, so a flag reaches simctl rather than the
+    /// app: `simctl launch <options> <trailing arguments> <device> <bundle id> [app arguments]`.
     public func trailingArguments(_ arguments: [String]) -> Self {
         modified(self) { $0.spec.trailingArguments = arguments }
     }
@@ -405,7 +410,11 @@ public struct Simctl: RunnableCommandFamily {
         var options = ArgumentList()
         options.option("--set", deviceSetPath)
         options.option("--profiles", profilesPath)
-        let command = modified(spec) { $0.globalArguments = options.arguments }.command()
+        let command = modified(spec) {
+            $0.globalArguments = options.arguments
+            $0.trailingArguments += operands
+        }
+        .command()
         guard !childEnvironment.isEmpty else { return command }
 
         var overrides: [String: String] = [:]

@@ -227,6 +227,33 @@ struct SimctlTests {
         #expect(Self.argv(Self.simctl().deviceSet("/s").custom(["x"]).trailingArguments(["y"])) == ["simctl", "--set", "/s", "x", "y"])
     }
 
+    @Test("Trailing arguments reach simctl, not the launched app or spawned executable")
+    func trailingArgumentsBeforeAppArguments() {
+        #expect(
+            Self.argv(Self.simctl().launch(device: "U", bundleID: "b", arguments: ["-x"]).trailingArguments(["--stdout=/o"])) == [
+                "simctl", "launch", "--stdout=/o", "U", "b", "-x",
+            ])
+        #expect(
+            Self.argv(
+                Self.simctl().launch(device: "U", bundleID: "b", arguments: ["-x"], terminateRunning: true)
+                    .trailingArguments(["--future-flag"])) == [
+                    "simctl", "launch", "--terminate-running-process", "--future-flag", "U", "b", "-x",
+                ])
+        #expect(
+            Self.argv(
+                Self.simctl().command(.spawnProcess(device: "U", executable: "log", arguments: ["show"])).trailingArguments(["--standalone"]
+                ))
+                == ["simctl", "spawn", "--standalone", "U", "log", "show"])
+        #expect(
+            Self.argv(Self.simctl().launch(device: "U", bundleID: "b", arguments: ["-x"]).trailingArguments(["--a"]).boot(device: "V")) == [
+                "simctl", "boot", "V",
+            ])
+        #expect(
+            SimctlCommand.launch(device: "U", bundleID: "b", arguments: ["-x"], terminateRunning: true).arguments == [
+                "launch", "--terminate-running-process", "U", "b", "-x",
+            ])
+    }
+
     @Test("Empty lists add nothing")
     func emptyLists() {
         #expect(Self.argv(Self.simctl().delete(devices: [])) == ["simctl", "delete"])
