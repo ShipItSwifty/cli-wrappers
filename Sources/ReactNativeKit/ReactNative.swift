@@ -66,6 +66,8 @@ public struct ReactNative: RunnableCommandFamily {
     ///   - mode: The Xcode build configuration (`--mode`); `nil` leaves the CLI's default.
     ///   - scheme: The Xcode scheme to build (`--scheme`).
     ///   - device: Build for a generic physical iOS device instead of a simulator (`--device`).
+    ///     The CLI also accepts a device name here, but `build-ios` ignores it and always builds
+    ///     for `generic/platform=iOS`, so this is a flag.
     ///   - target: The Xcode target to build (`--target`).
     ///   - destination: Destination specifiers, such as `arch=x86_64`, appended to the one the CLI
     ///     picks (`--destination`).
