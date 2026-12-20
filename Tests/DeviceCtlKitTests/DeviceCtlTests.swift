@@ -467,7 +467,7 @@ struct DeviceCtlSettingsTests {
                 ["device", "settings", "appearance", "--device=D"]
             ),
             (
-                { @Sendable in $0.audio(device: "D", output: "systemDefault", input: "UID", volume: 40) },
+                { @Sendable in $0.audio(device: "D", outputDevice: "systemDefault", inputDevice: "UID", volume: 40) },
                 ["device", "settings", "audio", "--device=D", "--output-device=systemDefault", "--input-device=UID", "--volume=40"]
             ),
             ({ @Sendable in $0.audio(device: "D") }, ["device", "settings", "audio", "--device=D"]),
@@ -787,10 +787,12 @@ struct DeviceCtlHostTests {
             (
                 { @Sendable in
                     $0.diagnose(
-                        finder: false, keepTempDirectory: true, archiveDestination: "/d.zip", archive: false, includeHostSysdiagnose: false)
+                        devices: ["D", "-E"], finder: false, keepTempDirectory: true, archiveDestination: "/d.zip", archive: false,
+                        includeHostSysdiagnose: false)
                 },
                 [
-                    "diagnose", "--no-finder", "--keep-temp-dir", "--archive-destination=/d.zip", "--no-archive",
+                    "diagnose", "--devices=D", "--devices=-E", "--no-finder", "--keep-temp-dir", "--archive-destination=/d.zip",
+                    "--no-archive",
                     "--no-include-host-sysdiagnose",
                 ]
             ),

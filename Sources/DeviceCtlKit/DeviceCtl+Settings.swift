@@ -23,13 +23,13 @@ extension DeviceCtl {
     ///
     /// - Parameters:
     ///   - device: The device's identifier, ECID, serial number, UDID, name, or DNS name.
-    ///   - output: `systemDefault`, or an identifier from ``listAudioDevices()`` (`--output-device`).
-    ///   - input: `systemDefault`, or an identifier from ``listAudioDevices()`` (`--input-device`).
+    ///   - outputDevice: `systemDefault`, or an identifier from ``listAudioDevices()`` (`--output-device`).
+    ///   - inputDevice: `systemDefault`, or an identifier from ``listAudioDevices()`` (`--input-device`).
     ///   - volume: 0 to 100 (`--volume`).
-    public func audio(device: String, output: String? = nil, input: String? = nil, volume: Int? = nil) -> Self {
+    public func audio(device: String, outputDevice: String? = nil, inputDevice: String? = nil, volume: Int? = nil) -> Self {
         var values = ArgumentList()
-        values.attach("--output-device", output)
-        values.attach("--input-device", input)
+        values.attach("--output-device", outputDevice)
+        values.attach("--input-device", inputDevice)
         values.attach("--volume", volume)
         return deviceOperation(["device", "settings", "audio"], device: device, values.arguments)
     }

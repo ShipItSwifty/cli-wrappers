@@ -159,7 +159,9 @@ private let catalog: [CatalogEntry] = {
                     increaseContrast: true,
                     reduceMotion: true, reduceTransparency: true, showBorders: true, liquidGlassOpacity: 0.5, colorFilter: true,
                     colorFilterType: .tritanopia, colorFilterIntensity: 0.5))),
-        entry("device settings audio", xcrunDeviceCtl().audio(device: d, output: "systemDefault", input: "systemDefault", volume: 10)),
+        entry(
+            "device settings audio",
+            xcrunDeviceCtl().audio(device: d, outputDevice: "systemDefault", inputDevice: "systemDefault", volume: 10)),
         entry("device settings biometrics", xcrunDeviceCtl().biometrics(device: d, .enable)),
         entry("device settings reset", xcrunDeviceCtl().resetDevice(device: d)),
         entry("device settings standby", xcrunDeviceCtl().standby(device: d, .show, duration: 1)),
@@ -212,7 +214,8 @@ private let catalog: [CatalogEntry] = {
         entry(
             "diagnose",
             xcrunDeviceCtl().diagnose(
-                finder: false, keepTempDirectory: true, archiveDestination: "/tmp/x.zip", archive: false, includeHostSysdiagnose: false),
+                devices: [d, d], finder: false, keepTempDirectory: true, archiveDestination: "/tmp/x.zip", archive: false,
+                includeHostSysdiagnose: false),
             resolvesDevice: false),
     ]
 }()
