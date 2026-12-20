@@ -30,7 +30,7 @@ Import only the tools you drive. Each one is its own library product:
 | | `BundletoolKit` | `bundletool` |
 | | `AndroidCLIKit` | Google's `android` CLI |
 | Cross-platform | `FlutterKit` | `flutter` |
-| | `ReactNativeKit` | `react-native`, `expo` (via npx, yarn, pnpm, or bunx) |
+| | `ReactNativeKit` | `react-native`, `expo` (via npx, yarn, pnpm, bunx, another runner, or directly) |
 | | `SwiftPMKit` | `swift` package build, test, coverage, format, and manifest inspection |
 | | `BazelKit` | `bazel` / `bazelisk` |
 
