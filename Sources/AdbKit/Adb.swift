@@ -66,6 +66,9 @@ public struct Adb: RunnableCommandFamily {
         )
     }
 
+    /// Candidate locations under the SDK root.
+    static let sdkRelativePaths = ["platform-tools/adb"]
+
     /// Resolves the SDK's `adb` binary from `ANDROID_HOME` / `ANDROID_SDK_ROOT` when
     /// `executablePath` is the bare tool name, falling back to `adb` on `PATH`.
     static func resolveExecutable(
@@ -76,7 +79,7 @@ public struct Adb: RunnableCommandFamily {
         AndroidSDK.resolve(
             executablePath,
             tool: "adb",
-            relativePaths: ["platform-tools/adb"],
+            relativePaths: sdkRelativePaths,
             environment: environment,
             fileExists: fileExists
         )

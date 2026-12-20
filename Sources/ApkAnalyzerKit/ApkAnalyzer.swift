@@ -46,7 +46,7 @@ public struct ApkAnalyzer: RunnableCommandFamily {
     private var isHumanReadable = false
 
     /// Candidate locations under the SDK root, newest layout first.
-    public static let sdkRelativePaths = ["cmdline-tools/latest/bin/apkanalyzer", "tools/bin/apkanalyzer"]
+    static let sdkRelativePaths = ["cmdline-tools/latest/bin/apkanalyzer", "tools/bin/apkanalyzer"]
 
     /// The shell context used when running this command family.
     public var context: ShellContext { spec.config.context }
@@ -57,9 +57,9 @@ public struct ApkAnalyzer: RunnableCommandFamily {
     ///   - context: The shell context that supplies the executor, environment, and search paths
     ///     used at runtime.
     ///   - executablePath: The `apkanalyzer` executable. The bare name `apkanalyzer` (the default)
-    ///     is looked up under ``sdkRelativePaths`` in `ANDROID_HOME` or `ANDROID_SDK_ROOT` from the
-    ///     shell context's environment and otherwise left to `PATH`; any other value is used
-    ///     unchanged.
+    ///     is looked up as `cmdline-tools/latest/bin/apkanalyzer`, then `tools/bin/apkanalyzer`,
+    ///     under `ANDROID_HOME` or `ANDROID_SDK_ROOT` from the shell context's environment and
+    ///     otherwise left to `PATH`; any other value is used unchanged.
     public init(context: ShellContext = ShellContext(), executablePath: String = "apkanalyzer") {
         self.spec = CommandSpec(
             executable: Self.resolveExecutable(executablePath, environment: context.environment),

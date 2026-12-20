@@ -9,6 +9,10 @@ APKs, dumps the on-screen layout, captures screenshots, manages emulators and SD
 drives Android Studio. The global options ``AndroidCLI/sdk(_:)`` and ``AndroidCLI/verbose(_:)``
 render before the command and persist when another operation is selected.
 
+``AndroidCLI`` takes the `android` executable as `executablePath`. The bare name (the default) is
+looked up as `cmdline-tools/latest/bin/android` under `ANDROID_HOME` or `ANDROID_SDK_ROOT` from the
+shell context's environment and otherwise left to `PATH`; any other value is used unchanged.
+
 ``AndroidCLIOutputParser`` decodes structured output: ``AndroidCLIOutputParser/layoutElements(from:)``
 turns `android layout` JSON into ``AndroidLayoutElement`` values.
 

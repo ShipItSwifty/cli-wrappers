@@ -11,9 +11,25 @@ struct AndroidCLITests {
 
     // MARK: - Executable and global options
 
-    @Test("The executable path is used unchanged")
+    @Test("The bare default resolves cmdline-tools/latest under the SDK, then PATH")
+    func executableResolution() {
+        let exists: (String) -> Bool = { $0 == "/sdk/cmdline-tools/latest/bin/android" }
+        #expect(
+            AndroidCLI.resolveExecutable(environment: ["ANDROID_HOME": "/sdk"], fileExists: exists)
+                == "/sdk/cmdline-tools/latest/bin/android")
+        #expect(
+            AndroidCLI.resolveExecutable(environment: ["ANDROID_SDK_ROOT": "/sdk"], fileExists: exists)
+                == "/sdk/cmdline-tools/latest/bin/android")
+        #expect(AndroidCLI.resolveExecutable(environment: ["ANDROID_HOME": "/other"], fileExists: exists) == "android")
+        #expect(AndroidCLI.resolveExecutable(environment: [:], fileExists: exists) == "android")
+    }
+
+    @Test("An explicit executable path is used unchanged")
     func executablePath() {
         #expect(Self.cli().version().command().executableName == "android")
+        #expect(
+            AndroidCLI.resolveExecutable("/opt/android", environment: ["ANDROID_HOME": "/sdk"], fileExists: { _ in true })
+                == "/opt/android")
         #expect(
             AndroidCLI(context: ShellContext(environment: [:]), executablePath: "/opt/android").version().command().executableName
                 == "/opt/android")

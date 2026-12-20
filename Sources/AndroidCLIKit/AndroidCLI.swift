@@ -56,9 +56,34 @@ public struct AndroidCLI: RunnableCommandFamily {
     /// - Parameters:
     ///   - context: The shell context that supplies the executor, environment, and search paths
     ///     used at runtime.
-    ///   - executablePath: The `android` executable, resolved through `PATH` when it has no slash.
+    ///   - executablePath: The `android` executable. The bare name `android` (the default) is looked
+    ///     up as `cmdline-tools/latest/bin/android` under `ANDROID_HOME` or `ANDROID_SDK_ROOT` from
+    ///     the shell context's environment and otherwise left to `PATH`; any other value is used
+    ///     unchanged.
     public init(context: ShellContext = ShellContext(), executablePath: String = "android") {
-        self.spec = CommandSpec(executable: executablePath, context: context)
+        self.spec = CommandSpec(
+            executable: Self.resolveExecutable(executablePath, environment: context.environment),
+            context: context
+        )
+    }
+
+    /// Candidate locations under the SDK root.
+    static let sdkRelativePaths = ["cmdline-tools/latest/bin/android"]
+
+    /// Resolves the SDK's `android` from `ANDROID_HOME` / `ANDROID_SDK_ROOT` when `executablePath`
+    /// is the bare tool name, falling back to `android` on `PATH`.
+    static func resolveExecutable(
+        _ executablePath: String = "android",
+        environment: [String: String],
+        fileExists: (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) }
+    ) -> String {
+        AndroidSDK.resolve(
+            executablePath,
+            tool: "android",
+            relativePaths: sdkRelativePaths,
+            environment: environment,
+            fileExists: fileExists
+        )
     }
 
     // MARK: - Configuration
