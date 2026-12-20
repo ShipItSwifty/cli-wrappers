@@ -53,10 +53,14 @@ struct SwiftPMPackageTests {
                         targets: ["ExampleCore"], baselineDir: "baselines", regenerateBaseline: true)
                 },
                 [
-                    "package", "diagnose-api-breaking-changes", "--breakage-allowlist-path", "allow list.txt", "--products", "ExampleKit",
-                    "--products", "ExampleCLI", "--targets", "ExampleCore", "--baseline-dir", "baselines", "--regenerate-baseline",
-                    "origin/main",
+                    "package", "diagnose-api-breaking-changes", "--breakage-allowlist-path", "allow list.txt", "origin/main",
+                    "--products", "ExampleKit", "--products", "ExampleCLI", "--targets", "ExampleCore", "--baseline-dir", "baselines",
+                    "--regenerate-baseline",
                 ]
+            ),
+            (
+                { @Sendable in $0.diagnoseAPIBreakingChanges("main", targets: ["ExampleCore"]) },
+                ["package", "diagnose-api-breaking-changes", "main", "--targets", "ExampleCore"]
             ),
             ({ @Sendable in $0.generateSBOM(SwiftPMSBOM(specs: [.spdx])) }, ["package", "generate-sbom", "--sbom-spec", "spdx"]),
             (

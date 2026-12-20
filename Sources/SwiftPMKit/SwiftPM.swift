@@ -340,8 +340,12 @@ public struct SwiftPM: RunnableCommandFamily {
         return select(.package(args.arguments))
     }
 
-    /// `swift package diagnose-api-breaking-changes …`: builds the package and its baseline and
+    /// `swift package diagnose-api-breaking-changes [--breakage-allowlist-path <path>] <treeish>
+    /// [--products <product>…] [--targets <target>…] …`: builds the package and its baseline and
     /// reports API-breaking changes since `treeish`.
+    ///
+    /// `treeish` renders before `--products` and `--targets`, because each of them takes every
+    /// value up to the next option.
     ///
     /// - Parameters:
     ///   - treeish: The baseline to compare to: a commit, branch, or tag.
@@ -363,11 +367,11 @@ public struct SwiftPM: RunnableCommandFamily {
     ) -> Self {
         var args = ArgumentList(["diagnose-api-breaking-changes"])
         args.option("--breakage-allowlist-path", breakageAllowlistPath)
+        args.append(treeish)
         args.repeated("--products", products)
         args.repeated("--targets", targets)
         args.option("--baseline-dir", baselineDir)
         args.flag("--regenerate-baseline", regenerateBaseline)
-        args.append(treeish)
         return select(.package(args.arguments))
     }
 
