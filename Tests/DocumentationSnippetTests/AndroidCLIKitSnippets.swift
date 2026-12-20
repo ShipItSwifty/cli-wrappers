@@ -81,4 +81,18 @@ enum AndroidCLIKitSnippets {
         _ = windows
         _ = signIn
     }
+
+    /// A sample in `Sources/AndroidCLIKit/AndroidCLI+Input.swift`.
+    static func androidCLIInputSample(cli: AndroidCLI) {
+        let tap = cli.inputTap(selector: .text("Sign in").and(.clickable()), device: "emulator-5554")
+        _ = tap
+    }
+
+    /// A sample in `Sources/AndroidCLIKit/AndroidCLI+Input.swift`.
+    static func androidCLISelectorSample() {
+        let login = AndroidCLISelector.id("com.example.app:id/login").and(.clickable())
+        let price = AndroidCLISelector.text("1,299")
+        _ = login
+        _ = price
+    }
 }

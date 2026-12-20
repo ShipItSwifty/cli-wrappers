@@ -26,6 +26,10 @@ let windows = try AndroidCLIOutputParser.layoutWindows(from: layout.stdout)
 let elements = windows.flatMap(\.flattenedElements)
 ```
 
+`android input` finds the element to act on with an ``AndroidCLISelector``. Build one from its
+factories rather than a raw string: the tool cuts a plain value at the first comma, and the factories
+rewrite such a value as a regular expression that matches the same text.
+
 Operations that change the machine, a project, or a device are marked **Mutating**.
 
 ## Topics
@@ -38,6 +42,7 @@ Operations that change the machine, a project, or a device are marked **Mutating
 
 - ``AndroidComponentType``
 - ``AndroidCLIInfoField``
+- ``AndroidCLISelector``
 
 ### Decoding output
 
