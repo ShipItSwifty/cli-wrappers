@@ -33,10 +33,13 @@ struct GradleKitHelpersTests {
         #expect(GradleTask.managedDeviceAndroidTest(device: "pixel6Api34", variant: "debug").name == "pixel6Api34DebugAndroidTest")
     }
 
-    @Test("Flavored factories keep their existing output")
+    @Test("A flavor goes before the variant; nil or empty adds no segment")
     func flavoredFactories() {
-        #expect(GradleTask.assemble(flavor: "paid", variant: "debug").name == "assemblePaidDebug")
-        #expect(GradleTask.bundle(flavor: "free", variant: "release").name == "bundleFreeRelease")
+        #expect(GradleTask.assemble(variant: "debug", flavor: "paid").name == "assemblePaidDebug")
+        #expect(GradleTask.bundle(variant: "release", flavor: "free").name == "bundleFreeRelease")
+        #expect(GradleTask.bundle(variant: "release", flavor: "freeTier").name == "bundleFreeTierRelease")
+        #expect(GradleTask.assemble(variant: "release", flavor: "") == .assembleRelease)
+        #expect(GradleTask.assemble(variant: "release", flavor: nil) == .assembleRelease)
         #expect(GradleTask.linkFramework(configuration: "release", target: "iosArm64") == .linkReleaseFrameworkIosArm64)
     }
 
