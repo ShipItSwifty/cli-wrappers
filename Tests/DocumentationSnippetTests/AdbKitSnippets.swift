@@ -166,4 +166,10 @@ enum AdbKitSnippets {
         _ = deepLink
         _ = launch
     }
+
+    /// A sample in `Sources/AdbKit/AdbIntent.swift`.
+    static func adbIntentLauncherSample(adb: Adb) {
+        let launch = adb.amStartActivity(.launcher(package: "com.example.app"))
+        _ = launch
+    }
 }

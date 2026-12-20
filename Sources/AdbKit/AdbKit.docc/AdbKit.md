@@ -39,6 +39,10 @@ Use ``Adb/shell(_:escapeCharacter:noStdin:pty:disableExitCodes:)`` to send a com
 ``Adb/cmd(_:arguments:waitForService:)`` for a system service's shell command, ``Adb/custom(_:)`` for an `adb`
 operation the wrapper does not model, and ``Adb/trailingArguments(_:)`` to add a flag to a modelled one.
 
+``AdbIntent`` renders every part as an option (`-p` for its package), so `am` never fills in a launcher
+action or category on its own; ``AdbIntent/launcher(package:)`` builds that intent explicitly. String array
+and list extras cannot carry every value through `am`; ``AdbIntentExtra`` says what the receiver sees.
+
 No parameter carries a workflow default: ``Adb/amInstrument(runner:wait:raw:user:arguments:options:)`` only
 waits when asked, and ``Adb/shellPkill(signal:process:)`` sends `pkill`'s own default signal unless one is
 named.

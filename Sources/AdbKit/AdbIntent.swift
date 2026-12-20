@@ -4,7 +4,10 @@ internal import WrapperSupport
 /// An Android intent, rendered as the `<INTENT>` arguments of `am` commands.
 ///
 /// Arguments are rendered in a fixed order: action, data, MIME type, identifier, categories,
-/// flags, component, extras in the order given, then the package.
+/// flags, component, package, then extras in the order given. Every part is an option, so `am`
+/// never reads a trailing `<URI>`, `<PACKAGE>`, or `<COMPONENT>` argument and never fills in
+/// `android.intent.action.MAIN` or `android.intent.category.LAUNCHER` on its own; use
+/// ``launcher(package:)`` for an app's launcher activity.
 ///
 /// `--selector` (which starts a second, selector intent) is not modelled.
 ///
@@ -32,12 +35,22 @@ public struct AdbIntent: Sendable, Equatable, Hashable {
     public var flags: [AdbIntentFlag]
     /// Intent extras, in the order given. Android uses the last value supplied for a repeated key.
     public var extras: [AdbIntentExtra]
-    /// The package the intent is limited to, rendered as the trailing `<PACKAGE>` argument. `am`
-    /// reads a trailing argument with `:` as a URI and one with `/` as a component, so use
-    /// ``data`` and ``component`` for those.
+    /// The package the intent is limited to (`-p`). `am` accepts `-p` from Android 5.1 (API level
+    /// 22).
     public var package: String?
 
     /// Creates an intent. Every part is optional; an intent with no parts renders no arguments.
+    ///
+    /// - Parameters:
+    ///   - component: The `package/.Activity` component name (`-n`).
+    ///   - action: The intent action (`-a`).
+    ///   - data: The data URI (`-d`).
+    ///   - mimeType: The MIME type (`-t`).
+    ///   - identifier: The intent identifier (`-i`).
+    ///   - categories: Intent categories, one `-c` each.
+    ///   - flags: Intent flags, in the order given.
+    ///   - extras: Intent extras, in the order given.
+    ///   - package: The package the intent is limited to (`-p`).
     public init(
         component: String? = nil,
         action: String? = nil,
@@ -67,6 +80,16 @@ public struct AdbIntent: Sendable, Equatable, Hashable {
         Self(action: "android.intent.action.VIEW", data: url)
     }
 
+    /// The intent of a package's launcher activity: `android.intent.action.MAIN` with
+    /// `android.intent.category.LAUNCHER`, limited to `package`.
+    ///
+    /// ```swift
+    /// let launch = adb.amStartActivity(.launcher(package: "com.example.app"))
+    /// ```
+    public static func launcher(package: String) -> Self {
+        Self(action: "android.intent.action.MAIN", categories: ["android.intent.category.LAUNCHER"], package: package)
+    }
+
     /// The arguments this intent renders, before any shell quoting.
     public var arguments: [String] {
         var args = ArgumentList()
@@ -77,10 +100,8 @@ public struct AdbIntent: Sendable, Equatable, Hashable {
         args.repeated("-c", categories)
         args.append(contentsOf: flags.flatMap(\.arguments))
         args.option("-n", component)
+        args.option("-p", package)
         args.append(contentsOf: extras.flatMap(\.arguments))
-        if let package {
-            args.append(package)
-        }
         return args.arguments
     }
 }
@@ -158,8 +179,16 @@ public struct AdbIntentFlag: Sendable, Equatable, Hashable {
 
 /// A typed extra in an ``AdbIntent``.
 ///
-/// Array (`…Array`) and list (`…List`) extras join their values with commas; a comma inside a
-/// string value is escaped as `\,`, as `am` requires.
+/// Array (`…Array`) and list (`…List`) extras join their values with commas, which `am` splits
+/// again. `float` and `double` values render without an exponent, and non-finite ones as Java
+/// spells them (`NaN`, `Infinity`, `-Infinity`).
+///
+/// String arrays and lists (``stringArray(_:_:)``, ``stringList(_:_:)``) escape a comma inside a
+/// value as `\,`, so `am` does not split there, but `am` never removes the backslash: the receiver
+/// sees `\,` where the value had `,`. `am` also cannot carry every list: an element ending in `\`
+/// merges with the next one, trailing empty elements are dropped, and an empty list arrives as one
+/// empty string. When values must arrive unchanged, send one ``string(_:_:)`` extra per element,
+/// or one ``string(_:_:)`` holding the list encoded as JSON, and decode it in the receiver.
 public enum AdbIntentExtra: Sendable, Equatable, Hashable {
     /// `--es <key> <value>`.
     case string(String, String)
@@ -195,9 +224,13 @@ public enum AdbIntentExtra: Sendable, Equatable, Hashable {
     case doubleArray(String, [Double])
     /// `--edal <key> <value>[,<value>...]`: a `List<Double>` extra, rendered without exponents.
     case doubleList(String, [Double])
-    /// `--esa <key> <value>[,<value>...]`: a `String[]` extra.
+    /// `--esa <key> <value>[,<value>...]`: a `String[]` extra. A comma inside a value is escaped as
+    /// `\,` and reaches the receiver with the backslash; see ``AdbIntentExtra`` for what `am` cannot
+    /// carry.
     case stringArray(String, [String])
-    /// `--esal <key> <value>[,<value>...]`: a `List<String>` extra.
+    /// `--esal <key> <value>[,<value>...]`: a `List<String>` extra. A comma inside a value is
+    /// escaped as `\,` and reaches the receiver with the backslash; see ``AdbIntentExtra`` for what
+    /// `am` cannot carry.
     case stringList(String, [String])
 
     /// The arguments this extra renders, before any shell quoting.
@@ -208,18 +241,18 @@ public enum AdbIntentExtra: Sendable, Equatable, Hashable {
         case .bool(let key, let value): ["--ez", key, value ? "true" : "false"]
         case .int(let key, let value): ["--ei", key, String(value)]
         case .long(let key, let value): ["--el", key, String(value)]
-        case .float(let key, let value): ["--ef", key, fixedNotation(value)]
-        case .double(let key, let value): ["--ed", key, fixedNotation(value)]
+        case .float(let key, let value): ["--ef", key, Self.number(value)]
+        case .double(let key, let value): ["--ed", key, Self.number(value)]
         case .uri(let key, let value): ["--eu", key, value]
         case .componentName(let key, let value): ["--ecn", key, value]
         case .intArray(let key, let values): ["--eia", key, Self.join(values.map(String.init))]
         case .intList(let key, let values): ["--eial", key, Self.join(values.map(String.init))]
         case .longArray(let key, let values): ["--ela", key, Self.join(values.map(String.init))]
         case .longList(let key, let values): ["--elal", key, Self.join(values.map(String.init))]
-        case .floatArray(let key, let values): ["--efa", key, Self.join(values.map(fixedNotation))]
-        case .floatList(let key, let values): ["--efal", key, Self.join(values.map(fixedNotation))]
-        case .doubleArray(let key, let values): ["--eda", key, Self.join(values.map(fixedNotation))]
-        case .doubleList(let key, let values): ["--edal", key, Self.join(values.map(fixedNotation))]
+        case .floatArray(let key, let values): ["--efa", key, Self.join(values.map(Self.number))]
+        case .floatList(let key, let values): ["--efal", key, Self.join(values.map(Self.number))]
+        case .doubleArray(let key, let values): ["--eda", key, Self.join(values.map(Self.number))]
+        case .doubleList(let key, let values): ["--edal", key, Self.join(values.map(Self.number))]
         case .stringArray(let key, let values): ["--esa", key, Self.join(values.map(Self.escapeComma))]
         case .stringList(let key, let values): ["--esal", key, Self.join(values.map(Self.escapeComma))]
         }
@@ -227,6 +260,18 @@ public enum AdbIntentExtra: Sendable, Equatable, Hashable {
 
     private static func join(_ values: [String]) -> String {
         values.joined(separator: ",")
+    }
+
+    /// A number as Java's `Float.valueOf` and `Double.valueOf` read it: without an exponent, and
+    /// `NaN`, `Infinity`, or `-Infinity` when it is not finite.
+    private static func number(_ value: Double) -> String {
+        if value.isNaN {
+            return "NaN"
+        }
+        if value.isInfinite {
+            return value < 0 ? "-Infinity" : "Infinity"
+        }
+        return fixedNotation(value)
     }
 
     private static func escapeComma(_ value: String) -> String {
