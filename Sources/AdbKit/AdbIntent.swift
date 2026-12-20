@@ -1,0 +1,169 @@
+import Foundation
+internal import WrapperSupport
+
+/// An Android intent, rendered as the `<INTENT>` arguments of `am` commands.
+///
+/// Arguments are rendered in a fixed order: action, data, MIME type, categories, flags,
+/// component, then extras in the order given.
+///
+/// ```swift
+/// let intent = AdbIntent(
+///     component: "com.example.app/.MainActivity",
+///     flags: [.clearTop],
+///     extras: [.string("mode", "test"), .bool("debug", true)]
+/// )
+/// ```
+public struct AdbIntent: Sendable, Equatable, Hashable {
+    /// The `package/.Activity` component name (`-n`).
+    public var component: String?
+    /// The intent action, e.g. `android.intent.action.VIEW` (`-a`).
+    public var action: String?
+    /// The data URI (`-d`).
+    public var data: String?
+    /// The MIME type (`-t`).
+    public var mimeType: String?
+    /// Intent categories, one `-c` each.
+    public var categories: [String]
+    /// Intent flags, in the order given.
+    public var flags: [AdbIntentFlag]
+    /// Intent extras, in the order given. Android uses the last value supplied for a repeated key.
+    public var extras: [AdbIntentExtra]
+
+    /// Creates an intent. Every part is optional; an intent with no parts renders no arguments.
+    public init(
+        component: String? = nil,
+        action: String? = nil,
+        data: String? = nil,
+        mimeType: String? = nil,
+        categories: [String] = [],
+        flags: [AdbIntentFlag] = [],
+        extras: [AdbIntentExtra] = []
+    ) {
+        self.component = component
+        self.action = action
+        self.data = data
+        self.mimeType = mimeType
+        self.categories = categories
+        self.flags = flags
+        self.extras = extras
+    }
+
+    /// An `android.intent.action.VIEW` intent for a URL or deep link.
+    ///
+    /// Validate the scheme against the set your application accepts before opening an untrusted URL.
+    public static func view(url: String) -> Self {
+        Self(action: "android.intent.action.VIEW", data: url)
+    }
+
+    /// The arguments this intent renders, before any shell quoting.
+    public var arguments: [String] {
+        var args = ArgumentList()
+        args.option("-a", action)
+        args.option("-d", data)
+        args.option("-t", mimeType)
+        args.repeated("-c", categories)
+        args.append(contentsOf: flags.flatMap(\.arguments))
+        args.option("-n", component)
+        args.append(contentsOf: extras.flatMap(\.arguments))
+        return args.arguments
+    }
+}
+
+/// An intent flag accepted in the `<INTENT>` arguments of `am` commands.
+public struct AdbIntentFlag: Sendable, Equatable, Hashable {
+    /// The arguments this flag renders.
+    public let arguments: [String]
+
+    /// Creates a flag the factories below do not model, e.g. `AdbIntentFlag("--receiver-foreground")`.
+    public init(_ flag: String, _ values: String...) {
+        self.arguments = [flag] + values
+    }
+
+    /// `-f <flags>`: the raw `Intent` flag bits.
+    public static func raw(_ flags: Int) -> Self { Self("-f", String(flags)) }
+
+    /// `--activity-brought-to-front`.
+    public static let broughtToFront = Self("--activity-brought-to-front")
+    /// `--activity-clear-top`: finish the activities above the target in its task.
+    public static let clearTop = Self("--activity-clear-top")
+    /// `--activity-clear-task`: clear the task before starting the activity.
+    public static let clearTask = Self("--activity-clear-task")
+    /// `--activity-clear-when-task-reset`.
+    public static let clearWhenTaskReset = Self("--activity-clear-when-task-reset")
+    /// `--activity-exclude-from-recents`.
+    public static let excludeFromRecents = Self("--activity-exclude-from-recents")
+    /// `--activity-launched-from-history`.
+    public static let launchedFromHistory = Self("--activity-launched-from-history")
+    /// `--activity-multiple-task`.
+    public static let multipleTask = Self("--activity-multiple-task")
+    /// `--activity-no-animation`.
+    public static let noAnimation = Self("--activity-no-animation")
+    /// `--activity-no-history`.
+    public static let noHistory = Self("--activity-no-history")
+    /// `--activity-no-user-action`.
+    public static let noUserAction = Self("--activity-no-user-action")
+    /// `--activity-previous-is-top`.
+    public static let previousIsTop = Self("--activity-previous-is-top")
+    /// `--activity-reorder-to-front`.
+    public static let reorderToFront = Self("--activity-reorder-to-front")
+    /// `--activity-reset-task-if-needed`.
+    public static let resetTaskIfNeeded = Self("--activity-reset-task-if-needed")
+    /// `--activity-single-top`.
+    public static let singleTop = Self("--activity-single-top")
+    /// `--activity-task-on-home`.
+    public static let taskOnHome = Self("--activity-task-on-home")
+    /// `--activity-match-external`.
+    public static let matchExternal = Self("--activity-match-external")
+    /// `--grant-read-uri-permission`.
+    public static let grantReadURIPermission = Self("--grant-read-uri-permission")
+    /// `--grant-write-uri-permission`.
+    public static let grantWriteURIPermission = Self("--grant-write-uri-permission")
+    /// `--grant-persistable-uri-permission`.
+    public static let grantPersistableURIPermission = Self("--grant-persistable-uri-permission")
+    /// `--grant-prefix-uri-permission`.
+    public static let grantPrefixURIPermission = Self("--grant-prefix-uri-permission")
+    /// `--include-stopped-packages`.
+    public static let includeStoppedPackages = Self("--include-stopped-packages")
+    /// `--exclude-stopped-packages`.
+    public static let excludeStoppedPackages = Self("--exclude-stopped-packages")
+}
+
+/// A typed extra in an ``AdbIntent``.
+///
+/// Array and list extras (`--eia`, `--esa`, and the like) are not modelled; pass them with
+/// ``Adb/trailingArguments(_:)``.
+public enum AdbIntentExtra: Sendable, Equatable, Hashable {
+    /// `--es <key> <value>`.
+    case string(String, String)
+    /// `--esn <key>`: a `null` string extra.
+    case null(String)
+    /// `--ez <key> true|false`.
+    case bool(String, Bool)
+    /// `--ei <key> <value>`.
+    case int(String, Int)
+    /// `--el <key> <value>`.
+    case long(String, Int64)
+    /// `--ef <key> <value>`, rendered without an exponent.
+    case float(String, Double)
+    /// `--ed <key> <value>`, rendered without an exponent. Older Android releases reject it.
+    case double(String, Double)
+    /// `--eu <key> <uri>`.
+    case uri(String, String)
+    /// `--ecn <key> <package/.Class>`: a `ComponentName` extra.
+    case componentName(String, String)
+
+    /// The arguments this extra renders, before any shell quoting.
+    public var arguments: [String] {
+        switch self {
+        case .string(let key, let value): ["--es", key, value]
+        case .null(let key): ["--esn", key]
+        case .bool(let key, let value): ["--ez", key, value ? "true" : "false"]
+        case .int(let key, let value): ["--ei", key, String(value)]
+        case .long(let key, let value): ["--el", key, String(value)]
+        case .float(let key, let value): ["--ef", key, fixedNotation(value)]
+        case .double(let key, let value): ["--ed", key, fixedNotation(value)]
+        case .uri(let key, let value): ["--eu", key, value]
+        case .componentName(let key, let value): ["--ecn", key, value]
+        }
+    }
+}

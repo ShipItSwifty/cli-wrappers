@@ -91,17 +91,19 @@ Selecting an operation replaces the previous one. A wrapper builds the command a
 decoders for the tool's own structured output. It adds no retries, workflow defaults, error mapping,
 or logging: those belong to the caller.
 
-An Android example, running one instrumentation test with extras:
+An Android example, launching an activity with typed extras:
 
 ```swift
 import AdbKit
 
 let launch = Adb(context: shell)
-    .serial("emulator-5554")
+    .device("emulator-5554")
     .amStartActivity(
-        component: "com.example/.MainActivity",
-        wait: true,
-        typedExtras: [.string("mode", "test"), .bool("debug", true)]
+        AdbIntent(
+            component: "com.example.app/.MainActivity",
+            extras: [.string("mode", "test"), .bool("debug", true)]
+        ),
+        wait: true
     )
     .updatingConfiguration { $0.timeout(30) }
 
