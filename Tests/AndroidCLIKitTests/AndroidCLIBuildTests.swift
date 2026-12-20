@@ -50,12 +50,12 @@ struct AndroidCLIBuildTests {
                 },
                 ["build", ":app", "--", "--offline", "-Pdebug=true"]
             ),
-            ({ @Sendable in $0.analyze(paths: ["app.apk"]) }, ["analyze", "app.apk"]),
+            ({ @Sendable in $0.analyze(paths: ["app.apk"]) }, ["analyze", "--", "app.apk"]),
             (
                 { @Sendable in $0.analyze(paths: ["app release.aab", "-lib.aar"], analysis: [.basic, .optimization], format: .json) },
-                ["analyze", "--analysis=basic,optimization", "--format=json", "app release.aab", "-lib.aar"]
+                ["analyze", "--analysis=basic,optimization", "--format=json", "--", "app release.aab", "-lib.aar"]
             ),
-            ({ @Sendable in $0.analyze(paths: ["lib.jar"], format: .textproto) }, ["analyze", "--format=textproto", "lib.jar"]),
+            ({ @Sendable in $0.analyze(paths: ["lib.jar"], format: .textproto) }, ["analyze", "--format=textproto", "--", "lib.jar"]),
             ({ @Sendable in $0.previewList() }, ["preview", "list"]),
             (
                 { @Sendable in
@@ -107,7 +107,8 @@ struct AndroidCLIBuildTests {
 
     @Test("Selecting another operation drops the build arguments")
     func operationsReplace() {
-        #expect(Self.cli().build(buildArguments: ["--offline"]).analyze(paths: ["a.apk"]).command().arguments == ["analyze", "a.apk"])
+        #expect(
+            Self.cli().build(buildArguments: ["--offline"]).analyze(paths: ["a.apk"]).command().arguments == ["analyze", "--", "a.apk"])
         #expect(
             Self.cli().runApp(.build(buildArguments: ["--offline"])).custom(["describe"]).command().arguments == ["describe"])
     }
