@@ -7,7 +7,7 @@ Typed argv builders for `xcodebuild` and `xcode-select`, plus a typed parser for
 ``XcodeBuild`` builds the argument list for one `xcodebuild` invocation. Pick the container with
 ``XcodeBuild/project(_:)`` or ``XcodeBuild/workspace(_:)``, add typed ``XcodeBuildOption`` values and
 build settings, then select what `xcodebuild` does with an operation such as
-``XcodeBuild/build(clean:)``, ``XcodeBuild/test()``, or ``XcodeBuild/showBuildSettings(json:)``.
+``XcodeBuild/build(clean:)``, ``XcodeBuild/test()``, or ``XcodeBuild/showBuildSettings(json:action:)``.
 `command()` returns the pure command value; `run()` executes it.
 
 The container, options, and build settings are configuration: they stay in place when another
@@ -34,6 +34,30 @@ is a pure function that turns the captured output into ``XcodeBuildDestination``
 ``XcodeBuildDestination/isGeneric`` to tell generic build destinations from runnable ones, and
 ``XcodeBuildDestination/specifier`` to pass one back to `xcodebuild`.
 
+### Build actions
+
+``XcodeBuildAction`` lists every build action `xcodebuild` documents. The action methods
+(``XcodeBuild/build(clean:)``, ``XcodeBuild/test()``, ``XcodeBuild/install()``, …) select one;
+``XcodeBuild/actions(_:)`` runs several in order:
+
+```swift
+// xcodebuild -project App.xcodeproj -target App clean install
+let install = XcodeBuild(context: shell)
+    .project("App.xcodeproj")
+    .option(.target("App"))
+    .actions([.clean, .install])
+```
+
+### Other usage forms
+
+Each `xcodebuild` usage form that is not a build action is an operation method, with the flags
+that only it takes as parameters: ``XcodeBuild/showTestPlans(json:)``,
+``XcodeBuild/exportNotarizedApp(archivePath:exportPath:)``,
+``XcodeBuild/exportLocalizations(localizationPath:exportLanguages:defaultLanguage:includeScreenshots:)``,
+``XcodeBuild/downloadPlatform(_:exportPath:buildVersion:architectureVariant:)``,
+``XcodeBuild/showComponent(_:json:buildVersion:)``, and the rest. Methods that install, delete,
+or rewrite something on the machine or in the project are marked **Mutating**.
+
 ### Options and actions the wrapper does not model
 
 ``XcodeBuildOption`` has a public initializer for a flag without a factory, ``XcodeBuild/custom(_:)``
@@ -41,11 +65,11 @@ selects an action without a method, and ``XcodeBuild/trailingArguments(_:)`` pla
 after everything else:
 
 ```swift
-let plans = XcodeBuild(context: shell)
+let command = XcodeBuild(context: shell)
     .workspace("App.xcworkspace")
     .option(.scheme("App"))
-    .option(XcodeBuildOption("-json"))
-    .custom(["-showTestPlans"])
+    .option(XcodeBuildOption("-newFlag", "value"))
+    .custom(["-newAction"])
 ```
 
 ## Topics
@@ -53,12 +77,29 @@ let plans = XcodeBuild(context: shell)
 ### Building and testing
 
 - ``XcodeBuild``
+- ``XcodeBuildAction``
 - ``XcodeBuildOption``
 - ``XcodeBuildContainer``
 
 ### Packaging
 
 - ``XcodeBuildXCFrameworkInput``
+
+### Option values
+
+- ``XcodeBuildTestDiagnosticsCollection``
+- ``XcodeBuildTestEnumerationStyle``
+- ``XcodeBuildTestEnumerationFormat``
+- ``XcodeBuildPackageAuthorizationProvider``
+- ``XcodeBuildPackageRegistryTransformation``
+- ``XcodeBuildPackagePolicy``
+- ``XcodeBuildSCMProvider``
+
+### Platforms and components
+
+- ``XcodeBuildPlatform``
+- ``XcodeBuildArchitectureVariant``
+- ``XcodeBuildComponent``
 
 ### Destinations
 

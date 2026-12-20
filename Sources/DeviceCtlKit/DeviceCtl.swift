@@ -64,8 +64,10 @@ public struct DeviceCtl: RunnableCommandFamily {
 
     /// Creates a `devicectl` command family bound to a shell context.
     ///
-    /// - Parameter launcher: How `devicectl` is started. `.xcrun()` runs `xcrun devicectl …`;
-    ///   `.direct(path:)` runs the `devicectl` executable that `xcrun --find devicectl` reports.
+    /// - Parameters:
+    ///   - context: The shell context that runs the command.
+    ///   - launcher: How `devicectl` is started. `.xcrun()` runs `xcrun devicectl …`;
+    ///     `.direct(path:)` runs the `devicectl` executable that `xcrun --find devicectl` reports.
     public init(context: ShellContext = ShellContext(), launcher: XcrunLauncher = .xcrun()) {
         self.spec = CommandSpec(executable: launcher.executable, prefix: launcher.prefix(tool: "devicectl"), context: context)
     }

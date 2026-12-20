@@ -50,6 +50,7 @@ with a timeout, or spawn it and tear it down.
 - ``Simctl``
 - ``SimctlCommand``
 - ``SimctlListTarget``
+- ``SimctlJSONDestination``
 - ``SimctlArchitecture``
 - ``SimctlLaunchOutput``
 - ``SimctlAppContainer``
@@ -78,8 +79,10 @@ with a timeout, or spawn it and tear it down.
 - ``SimctlVideoCodec``
 - ``SimctlMaskPolicy``
 - ``SimctlScreenshotType``
+- ``SimctlScreenConfigOperation``
 - ``SimctlRuntimeOperation``
 - ``SimctlRuntimeDeleteTarget``
+- ``SimctlPersonalizationAction``
 
 ### Simulator logs
 
@@ -99,7 +102,10 @@ with a timeout, or spawn it and tear it down.
 - ``XCResultLogType``
 - ``XCResultObjectFormat``
 - ``XCResultExport``
+- ``XCResultComparisonCategory``
+- ``XCResultSchemaCommand``
 - ``Xccov``
+- ``XccovSource``
 - ``XccovReportScope``
 - ``XccovArchiveScope``
 
@@ -107,6 +113,7 @@ with a timeout, or spawn it and tear it down.
 
 - ``Agvtool``
 - ``AgvtoolTerseness``
+- ``AgvtoolSCM``
 
 ### The `xcrun` front end
 

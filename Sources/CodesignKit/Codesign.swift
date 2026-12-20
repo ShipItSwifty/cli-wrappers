@@ -47,13 +47,81 @@ public enum CodesignEntitlementsFormat: String, Sendable, Equatable, Hashable, C
     case der
 }
 
+/// Whether and how `codesign --sign` timestamps a signature.
+public enum CodesignTimestamp: Sendable, Equatable, Hashable {
+    /// `--timestamp`: use Apple's default timestamp server.
+    case defaultServer
+    /// `--timestamp=<url>`: use the timestamp authority at this URL.
+    case server(String)
+    /// `--timestamp=none`: do not timestamp.
+    case disabled
+
+    /// The arguments this choice renders.
+    public var arguments: [String] {
+        switch self {
+        case .defaultServer: ["--timestamp"]
+        case .server(let url): ["--timestamp=\(url)"]
+        case .disabled: ["--timestamp=none"]
+        }
+    }
+}
+
+/// An additional check `codesign --verify --strict` applies. `man codesign` lists these.
+public enum CodesignStrictCheck: String, Sendable, Equatable, Hashable, CaseIterable {
+    /// Symbolic links inside the bundle must point to sealed files inside it.
+    case symlinks
+    /// No resource forks, Finder attributes, or similar sideband data.
+    case sideband
+    /// Every check, including ones later versions add; the same as plain `--strict`.
+    case all
+}
+
+/// A code requirement for `codesign --requirements` and `--test-requirement`, in one of the forms
+/// `man codesign` lists under SPECIFYING REQUIREMENTS.
+public enum CodesignRequirement: Sendable, Equatable, Hashable {
+    /// A file with compiled requirements or requirement source. A path that starts with `=` is
+    /// read as ``source(_:)``.
+    case file(String)
+    /// `-`: read the requirements from standard input.
+    case standardInput
+    /// `=<text>`: literal requirement source text, such as
+    /// `designated => anchor apple generic and identifier "com.example.app"`.
+    case source(String)
+
+    /// The value `codesign` reads.
+    public var rawValue: String {
+        switch self {
+        case .file(let path): path
+        case .standardInput: "-"
+        case .source(let text): "=\(text)"
+        }
+    }
+}
+
+/// The Mach-O architectures `codesign --verify` checks.
+public enum CodesignArchitecture: Sendable, Equatable, Hashable {
+    /// `--all-architectures`: every architecture, separately; `codesign`'s default for verification.
+    case all
+    /// `--architecture <name>`: one architecture, by name (`arm64`) or number.
+    case named(String)
+
+    /// The arguments this choice renders.
+    public var arguments: [String] {
+        switch self {
+        case .all: ["--all-architectures"]
+        case .named(let name): ["--architecture", name]
+        }
+    }
+}
+
 /// A typed wrapper for macOS `codesign`: sign, verify, and inspect app bundles and binaries.
 ///
-/// Every operation ends `codesign`'s options with `--`, so a path that starts with a dash stays a
-/// path. Selecting an operation replaces the previous one together with its ``trailingArguments(_:)``.
+/// Every operation that takes paths or process IDs ends `codesign`'s options with `--`, so a path
+/// that starts with a dash stays a path. Selecting an operation replaces the previous one together
+/// with its ``trailingArguments(_:)``.
 ///
 /// ```swift
-/// try await Codesign(context: shell).verify("Build/ExampleApp.app", deep: true, strict: true).run()
+/// let output = try await Codesign(context: shell).verify("Build/ExampleApp.app", deep: true, strict: [.all]).run()
 /// ```
 public struct Codesign: RunnableCommandFamily {
     private var spec: CommandSpec
@@ -65,7 +133,9 @@ public struct Codesign: RunnableCommandFamily {
 
     /// Creates a `codesign` command family bound to a shell context.
     ///
-    /// - Parameter executablePath: The executable to run, resolved through `PATH` when it has no slash.
+    /// - Parameters:
+    ///   - context: The shell context that runs the command.
+    ///   - executablePath: The executable to run, resolved through `PATH` when it has no slash.
     public init(context: ShellContext = ShellContext(), executablePath: String = "codesign") {
         self.spec = CommandSpec(executable: executablePath, context: context)
     }
@@ -94,67 +164,212 @@ public struct Codesign: RunnableCommandFamily {
     ///   - identity: Certificate name or SHA-1 hash; `-` signs ad hoc.
     ///   - force: Replace an existing signature (`--force`). Without it, signing code that is
     ///     already signed fails.
+    ///   - identifier: The signing identifier to embed (`--identifier`); codesign derives one from
+    ///     the Info.plist or file name when `nil`.
+    ///   - prefix: Prefix for a derived identifier that has no dot (`--prefix`).
+    ///   - requirements: Internal requirements to embed (`--requirements`).
     ///   - entitlements: Entitlements plist to embed (`--entitlements`).
     ///   - options: Option flags to embed (`--options`), joined with commas; `.runtime` enables the
     ///     hardened runtime that notarization requires.
-    ///   - timestamp: `true` requests a secure timestamp (`--timestamp`), `false` disables it
-    ///     (`--timestamp=none`), and `nil` leaves codesign's system-specific default.
+    ///   - runtimeVersion: The hardened runtime version to record (`--runtime-version`).
+    ///   - timestamp: The timestamp to request (`--timestamp`); `nil` leaves codesign's
+    ///     system-specific default.
     ///   - keychain: Only look for the identity in this keychain (`--keychain`).
     ///   - deep: Sign nested code too (`--deep`); deprecated for signing as of macOS 13.
     ///   - preserveMetadata: What to reuse from the existing signature (`--preserve-metadata=`),
     ///     joined with commas. Needs `force`.
+    ///   - detached: Write a detached signature to this file instead of changing the code
+    ///     (`--detached`).
+    ///   - pageSize: The signing granularity in bytes, a power of two; `0` signs the code as one page
+    ///     (`--pagesize`).
+    ///   - bundleVersion: The version of a versioned bundle to sign (`--bundle-version`).
+    ///   - fileList: Append the paths of files signing may have changed to this file; `-` is
+    ///     standard output (`--file-list`).
+    ///   - generateEntitlementDER: Embed the entitlements as DER as well as XML
+    ///     (`--generate-entitlement-der`), the default as of macOS 12.
+    ///   - forceLibraryEntitlements: Embed the entitlements in library signatures too
+    ///     (`--force-library-entitlements`).
+    ///   - launchConstraintSelf: A launch constraint plist for this executable
+    ///     (`--launch-constraint-self`).
+    ///   - launchConstraintParent: A launch constraint plist for its parent
+    ///     (`--launch-constraint-parent`).
+    ///   - launchConstraintResponsible: A launch constraint plist for its responsible process
+    ///     (`--launch-constraint-responsible`).
+    ///   - libraryConstraint: A constraint plist for the libraries it may load
+    ///     (`--library-constraint`).
+    ///   - enforceConstraintValidity: Fail when a supplied constraint is not valid on this macOS
+    ///     version (`--enforce-constraint-validity`).
+    ///   - outputDetachedCertificates: With hybrid post-quantum signatures, write the certificate
+    ///     chain to this file instead of embedding it (`--output-detached-certificates`).
+    ///   - keepRootDetachedCertificates: Include the root certificate in that file
+    ///     (`--keep-root-detached-certificates`).
+    ///   - stripDisallowedXattrs: Strip extended attributes that interfere with signing
+    ///     (`--strip-disallowed-xattrs`).
+    ///   - singleThreadedSigning: Build the resource seal on one thread
+    ///     (`--single-threaded-signing`).
+    ///   - dryRun: Do everything but write the signature (`--dryrun`).
+    ///   - verbose: The verbosity level (`--verbose=<level>`).
     public func sign(
         _ path: String,
         identity: String,
         force: Bool = false,
+        identifier: String? = nil,
+        prefix: String? = nil,
+        requirements: CodesignRequirement? = nil,
         entitlements: String? = nil,
         options: [CodesignOptionFlag] = [],
-        timestamp: Bool? = nil,
+        runtimeVersion: String? = nil,
+        timestamp: CodesignTimestamp? = nil,
         keychain: String? = nil,
         deep: Bool = false,
-        preserveMetadata: [CodesignPreservedMetadata] = []
+        preserveMetadata: [CodesignPreservedMetadata] = [],
+        detached: String? = nil,
+        pageSize: Int? = nil,
+        bundleVersion: String? = nil,
+        fileList: String? = nil,
+        generateEntitlementDER: Bool = false,
+        forceLibraryEntitlements: Bool = false,
+        launchConstraintSelf: String? = nil,
+        launchConstraintParent: String? = nil,
+        launchConstraintResponsible: String? = nil,
+        libraryConstraint: String? = nil,
+        enforceConstraintValidity: Bool = false,
+        outputDetachedCertificates: String? = nil,
+        keepRootDetachedCertificates: Bool = false,
+        stripDisallowedXattrs: Bool = false,
+        singleThreadedSigning: Bool = false,
+        dryRun: Bool = false,
+        verbose: Int? = nil
     ) -> Self {
         var values = ArgumentList()
         values.flag("--force", force)
         values.option("--sign", identity)
+        values.option("--identifier", identifier)
+        values.option("--prefix", prefix)
+        values.option("--requirements", requirements?.rawValue)
         values.option("--entitlements", entitlements)
         if !options.isEmpty {
             values.option("--options", options.map(\.rawValue).joined(separator: ","))
         }
-        if let timestamp {
-            values.append(timestamp ? "--timestamp" : "--timestamp=none")
-        }
+        values.option("--runtime-version", runtimeVersion)
+        values.append(contentsOf: timestamp?.arguments ?? [])
         values.option("--keychain", keychain)
         values.flag("--deep", deep)
         if !preserveMetadata.isEmpty {
             values.equalsOption("--preserve-metadata", preserveMetadata.map(\.rawValue).joined(separator: ","))
         }
+        values.option("--detached", detached)
+        values.option("--pagesize", pageSize)
+        values.option("--bundle-version", bundleVersion)
+        values.option("--file-list", fileList)
+        values.flag("--generate-entitlement-der", generateEntitlementDER)
+        values.flag("--force-library-entitlements", forceLibraryEntitlements)
+        values.option("--launch-constraint-self", launchConstraintSelf)
+        values.option("--launch-constraint-parent", launchConstraintParent)
+        values.option("--launch-constraint-responsible", launchConstraintResponsible)
+        values.option("--library-constraint", libraryConstraint)
+        values.flag("--enforce-constraint-validity", enforceConstraintValidity)
+        values.option("--output-detached-certificates", outputDetachedCertificates)
+        values.flag("--keep-root-detached-certificates", keepRootDetachedCertificates)
+        values.flag("--strip-disallowed-xattrs", stripDisallowedXattrs)
+        values.flag("--single-threaded-signing", singleThreadedSigning)
+        values.flag("--dryrun", dryRun)
+        values.equalsOption("--verbose", verbose)
         return select(values.arguments, paths: [path])
     }
 
-    /// `codesign --verify [--verbose=<level>] [--deep] [--strict] -- <path>`; exits non-zero when the
-    /// signature is invalid.
+    /// `codesign --verify [<options>] -- <path>`; exits non-zero when the signature is invalid, and
+    /// with 3 when it is valid but fails `testRequirement`.
     ///
     /// - Parameters:
-    ///   - path: The bundle or binary to verify.
+    ///   - path: The bundle or binary to verify, or `+<pid>` for a running process.
     ///   - deep: Verify nested code too (`--deep`).
-    ///   - strict: Apply every additional check (`--strict`).
+    ///   - strict: Additional checks (`--strict=<checks>`), joined with commas; `[.all]` applies
+    ///     every check.
     ///   - verbose: The verbosity level (`--verbose=<level>`); codesign prints nothing on success
     ///     when `nil`.
-    public func verify(_ path: String, deep: Bool = false, strict: Bool = false, verbose: Int? = nil) -> Self {
+    ///   - architecture: The Mach-O architectures to verify; codesign verifies every one when `nil`.
+    ///   - bundleVersion: The version of a versioned bundle to verify (`--bundle-version`).
+    ///   - testRequirement: A requirement the code must also satisfy (`--test-requirement`).
+    ///   - detached: A detached signature to verify against, ignoring any embedded one
+    ///     (`--detached`).
+    ///   - inputDetachedCertificates: Files with detached certificates, one
+    ///     `--input-detached-certificates` each.
+    ///   - ignoreResources: Do not validate the bundle's resources (`--ignore-resources`).
+    ///   - checkNotarization: Force an online notarization check (`--check-notarization`).
+    ///   - useSoftwareSigningCert: Validate with the software update policy
+    ///     (`--use-software-signing-cert`).
+    ///   - signatureSlot: The signature slot to verify, `1` or `2` (`--signature-slot`).
+    public func verify(
+        _ path: String,
+        deep: Bool = false,
+        strict: [CodesignStrictCheck] = [],
+        verbose: Int? = nil,
+        architecture: CodesignArchitecture? = nil,
+        bundleVersion: String? = nil,
+        testRequirement: CodesignRequirement? = nil,
+        detached: String? = nil,
+        inputDetachedCertificates: [String] = [],
+        ignoreResources: Bool = false,
+        checkNotarization: Bool = false,
+        useSoftwareSigningCert: Bool = false,
+        signatureSlot: Int? = nil
+    ) -> Self {
         var values = ArgumentList(["--verify"])
         values.equalsOption("--verbose", verbose)
         values.flag("--deep", deep)
-        values.flag("--strict", strict)
+        if !strict.isEmpty {
+            values.equalsOption("--strict", strict.map(\.rawValue).joined(separator: ","))
+        }
+        values.append(contentsOf: architecture?.arguments ?? [])
+        values.option("--bundle-version", bundleVersion)
+        values.option("--test-requirement", testRequirement?.rawValue)
+        values.option("--detached", detached)
+        values.repeated("--input-detached-certificates", inputDetachedCertificates)
+        values.flag("--ignore-resources", ignoreResources)
+        values.flag("--check-notarization", checkNotarization)
+        values.flag("--use-software-signing-cert", useSoftwareSigningCert)
+        values.option("--signature-slot", signatureSlot)
         return select(values.arguments, paths: [path])
     }
 
-    /// `codesign --display [--verbose=<level>] -- <path>`; the signing details are written to stderr.
+    /// `codesign --display [<options>] -- <path>`; the signing details are written to stderr.
     ///
-    /// - Parameter verbose: The verbosity level (`--verbose=<level>`); higher levels print more.
-    public func display(_ path: String, verbose: Int? = nil) -> Self {
+    /// - Parameters:
+    ///   - path: The bundle or binary to read, or `+<pid>` for a running process.
+    ///   - verbose: The verbosity level (`--verbose=<level>`); higher levels print more.
+    ///   - architecture: The Mach-O architecture to read, by name or number (`--architecture`);
+    ///     codesign reads the host's native one when `nil`.
+    ///   - bundleVersion: The version of a versioned bundle to read (`--bundle-version`).
+    ///   - deep: Also list directly nested code (`--deep`).
+    ///   - requirements: Write the internal requirements to this file; `-` is standard output
+    ///     (`--requirements`).
+    ///   - extractCertificates: Write each certificate of the embedded chain to `<prefix>0`,
+    ///     `<prefix>1`, and so on, in DER (`--extract-certificates=<prefix>`). codesign's own default
+    ///     prefix is `codesign`.
+    ///   - fileList: Append the paths of the files that make up the signature to this file; `-` is
+    ///     standard output (`--file-list`).
+    ///   - signatureSlot: The signature slot to read, `1` or `2` (`--signature-slot`).
+    public func display(
+        _ path: String,
+        verbose: Int? = nil,
+        architecture: String? = nil,
+        bundleVersion: String? = nil,
+        deep: Bool = false,
+        requirements: String? = nil,
+        extractCertificates: String? = nil,
+        fileList: String? = nil,
+        signatureSlot: Int? = nil
+    ) -> Self {
         var values = ArgumentList(["--display"])
         values.equalsOption("--verbose", verbose)
+        values.option("--architecture", architecture)
+        values.option("--bundle-version", bundleVersion)
+        values.flag("--deep", deep)
+        values.option("--requirements", requirements)
+        values.equalsOption("--extract-certificates", extractCertificates)
+        values.option("--file-list", fileList)
+        values.option("--signature-slot", signatureSlot)
         return select(values.arguments, paths: [path])
     }
 
@@ -174,6 +389,44 @@ public struct Codesign: RunnableCommandFamily {
         return select(values.arguments, paths: [path])
     }
 
+    /// `codesign --hosting [--verbose=<level>] -- <pids>`: prints the hosting chain of each running
+    /// process.
+    ///
+    /// - Parameters:
+    ///   - pids: The process IDs.
+    ///   - verbose: The verbosity level (`--verbose=<level>`); any level adds each host's dynamic
+    ///     validity.
+    public func hosting(_ pids: [Int], verbose: Int? = nil) -> Self {
+        var values = ArgumentList(["--hosting"])
+        values.equalsOption("--verbose", verbose)
+        return select(values.arguments, paths: pids.map(String.init))
+    }
+
+    /// `codesign --validate-constraint -- <paths>`: checks that launch or library constraint plists
+    /// are well formed and use only keys this macOS version knows.
+    public func validateConstraint(_ paths: [String]) -> Self {
+        select(["--validate-constraint"], paths: paths)
+    }
+
+    /// `codesign --merge-detached-certificates --input-detached-certificates <path>...
+    /// --output-detached-certificates <path> [--keep-root-detached-certificates]`.
+    ///
+    /// - Parameters:
+    ///   - inputDetachedCertificates: The detached certificate files to merge.
+    ///   - outputDetachedCertificates: The merged file to write.
+    ///   - keepRootDetachedCertificates: Keep root certificates, which codesign drops by default.
+    public func mergeDetachedCertificates(
+        inputDetachedCertificates: [String],
+        outputDetachedCertificates: String,
+        keepRootDetachedCertificates: Bool = false
+    ) -> Self {
+        var values = ArgumentList(["--merge-detached-certificates"])
+        values.repeated("--input-detached-certificates", inputDetachedCertificates)
+        values.option("--output-detached-certificates", outputDetachedCertificates)
+        values.flag("--keep-root-detached-certificates", keepRootDetachedCertificates)
+        return select(values.arguments, paths: nil)
+    }
+
     /// **Mutating**: `codesign --remove-signature -- <path>`.
     public func removeSignature(_ path: String) -> Self {
         select(["--remove-signature"], paths: [path])
@@ -191,7 +444,7 @@ public struct Codesign: RunnableCommandFamily {
     /// ones, for a flag this wrapper does not model. Selecting another operation drops them.
     ///
     /// For a modelled operation they go before the `--` that ends `codesign`'s options, so they are
-    /// read as options (`--identifier <id>`, `--strict=symlinks`) and never as paths.
+    /// read as options (`--continue`, `--detached-database`) and never as paths.
     public func trailingArguments(_ arguments: [String]) -> Self {
         modified(self) { $0.spec.trailingArguments = arguments }
     }

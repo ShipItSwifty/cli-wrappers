@@ -97,6 +97,8 @@ extension DeviceCtl {
     /// **Mutating**.
     ///
     /// - Parameters:
+    ///   - pid: The process identifier (`--pid`).
+    ///   - device: The device's identifier, ECID, serial number, UDID, name, or DNS name.
     ///   - kill: Send SIGKILL, which the process cannot catch, instead of SIGTERM (`--kill`).
     ///   - wait: Wait for the process to exit and report its status (`--wait`).
     ///   - waitTimeout: Wait at most this many seconds, counted from when the device confirms the

@@ -13,8 +13,6 @@ import XcrunKit
 /// ```swift
 /// let merge = LLVMProfdata(context: shell)
 ///     .merge(["default.profraw"], output: "coverage.profdata", options: [.sparse])
-/// // merge.command().arguments == ["llvm-profdata", "merge", "--sparse",
-/// //     "--output=coverage.profdata", "default.profraw"]
 /// ```
 public struct LLVMProfdata: RunnableCommandFamily {
     private var spec: CommandSpec

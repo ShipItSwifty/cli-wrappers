@@ -62,8 +62,12 @@ struct XCResultToolTests {
                 ["export", "diagnostics", "--path", "r", "--output-path", "out"]
             ),
             (
-                { @Sendable in $0.export(.coverage, path: "r", outputPath: "out") },
+                { @Sendable in $0.export(.coverage(), path: "r", outputPath: "out") },
                 ["export", "coverage", "--path", "r", "--output-path", "out"]
+            ),
+            (
+                { @Sendable in $0.export(.coverage(version: 3), path: "r", outputPath: "out") },
+                ["export", "coverage", "--version", "3", "--path", "r", "--output-path", "out"]
             ),
             (
                 { @Sendable in $0.export(.evaluations(testID: "T", onlyFailures: true), path: "r", outputPath: "out") },
@@ -74,7 +78,35 @@ struct XCResultToolTests {
                 ["export", "metrics", "--test-id", "T", "--path", "r", "--output-path", "out"]
             ),
             ({ @Sendable in $0.merge(["a", "b"], outputPath: "m") }, ["merge", "--output-path", "m", "a", "b"]),
-            ({ @Sendable in $0.version() }, ["version"]),
+            ({ @Sendable in $0.compare(["a"], baselinePath: "b") }, ["compare", "a", "--baseline-path", "b"]),
+            (
+                { @Sendable in $0.compare(["a", "c"], baselinePath: "b", categories: [.analyzerIssues, .summary, .tests]) },
+                ["compare", "a", "c", "--baseline-path", "b", "--summary", "--tests", "--analyzer-issues"]
+            ),
+            (
+                { @Sendable in $0.compare(["a"], baselinePath: "b", categories: Set(XCResultComparisonCategory.allCases)) },
+                [
+                    "compare", "a", "--baseline-path", "b", "--summary", "--test-failures", "--tests", "--build-warnings",
+                    "--analyzer-issues",
+                ]
+            ),
+            ({ @Sendable in $0.metadata(path: "r") }, ["metadata", "get", "--path", "r"]),
+            (
+                { @Sendable in $0.addExternalLocation(path: "r", identifier: "ci", link: "https://ci.example.test/1") },
+                ["metadata", "addExternalLocation", "--path", "r", "--identifier", "ci", "--link", "https://ci.example.test/1"]
+            ),
+            (
+                { @Sendable in
+                    $0.addExternalLocation(path: "r", identifier: "ci", link: "https://ci.example.test/1", description: "CI run")
+                },
+                [
+                    "metadata", "addExternalLocation", "--path", "r", "--identifier", "ci", "--link", "https://ci.example.test/1",
+                    "--description", "CI run",
+                ]
+            ),
+            ({ @Sendable in $0.schema(for: .testResultsSummary) }, ["get", "test-results", "summary", "--schema"]),
+            ({ @Sendable in $0.schema(for: .compare) }, ["compare", "--schema"]),
+            ({ @Sendable in $0.version() }, ["--version"]),
         ] as [(@Sendable (XCResultTool) -> XCResultTool, [String])]
     )
     func operations(build: @Sendable (XCResultTool) -> XCResultTool, expected: [String]) {
@@ -89,14 +121,14 @@ struct XCResultToolTests {
             .version()
             .command()
         #expect(command.executableName == "/tools/xcresulttool")
-        #expect(command.arguments == ["version"])
+        #expect(command.arguments == ["--version"])
     }
 
     @Test("Selecting another operation drops the previous positionals and trailing arguments")
     func operationReplacement() {
         #expect(
             Self.tool().merge(["a"], outputPath: "m").trailingArguments(["--x"]).version().command().arguments == [
-                "xcresulttool", "version",
+                "xcresulttool", "--version",
             ])
     }
 
@@ -109,12 +141,12 @@ struct XCResultToolTests {
         #expect(Self.tool().version().custom([]).command().arguments == ["xcresulttool"])
         let summary = Self.tool().testResultsSummary(path: "r")
         #expect(
-            summary.trailingArguments(["--schema-version", "0.5.0"]).command().arguments == [
-                "xcresulttool", "get", "test-results", "summary", "--path", "r", "--schema-version", "0.5.0",
+            summary.trailingArguments(["--x", "1"]).command().arguments == [
+                "xcresulttool", "get", "test-results", "summary", "--path", "r", "--x", "1",
             ])
         #expect(
-            summary.trailingArguments(["--a"]).trailingArguments(["--schema"]).command().arguments == [
-                "xcresulttool", "get", "test-results", "summary", "--path", "r", "--schema",
+            summary.trailingArguments(["--a"]).trailingArguments(["--b"]).command().arguments == [
+                "xcresulttool", "get", "test-results", "summary", "--path", "r", "--b",
             ])
         #expect(
             summary.trailingArguments(["--a"]).trailingArguments([]).command().arguments
@@ -135,6 +167,126 @@ struct XCResultToolTests {
         #expect(XCResultLogType.allCases.map(\.rawValue) == ["build", "action", "console"])
         #expect(XCResultObjectFormat.allCases.map(\.rawValue) == ["json", "raw"])
         #expect(XCResultExport.attachments() == .attachments(testID: nil, filter: nil, onlyFailures: false))
-        #expect(Set([XCResultExport.coverage, .coverage, .diagnostics]).count == 2)
+        #expect(Set([XCResultExport.coverage(), .coverage(version: nil), .diagnostics]).count == 2)
+        #expect(
+            XCResultComparisonCategory.allCases.map(\.rawValue) == [
+                "--summary", "--test-failures", "--tests", "--build-warnings", "--analyzer-issues",
+            ])
+        #expect(XCResultSchemaCommand.allCases.count == 13)
+    }
+
+    @Test(
+        "Every schema command names the subcommand xcresulttool help documents --schema on",
+        arguments: [
+            (XCResultSchemaCommand.testResultsSummary, ["get", "test-results", "summary"]),
+            (.testResultsTests, ["get", "test-results", "tests"]),
+            (.testDetails, ["get", "test-results", "test-details"]),
+            (.testActivities, ["get", "test-results", "activities"]),
+            (.testInsights, ["get", "test-results", "insights"]),
+            (.testMetrics, ["get", "test-results", "metrics"]),
+            (.buildResults, ["get", "build-results"]),
+            (.log, ["get", "log"]),
+            (.contentAvailability, ["get", "content-availability"]),
+            (.exportAttachments, ["export", "attachments"]),
+            (.exportEvaluations, ["export", "evaluations"]),
+            (.exportMetrics, ["export", "metrics"]),
+            (.compare, ["compare"]),
+        ]
+    )
+    func schemaCommands(command: XCResultSchemaCommand, expected: [String]) {
+        #expect(command.arguments == expected)
+        #expect(Self.tool().schema(for: command).command().arguments == ["xcresulttool"] + expected + ["--schema"])
+    }
+
+    @Test(
+        "The schema version persists and reaches every operation that accepts it",
+        arguments: [
+            ({ @Sendable in $0.testResultsSummary(path: "r") }, ["get", "test-results", "summary", "--path", "r"]),
+            ({ @Sendable in $0.testResultsTests(path: "r") }, ["get", "test-results", "tests", "--path", "r"]),
+            (
+                { @Sendable in $0.testDetails(testID: "T", path: "r") },
+                ["get", "test-results", "test-details", "--test-id", "T", "--path", "r"]
+            ),
+            (
+                { @Sendable in $0.testActivities(testID: "T", path: "r") },
+                ["get", "test-results", "activities", "--test-id", "T", "--path", "r"]
+            ),
+            ({ @Sendable in $0.testInsights(path: "r") }, ["get", "test-results", "insights", "--path", "r"]),
+            ({ @Sendable in $0.testMetrics(path: "r", compact: true) }, ["get", "test-results", "metrics", "--path", "r", "--compact"]),
+            ({ @Sendable in $0.buildResults(path: "r") }, ["get", "build-results", "--path", "r"]),
+            ({ @Sendable in $0.log(path: "r", type: .action) }, ["get", "log", "--type", "action", "--path", "r"]),
+            ({ @Sendable in $0.contentAvailability(path: "r") }, ["get", "content-availability", "--path", "r"]),
+            (
+                { @Sendable in $0.export(.attachments(), path: "r", outputPath: "o") },
+                ["export", "attachments", "--path", "r", "--output-path", "o"]
+            ),
+            (
+                { @Sendable in $0.export(.evaluations(), path: "r", outputPath: "o") },
+                ["export", "evaluations", "--path", "r", "--output-path", "o"]
+            ),
+            (
+                { @Sendable in $0.export(.metrics(), path: "r", outputPath: "o") },
+                ["export", "metrics", "--path", "r", "--output-path", "o"]
+            ),
+            ({ @Sendable in $0.compare(["a"], baselinePath: "b") }, ["compare", "a", "--baseline-path", "b"]),
+            ({ @Sendable in $0.schema(for: .log) }, ["get", "log", "--schema"]),
+        ] as [(@Sendable (XCResultTool) -> XCResultTool, [String])]
+    )
+    func schemaVersionReachesAcceptingOperations(build: @Sendable (XCResultTool) -> XCResultTool, expected: [String]) {
+        let before = build(Self.tool().schemaVersion("0.5.0")).command().arguments
+        let after = build(Self.tool()).schemaVersion("0.5.0").command().arguments
+        #expect(before == ["xcresulttool"] + expected + ["--schema-version", "0.5.0"])
+        #expect(after == before)
+    }
+
+    @Test(
+        "The schema version never reaches an operation that does not take it",
+        arguments: [
+            ({ @Sendable in $0.legacyObject(path: "r") }, ["get", "object", "--legacy", "--path", "r"]),
+            (
+                { @Sendable in $0.export(.diagnostics, path: "r", outputPath: "o") },
+                ["export", "diagnostics", "--path", "r", "--output-path", "o"]
+            ),
+            (
+                { @Sendable in $0.export(.coverage(), path: "r", outputPath: "o") },
+                ["export", "coverage", "--path", "r", "--output-path", "o"]
+            ),
+            ({ @Sendable in $0.merge(["a", "b"], outputPath: "m") }, ["merge", "--output-path", "m", "a", "b"]),
+            ({ @Sendable in $0.metadata(path: "r") }, ["metadata", "get", "--path", "r"]),
+            (
+                { @Sendable in $0.addExternalLocation(path: "r", identifier: "i", link: "l") },
+                ["metadata", "addExternalLocation", "--path", "r", "--identifier", "i", "--link", "l"]
+            ),
+            ({ @Sendable in $0.version() }, ["--version"]),
+            ({ @Sendable in $0.custom(["graph", "--legacy", "--path", "r"]) }, ["graph", "--legacy", "--path", "r"]),
+        ] as [(@Sendable (XCResultTool) -> XCResultTool, [String])]
+    )
+    func schemaVersionSkipsOtherOperations(build: @Sendable (XCResultTool) -> XCResultTool, expected: [String]) {
+        #expect(build(Self.tool().schemaVersion("0.5.0")).command().arguments == ["xcresulttool"] + expected)
+    }
+
+    @Test("Setting the schema version twice keeps one, nil removes it, and trailing arguments follow it")
+    func schemaVersionSetter() {
+        let tool = Self.tool().schemaVersion("0.4.0").schemaVersion("0.5.0").buildResults(path: "r")
+        #expect(tool.command().arguments == ["xcresulttool", "get", "build-results", "--path", "r", "--schema-version", "0.5.0"])
+        #expect(tool.schemaVersion(nil).command().arguments == ["xcresulttool", "get", "build-results", "--path", "r"])
+        #expect(
+            tool.trailingArguments(["--x"]).command().arguments == [
+                "xcresulttool", "get", "build-results", "--path", "r", "--schema-version", "0.5.0", "--x",
+            ])
+        #expect(
+            tool.metadata(path: "r").buildResults(path: "q").command().arguments == [
+                "xcresulttool", "get", "build-results", "--path", "q", "--schema-version", "0.5.0",
+            ])
+    }
+
+    @Test("compare keeps empty lists and awkward values as given")
+    func compareAwkwardValues() {
+        #expect(Self.tool().compare([], baselinePath: "b").command().arguments == ["xcresulttool", "compare", "--baseline-path", "b"])
+        #expect(
+            Self.tool().compare(["-My Results.xcresult"], baselinePath: "Base line.xcresult", categories: [.testFailures])
+                .command().arguments == [
+                    "xcresulttool", "compare", "-My Results.xcresult", "--baseline-path", "Base line.xcresult", "--test-failures",
+                ])
     }
 }

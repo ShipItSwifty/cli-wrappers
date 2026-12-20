@@ -17,8 +17,6 @@ render as one `--name=value` argument, as the tool's help prints them, in the or
 ```swift
 let merge = LLVMProfdata(context: shell)
     .merge(["default.profraw"], output: "coverage.profdata", options: [.sparse, .numThreads(4)])
-// merge.command().arguments == ["llvm-profdata", "merge", "--sparse", "--num-threads=4",
-//     "--output=coverage.profdata", "default.profraw"]
 ```
 
 ## Topics

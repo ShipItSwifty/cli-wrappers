@@ -15,6 +15,26 @@ public enum SimctlListTarget: String, Sendable, Equatable, Hashable, CaseIterabl
     case pairs
 }
 
+/// Where `simctl list`, `runtime list`, and `runtime match list` write their JSON instead of
+/// standard output.
+///
+/// simctl only honors these flags together with `-j` / `--json`, so an operation given a
+/// destination passes that flag too. Standard output is then left empty.
+public enum SimctlJSONDestination: Sendable, Equatable, Hashable {
+    /// `--json-fd=<fd>`: a file descriptor open in the simctl process.
+    case fileDescriptor(Int)
+    /// `--json-output=<path>`: a file, created or overwritten.
+    case file(path: String)
+
+    /// The flag this value renders.
+    public var arguments: [String] {
+        switch self {
+        case .fileDescriptor(let descriptor): ["--json-fd=\(descriptor)"]
+        case .file(let path): ["--json-output=\(path)"]
+        }
+    }
+}
+
 // MARK: - Processes
 
 /// The architecture `simctl boot`, `launch`, and `spawn` run a universal binary as (`--arch`).
@@ -156,6 +176,9 @@ public enum SimctlLocationAction: Sendable, Equatable, Hashable {
     /// waypoints, interpolating between them. simctl needs at least two waypoints, uses 20 m/s when
     /// `speed` is `nil`, and updates every second when `pacing` is `nil`.
     case start(waypoints: [SimctlCoordinate], speed: Double? = nil, pacing: SimctlLocationPacing? = nil)
+    /// `start [--speed=<m/s>] [--distance=<m> | --interval=<s>] -`: like ``start(waypoints:speed:pacing:)``,
+    /// reading the waypoints from standard input, one `<lat>,<lon>` per line.
+    case startFromStdin(speed: Double? = nil, pacing: SimctlLocationPacing? = nil)
 
     /// The arguments after `simctl location <device>`.
     public var arguments: [String] {
@@ -173,6 +196,12 @@ public enum SimctlLocationAction: Sendable, Equatable, Hashable {
             args.equalsOption("--speed", speed.map(fixedNotation))
             args.append(contentsOf: pacing?.arguments ?? [])
             args.append(contentsOf: waypoints.map(\.argument))
+            return args.arguments
+        case .startFromStdin(let speed, let pacing):
+            var args = ArgumentList(["start"])
+            args.equalsOption("--speed", speed.map(fixedNotation))
+            args.append(contentsOf: pacing?.arguments ?? [])
+            args.append("-")
             return args.arguments
         }
     }
@@ -472,12 +501,15 @@ public enum SimctlRuntimeOperation: Sendable, Equatable, Hashable {
     /// `verify [--strict] <identifier>`: re-checks what authenticates a runtime. `strict` also exits
     /// non-zero for "Not Applicable".
     case verify(identifier: String, strict: Bool = false)
-    /// `list [-v] [-j]`: the runtime disk images.
-    case list(verbose: Bool = false, json: Bool = false)
+    /// `list [-v] [-j] [--json-fd=<fd> | --json-output=<path>]`: the runtime disk images.
+    /// `jsonOutput` writes the JSON there instead of stdout and passes `-j` as well.
+    case list(verbose: Bool = false, json: Bool = false, jsonOutput: SimctlJSONDestination? = nil)
     /// **Mutating**: `scan-and-mount`: adds orphaned runtimes found in runtime storage.
     case scanAndMount
-    /// `match list [-v] [-j]`: the SDK build to runtime build mapping rules for the selected Xcode.
-    case matchList(verbose: Bool = false, json: Bool = false)
+    /// `match list [-v] [-j] [--json-fd=<fd> | --json-output=<path>]`: the SDK build to runtime
+    /// build mapping rules for the selected Xcode. `jsonOutput` writes the JSON there instead of
+    /// stdout and passes `-j` as well.
+    case matchList(verbose: Bool = false, json: Bool = false, jsonOutput: SimctlJSONDestination? = nil)
     /// **Mutating**: `match set <sdk> (<runtime build> | --default) [--sdkBuild <build>]`: overrides
     /// the SDK to runtime build mapping. A `nil` `runtimeBuild` passes `--default`, clearing the
     /// override.
@@ -507,16 +539,18 @@ public enum SimctlRuntimeOperation: Sendable, Equatable, Hashable {
             args.append("verify")
             args.flag("--strict", strict)
             args.append(identifier)
-        case .list(let verbose, let json):
+        case .list(let verbose, let json, let jsonOutput):
             args.append("list")
             args.flag("-v", verbose)
-            args.flag("-j", json)
+            args.flag("-j", json || jsonOutput != nil)
+            args.append(contentsOf: jsonOutput?.arguments ?? [])
         case .scanAndMount:
             args.append("scan-and-mount")
-        case .matchList(let verbose, let json):
+        case .matchList(let verbose, let json, let jsonOutput):
             args.append(contentsOf: ["match", "list"])
             args.flag("-v", verbose)
-            args.flag("-j", json)
+            args.flag("-j", json || jsonOutput != nil)
+            args.append(contentsOf: jsonOutput?.arguments ?? [])
         case .matchSet(let sdk, let runtimeBuild, let sdkBuild):
             args.append(contentsOf: ["match", "set", sdk, runtimeBuild ?? "--default"])
             args.option("--sdkBuild", sdkBuild)
@@ -527,6 +561,40 @@ public enum SimctlRuntimeOperation: Sendable, Equatable, Hashable {
             args.append(contentsOf: ["dyld_shared_cache", "remove", runtime ?? "--all"])
         }
         return args.arguments
+    }
+}
+
+/// An action of `simctl personalization`, which manages the personalization manifests that let
+/// simulator runtimes mount as cryptexes. Every action changes host-wide runtime state.
+/// ``Simctl/custom(_:)`` selects one this type does not model.
+public enum SimctlPersonalizationAction: Sendable, Equatable, Hashable {
+    /// **Mutating**: `personalize <identifier>`: personalizes a runtime, generating a new
+    /// personalization manifest.
+    case personalize(identifier: String)
+    /// **Mutating**: `remove-manifest <identifier>`: removes a runtime's personalization manifest.
+    case removeManifest(identifier: String)
+    /// **Mutating**: `remove-all-manifests`: removes every personalization manifest.
+    case removeAllManifests
+    /// **Mutating**: `remove-personalization <identifier>`: removes a runtime's personalization and
+    /// remounts it.
+    case removePersonalization(identifier: String)
+    /// **Mutating**: `revoke-manifests`: revokes the personalization manifests, so every runtime
+    /// cryptex mount must be personalized again.
+    case revokeManifests
+    /// **Mutating**: `scan-and-personalize`: finds runtimes whose personalization manifests need
+    /// updating, updates them, and remounts the runtimes as cryptexes.
+    case scanAndPersonalize
+
+    /// The arguments after `simctl personalization`.
+    public var arguments: [String] {
+        switch self {
+        case .personalize(let identifier): ["personalize", identifier]
+        case .removeManifest(let identifier): ["remove-manifest", identifier]
+        case .removeAllManifests: ["remove-all-manifests"]
+        case .removePersonalization(let identifier): ["remove-personalization", identifier]
+        case .revokeManifests: ["revoke-manifests"]
+        case .scanAndPersonalize: ["scan-and-personalize"]
+        }
     }
 }
 
@@ -564,8 +632,28 @@ public enum SimctlScreenshotType: String, Sendable, Equatable, Hashable, CaseIte
     case jpeg
 }
 
-/// An operation of `simctl io`. ``Simctl/custom(_:)`` selects one this type does not model, such
-/// as `screenConfig`.
+/// A subcommand of `simctl io <device> screenConfig`, which changes a screen of the device.
+public enum SimctlScreenConfigOperation: Sendable, Equatable, Hashable {
+    /// **Mutating**: `power on` or `power off`: sets the screen's power state.
+    case power(Bool)
+    /// **Mutating**: `geometry <width>x<height>[@<scale>]`: changes the screen's geometry. The size
+    /// must be compatible with the screen's current mode; a `scale` selects a mode with that scale
+    /// factor.
+    case geometry(width: Int, height: Int, scale: Double? = nil)
+
+    /// The arguments after `screenConfig [--display=<display>]`.
+    public var arguments: [String] {
+        switch self {
+        case .power(let enabled):
+            return ["power", enabled ? "on" : "off"]
+        case .geometry(let width, let height, let scale):
+            let size = "\(width)x\(height)"
+            return ["geometry", scale.map { "\(size)@\(fixedNotation($0))" } ?? size]
+        }
+    }
+}
+
+/// An operation of `simctl io`. ``Simctl/custom(_:)`` selects one this type does not model.
 ///
 /// `display` takes a screen ID, name, device name, UUID, or the `internal` / `external` alias;
 /// `enumerate` lists them.
@@ -587,6 +675,9 @@ public enum SimctlIOOperation: Sendable, Equatable, Hashable {
     /// `screenshot [--type=<type>] [--display=<display>] [--mask=<policy>] <path>`: saves a
     /// screenshot; `-` writes it to stdout.
     case screenshot(path: String, type: SimctlScreenshotType? = nil, display: String? = nil, mask: SimctlMaskPolicy? = nil)
+    /// **Mutating**: `screenConfig [--display=<display>] <operation>`: manages the device's screen
+    /// configuration. simctl requires `display` when it cannot pick a single default display.
+    case screenConfig(SimctlScreenConfigOperation, display: String? = nil)
 
     /// The arguments after `simctl io <device>`.
     public var arguments: [String] {
@@ -609,6 +700,11 @@ public enum SimctlIOOperation: Sendable, Equatable, Hashable {
             args.equalsOption("--display", display)
             args.equalsOption("--mask", mask?.rawValue)
             args.append(path)
+            return args.arguments
+        case .screenConfig(let operation, let display):
+            var args = ArgumentList(["screenConfig"])
+            args.equalsOption("--display", display)
+            args.append(contentsOf: operation.arguments)
             return args.arguments
         }
     }

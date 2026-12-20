@@ -51,90 +51,30 @@ public enum XcodeBuildXCFrameworkInput: Sendable, Equatable, Hashable {
     }
 }
 
-enum XcodeBuildOperation: Sendable, Equatable {
-    case build(clean: Bool)
-    case test
-    case buildForTesting
-    case testWithoutBuilding
-    case archive(path: String?)
-    case exportArchive(archivePath: String, exportPath: String?, exportOptionsPlist: String)
-    case showBuildSettings(json: Bool)
-    case showDestinations
-    case clean
-    case analyze
-    case docbuild
-    case resolvePackageDependencies
-    case list(json: Bool)
-    case version
-    case showSDKs(json: Bool)
-    case custom([String])
-    case createXCFramework(inputs: [XcodeBuildXCFrameworkInput], output: String, allowInternalDistribution: Bool)
+/// The selected `xcodebuild` operation, split by where its arguments render.
+///
+/// `XcodeBuild.command()` renders `prefixArguments`, the container, the options,
+/// `argumentsAfterOptions`, the build settings, and then `buildActions`.
+struct XcodeBuildOperation: Sendable, Equatable {
+    /// The operation's flag and its values, placed before the container (`-exportArchive …`).
+    var prefixArguments: [String] = []
+    /// Arguments placed after the options (`-list -json`, `-archivePath <path>`).
+    var argumentsAfterOptions: [String] = []
+    /// Arguments placed after the build settings: build actions, an info item, or a custom operation.
+    var buildActions: [String] = []
 
-    var prefixArguments: [String] {
-        switch self {
-        case .exportArchive(let archivePath, let exportPath, let exportOptionsPlist):
-            var arguments = ["-exportArchive", "-archivePath", archivePath]
-            if let exportPath {
-                arguments += ["-exportPath", exportPath]
-            }
-            arguments += ["-exportOptionsPlist", exportOptionsPlist]
-            return arguments
-        case .version:
-            return ["-version"]
-        case .createXCFramework(let inputs, let output, let allowInternalDistribution):
-            var arguments = ["-create-xcframework"]
-            arguments += inputs.flatMap(\.arguments)
-            arguments += ["-output", output]
-            if allowInternalDistribution {
-                arguments.append("-allow-internal-distribution")
-            }
-            return arguments
-        default:
-            return []
-        }
+    /// Build actions, in order.
+    static func actions(_ actions: [XcodeBuildAction]) -> Self {
+        Self(buildActions: actions.map(\.rawValue))
     }
 
-    var argumentsAfterOptions: [String] {
-        switch self {
-        case .archive(let path):
-            path.map { ["-archivePath", $0] } ?? []
-        case .showBuildSettings(let json):
-            json ? ["-showBuildSettings", "-json"] : ["-showBuildSettings"]
-        case .showDestinations:
-            ["-showdestinations"]
-        case .resolvePackageDependencies:
-            ["-resolvePackageDependencies"]
-        case .list(let json):
-            json ? ["-list", "-json"] : ["-list"]
-        case .showSDKs(let json):
-            json ? ["-showsdks", "-json"] : ["-showsdks"]
-        default:
-            []
-        }
+    /// An operation that is a flag and its values, placed before the container.
+    static func prefix(_ arguments: [String]) -> Self {
+        Self(prefixArguments: arguments)
     }
 
-    var buildActions: [String] {
-        switch self {
-        case .build(let clean):
-            clean ? ["clean", "build"] : ["build"]
-        case .test:
-            ["test"]
-        case .buildForTesting:
-            ["build-for-testing"]
-        case .testWithoutBuilding:
-            ["test-without-building"]
-        case .archive:
-            ["archive"]
-        case .clean:
-            ["clean"]
-        case .analyze:
-            ["analyze"]
-        case .docbuild:
-            ["docbuild"]
-        case .custom(let arguments):
-            arguments
-        default:
-            []
-        }
+    /// An operation that inspects the container, placed after the options.
+    static func inspection(_ arguments: [String]) -> Self {
+        Self(argumentsAfterOptions: arguments)
     }
 }

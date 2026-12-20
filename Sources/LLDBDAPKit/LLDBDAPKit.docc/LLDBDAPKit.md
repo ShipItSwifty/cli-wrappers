@@ -16,8 +16,6 @@ ship `lldb-dap`, pass `launcher: .direct(path:)`.
 let server = LLDBDAP(context: shell)
     .preInitCommands(["command script import helpers.py"])
     .listen(.accept(path: "/tmp/ExampleApp-dap.sock"))
-// server.command().arguments == ["lldb-dap", "--connection", "accept:///tmp/ExampleApp-dap.sock",
-//     "--pre-init-command", "command script import helpers.py"]
 ```
 
 ### Starting a session

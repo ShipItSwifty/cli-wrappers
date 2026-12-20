@@ -18,6 +18,7 @@ extension DeviceCtlDisplayType: Decodable {
         init?(intValue: Int) { nil }
     }
 
+    /// Decodes a display type from devicectl's single-member object.
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: Key.self)
         guard let key = container.allKeys.first else {
@@ -45,6 +46,7 @@ public struct DeviceCtlDisplaySize: Sendable, Equatable, Hashable, Decodable {
         self.height = height
     }
 
+    /// Decodes a size from devicectl's two-member `[width, height]` array.
     public init(from decoder: any Decoder) throws {
         var container = try decoder.unkeyedContainer()
         let width = try container.decode(Double.self)

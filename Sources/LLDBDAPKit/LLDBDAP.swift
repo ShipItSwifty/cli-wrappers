@@ -18,8 +18,6 @@ import XcrunKit
 /// let server = LLDBDAP(context: shell)
 ///     .replMode(.command)
 ///     .listen(.listen(host: "localhost", port: 4711))
-/// // server.command().arguments == ["lldb-dap", "--connection", "listen://localhost:4711",
-/// //     "--repl-mode", "command"]
 /// ```
 ///
 /// The DAP messages themselves are out of scope; this wrapper only builds the launch command.
