@@ -75,10 +75,13 @@ struct LLVMCovOptionTests {
     func persistence() {
         let optionsFirst = Self.llvmCov().options([.checkBinaryIDs, .useColor(false)]).report(binary: "A", profile: .emptyProfile)
             .show(binary: "B", profile: .emptyProfile)
-        #expect(optionsFirst.command().arguments == ["llvm-cov", "show", "-empty-profile", "-check-binary-ids", "-use-color=false", "--", "B"])
+        #expect(
+            optionsFirst.command().arguments == ["llvm-cov", "show", "-empty-profile", "-check-binary-ids", "-use-color=false", "--", "B"])
         let operationFirst = Self.llvmCov().report(binary: "A", profile: .emptyProfile).options([.checkBinaryIDs, .useColor(false)])
         #expect(
-            operationFirst.command().arguments == ["llvm-cov", "report", "-empty-profile", "-check-binary-ids", "-use-color=false", "--", "A"])
+            operationFirst.command().arguments == [
+                "llvm-cov", "report", "-empty-profile", "-check-binary-ids", "-use-color=false", "--", "A",
+            ])
     }
 
     @Test("Repeated options render once per call, in order")

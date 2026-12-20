@@ -58,8 +58,10 @@ struct LLVMCovShowOptionTests {
     @Test("Show options belong to one call and are dropped when another subcommand is selected")
     func droppedOnOperationChange() {
         let show = Self.llvmCov().show(binary: "App", profile: .emptyProfile, format: .html, options: [.showMCDC])
-        #expect(show.report(binary: "App", profile: .emptyProfile).command().arguments == ["llvm-cov", "report", "-empty-profile", "--", "App"])
-        #expect(show.show(binary: "App", profile: .emptyProfile).command().arguments == ["llvm-cov", "show", "-empty-profile", "--", "App"])
+        #expect(
+            show.report(binary: "App", profile: .emptyProfile).command().arguments == ["llvm-cov", "report", "-empty-profile", "--", "App"])
+        #expect(
+            show.show(binary: "App", profile: .emptyProfile).command().arguments == ["llvm-cov", "show", "-empty-profile", "--", "App"])
     }
 
     @Test("Raw values match llvm-cov show help")

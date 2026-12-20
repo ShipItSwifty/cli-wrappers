@@ -39,7 +39,10 @@ struct TuistTests {
                 { @Sendable in $0.generate(cacheProfile: .sourcesOnly, destination: .simulator) },
                 ["generate", "run", "--cache-profile", "none", "--destination", "simulator"]
             ),
-            ({ @Sendable in $0.generate(cacheProfile: TuistCacheProfile("ci-profile")) }, ["generate", "run", "--cache-profile", "ci-profile"]),
+            (
+                { @Sendable in $0.generate(cacheProfile: TuistCacheProfile("ci-profile")) },
+                ["generate", "run", "--cache-profile", "ci-profile"]
+            ),
             ({ @Sendable in $0.edit() }, ["edit"]),
             ({ @Sendable in $0.edit(permanent: true, onlyCurrentDirectory: true) }, ["edit", "--permanent", "--only-current-directory"]),
             ({ @Sendable in $0.dump() }, ["dump"]),
@@ -105,7 +108,8 @@ struct TuistTests {
             .arguments
         #expect(
             arguments == [
-                "build", "run", "--clean", "--path", "Example App", "--configuration", "Debug", "--platform", "ios", "--device", "iPhone 16",
+                "build", "run", "--clean", "--path", "Example App", "--configuration", "Debug", "--platform", "ios", "--device",
+                "iPhone 16",
                 "--os", "18.2", "--verbose", "--quiet", "ExampleApp",
             ])
     }
@@ -123,7 +127,8 @@ struct TuistTests {
             ])
         #expect(
             configured.test().command().arguments == [
-                "test", "run", "--path", "Proj", "--configuration", "Debug", "--platform", "macos", "--device", "Mac", "--os", "15.0", "--verbose",
+                "test", "run", "--path", "Proj", "--configuration", "Debug", "--platform", "macos", "--device", "Mac", "--os", "15.0",
+                "--verbose",
             ])
         #expect(
             configured.runApp("App").command().arguments == [
@@ -164,7 +169,8 @@ struct TuistTests {
             .arguments
         #expect(
             arguments == [
-                "test", "run", "--path", "two", "--configuration", "Release", "--platform", "tvos", "--device", "B", "--os", "18.0", "--verbose",
+                "test", "run", "--path", "two", "--configuration", "Release", "--platform", "tvos", "--device", "B", "--os", "18.0",
+                "--verbose",
                 "--quiet",
             ])
         let cleared = Self.tuist()
@@ -217,7 +223,8 @@ struct TuistTests {
             .arguments
         #expect(
             arguments == [
-                "test", "run", "ExampleApp", "--path", "Proj", "--skip-ui-tests", "two words", "-dash", "--", "-destination", "platform=macOS",
+                "test", "run", "ExampleApp", "--path", "Proj", "--skip-ui-tests", "two words", "-dash", "--", "-destination",
+                "platform=macOS",
             ])
         #expect(Self.tuist().version().trailingArguments([]).command().arguments == ["version"])
         #expect(
@@ -353,7 +360,8 @@ struct TuistTestOptionsTests {
             .arguments
         #expect(
             arguments == [
-                "test", "run", "ExampleApp", "--test-plan", "CI", "--without-building", "--shard-index", "1", "--test-targets", "ExampleTests",
+                "test", "run", "ExampleApp", "--test-plan", "CI", "--without-building", "--shard-index", "1", "--test-targets",
+                "ExampleTests",
                 "--path", "Proj", "--device", "iPhone 16", "--", "-parallel-testing-enabled", "YES",
             ])
     }
@@ -401,7 +409,10 @@ struct TuistInsightsTests {
                 { @Sendable in $0.xcodebuildBuildForTesting(xcodebuildArguments: ["-scheme", "ExampleApp"], selectiveTesting: true) },
                 ["xcodebuild", "build-for-testing", "--selective-testing", "-scheme", "ExampleApp"]
             ),
-            ({ @Sendable in $0.xcodebuildTest(xcodebuildArguments: ["-scheme", "ExampleApp"]) }, ["xcodebuild", "test", "-scheme", "ExampleApp"]),
+            (
+                { @Sendable in $0.xcodebuildTest(xcodebuildArguments: ["-scheme", "ExampleApp"]) },
+                ["xcodebuild", "test", "-scheme", "ExampleApp"]
+            ),
             (
                 { @Sendable in $0.xcodebuildTest(xcodebuildArguments: [], selectiveTesting: false) },
                 ["xcodebuild", "test", "--no-selective-testing"]
@@ -422,7 +433,8 @@ struct TuistInsightsTests {
                     )
                 },
                 [
-                    "xcodebuild", "test", "--selective-testing", "--skip-quarantine", "--shard-index", "2", "--shard-plan-id", "plan-1", "--inspect-mode",
+                    "xcodebuild", "test", "--selective-testing", "--skip-quarantine", "--shard-index", "2", "--shard-plan-id", "plan-1",
+                    "--inspect-mode",
                     "remote",
                     "--snapshots", "--snapshot-set", "ios-ipad", "--stress-new-tests", "report", "--run-report-path", "report.json",
                     "-scheme",
@@ -448,7 +460,9 @@ struct TuistInsightsTests {
                 ]
             ),
             (
-                { @Sendable in $0.xcodebuildArchive(xcodebuildArguments: ["-scheme", "ExampleApp", "-archivePath", "build/Example App.xcarchive"]) },
+                { @Sendable in
+                    $0.xcodebuildArchive(xcodebuildArguments: ["-scheme", "ExampleApp", "-archivePath", "build/Example App.xcarchive"])
+                },
                 ["xcodebuild", "archive", "-scheme", "ExampleApp", "-archivePath", "build/Example App.xcarchive"]
             ),
             ({ @Sendable in $0.inspectBuild() }, ["inspect", "build"]),
@@ -507,9 +521,10 @@ struct TuistInsightsTests {
     func xcodebuildOptions() {
         let configured = Self.tuist().path("Proj").configuration("Debug").platform(.iOS).device("iPhone 16").os("18.0").verbose()
         #expect(
-            configured.xcodebuildBuild(xcodebuildArguments: ["-scheme", "ExampleApp"]).trailingArguments(["-quiet"]).command().arguments == [
-                "xcodebuild", "build", "--verbose", "-scheme", "ExampleApp", "-quiet",
-            ])
+            configured.xcodebuildBuild(xcodebuildArguments: ["-scheme", "ExampleApp"]).trailingArguments(["-quiet"]).command().arguments
+                == [
+                    "xcodebuild", "build", "--verbose", "-scheme", "ExampleApp", "-quiet",
+                ])
         #expect(configured.xcodebuildArchive(xcodebuildArguments: []).command().arguments == ["xcodebuild", "archive", "--verbose"])
     }
 

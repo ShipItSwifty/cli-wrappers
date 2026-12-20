@@ -125,7 +125,9 @@ struct LLVMCovTests {
                 "llvm-cov", "report", "-empty-profile", "-b", "--", "App",
             ])
         #expect(
-            report.trailingArguments(["-a"]).trailingArguments([]).command().arguments == ["llvm-cov", "report", "-empty-profile", "--", "App"])
+            report.trailingArguments(["-a"]).trailingArguments([]).command().arguments == [
+                "llvm-cov", "report", "-empty-profile", "--", "App",
+            ])
     }
 
     @Test("Paths with spaces or a leading dash follow the -- that llvm-cov needs before them")

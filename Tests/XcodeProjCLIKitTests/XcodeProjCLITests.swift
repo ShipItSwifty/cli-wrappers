@@ -78,7 +78,10 @@ struct XcodeProjCLITests {
                 ["--", "ExampleApp", "ExampleKit"]
             ),
             // target phase
-            ({ @Sendable in $0.phaseInfo(target: "ExampleApp", index: 2) }, ["target", "phase", "info"], ["--target", "ExampleApp", "--", "2"]),
+            (
+                { @Sendable in $0.phaseInfo(target: "ExampleApp", index: 2) }, ["target", "phase", "info"],
+                ["--target", "ExampleApp", "--", "2"]
+            ),
             (
                 { @Sendable in $0.phaseAdd(target: "ExampleApp", kind: .headers) }, ["target", "phase", "add"],
                 ["--target", "ExampleApp", "--", "headers"]
@@ -191,7 +194,8 @@ struct XcodeProjCLITests {
             ),
             (
                 { @Sendable in $0.groupSetHeaderVisibility("Example.h", group: "Headers", target: "ExampleKit", visibility: .public) },
-                ["group", "set-header-visibility"], ["--group", "Headers", "--target", "ExampleKit", "--visibility", "public", "--", "Example.h"]
+                ["group", "set-header-visibility"],
+                ["--group", "Headers", "--target", "ExampleKit", "--visibility", "public", "--", "Example.h"]
             ),
             // pkg
             ({ @Sendable in $0.packageList() }, ["pkg", "list"], []),
@@ -344,13 +348,17 @@ struct XcodeProjCLITests {
         #expect(Self.xcodeproj().custom([]).command().arguments == ["xcodeproj"])
         let get = Self.xcodeproj().settingGet("SWIFT_VERSION")
         #expect(
-            get.trailingArguments(["--new", "v"]).command().arguments == ["xcodeproj", "setting", "get", "--new", "v", "--", "SWIFT_VERSION"])
+            get.trailingArguments(["--new", "v"]).command().arguments == [
+                "xcodeproj", "setting", "get", "--new", "v", "--", "SWIFT_VERSION",
+            ])
         #expect(
             get.trailingArguments(["-a"]).trailingArguments(["-b"]).command().arguments == [
                 "xcodeproj", "setting", "get", "-b", "--", "SWIFT_VERSION",
             ])
         #expect(
-            get.trailingArguments(["-a"]).trailingArguments([]).command().arguments == ["xcodeproj", "setting", "get", "--", "SWIFT_VERSION"])
+            get.trailingArguments(["-a"]).trailingArguments([]).command().arguments == [
+                "xcodeproj", "setting", "get", "--", "SWIFT_VERSION",
+            ])
         let set = Self.xcodeproj().settingSet("K", value: .string("-v"))
         #expect(set.trailingArguments(["--x"]).command().arguments == ["xcodeproj", "setting", "set", "--x", "--", "K", "-v"])
     }
