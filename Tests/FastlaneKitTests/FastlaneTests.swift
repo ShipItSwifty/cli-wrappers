@@ -36,11 +36,13 @@ struct FastlaneTests {
     @Test(
         "Every operation emits its full argv",
         arguments: [
-            ({ @Sendable in $0.lane("beta") }, ["beta"]),
-            ({ @Sendable in $0.lane("beta", platform: "ios") }, ["ios", "beta"]),
+            ({ @Sendable in $0.lane("beta") }, ["trigger", "beta"]),
+            ({ @Sendable in $0.lane("beta", platform: "ios") }, ["trigger", "ios", "beta"]),
+            ({ @Sendable in $0.lane("docs") }, ["trigger", "docs"]),
+            ({ @Sendable in $0.lane("run", platform: "android") }, ["trigger", "android", "run"]),
             (
                 { @Sendable in $0.lane("beta", platform: "android", options: ["version": "1.2.3", "build_number": "42"]) },
-                ["android", "beta", "build_number:42", "version:1.2.3"]
+                ["trigger", "android", "beta", "build_number:42", "version:1.2.3"]
             ),
             ({ @Sendable in $0.lanes() }, ["lanes"]),
             ({ @Sendable in $0.lanes(json: true) }, ["lanes", "--json"]),
@@ -75,9 +77,9 @@ struct FastlaneTests {
     func optionValues() {
         #expect(
             Self.fastlane().lane("release", options: ["notes": "Fixed a crash: see notes", "flag": "-x"]).command().arguments == [
-                "release", "flag:-x", "notes:Fixed a crash: see notes",
+                "trigger", "release", "flag:-x", "notes:Fixed a crash: see notes",
             ])
-        #expect(Self.fastlane().lane("beta", options: [:]).command().arguments == ["beta"])
+        #expect(Self.fastlane().lane("beta", options: [:]).command().arguments == ["trigger", "beta"])
         #expect(
             Self.fastlane().runAction("ensure_git_status_clean", parameters: [:]).command().arguments == ["run", "ensure_git_status_clean"])
     }
@@ -95,7 +97,7 @@ struct FastlaneTests {
     func globalOptions() {
         #expect(
             Self.fastlane().verbose().captureOutput().troubleshoot().environments(["staging", "qa"]).lane("beta", platform: "ios").command()
-                .arguments == ["ios", "beta", "--verbose", "--capture_output", "--troubleshoot", "--env", "staging,qa"])
+                .arguments == ["trigger", "ios", "beta", "--verbose", "--capture_output", "--troubleshoot", "--env", "staging,qa"])
         #expect(Self.fastlane().lanes().verbose().command().arguments == ["lanes", "--verbose"])
         #expect(
             Self.fastlane().environments(["staging"]).lane("beta").runAction("clear_derived_data").command().arguments == [
@@ -134,7 +136,7 @@ struct FastlaneTests {
     func trailingArguments() {
         #expect(
             Self.fastlane().verbose().lane("beta").trailingArguments(["--disable_runner_upgrades"]).command().arguments == [
-                "beta", "--verbose", "--disable_runner_upgrades",
+                "trigger", "beta", "--verbose", "--disable_runner_upgrades",
             ])
         #expect(Self.fastlane().list().trailingArguments(["-a"]).trailingArguments(["-b"]).command().arguments == ["list", "-b"])
         #expect(Self.fastlane().list().trailingArguments([]).command().arguments == ["list"])

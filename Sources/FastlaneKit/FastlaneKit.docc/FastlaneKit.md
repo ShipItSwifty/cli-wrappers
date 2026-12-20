@@ -9,6 +9,8 @@ Build commands to run fastlane lanes and actions, inspect available lanes, and m
 
 Global flags and environment names persist when you select another operation.
 The new operation replaces the previous operation and its trailing arguments.
+``Fastlane/lane(_:platform:options:)`` renders `fastlane trigger [<platform>] <lane>`, so a lane
+named like a built-in command, such as `docs` or `list`, still runs the lane.
 
 ```swift
 let output = try await Fastlane(context: shell, bundlerPath: "bundle")

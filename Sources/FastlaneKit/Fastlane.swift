@@ -95,8 +95,12 @@ public struct Fastlane: RunnableCommandFamily {
 
     // MARK: - Lanes
 
-    /// **Mutating** (lanes typically build, sign, and upload): `fastlane [<platform>] <lane>
+    /// **Mutating** (lanes typically build, sign, and upload): `fastlane trigger [<platform>] <lane>
     /// [<key>:<value>…]`: run a lane from the `Fastfile`.
+    ///
+    /// The explicit `trigger` subcommand, which `fastlane <lane>` defaults to, keeps a lane named
+    /// like a built-in command (`docs`, `list`, `run`, `env`, `lanes`, `action`, `init`,
+    /// `console`) a lane instead of running that command.
     ///
     /// - Parameters:
     ///   - name: The lane to run.
@@ -107,7 +111,7 @@ public struct Fastlane: RunnableCommandFamily {
     ///     `false`/`no` as booleans. Lane options are visible to other local users in the process
     ///     list, so pass secrets through the environment instead.
     public func lane(_ name: String, platform: String? = nil, options: [String: String] = [:]) -> Self {
-        var args = ArgumentList()
+        var args = ArgumentList(["trigger"])
         if let platform {
             args.append(platform)
         }
