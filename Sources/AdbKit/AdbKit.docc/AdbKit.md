@@ -35,9 +35,16 @@ manager), `pm…` (package manager), `settings…`, `input…`, `wm…`, `cmd…
 for the device shell. Platform-debugging subcommands of `am`, `pm`, and `wm` are not modelled; the
 source files list them.
 
-Use ``Adb/shell(_:escapeCharacter:noStdin:pty:disableExitCodes:)`` to send a complete shell command verbatim,
-``Adb/cmd(_:arguments:waitForService:)`` for a system service's shell command, ``Adb/custom(_:)`` for an `adb`
-operation the wrapper does not model, and ``Adb/trailingArguments(_:)`` to add a flag to a modelled one.
+Use ``Adb/shell(_:escapeCharacter:noStdin:pty:disableExitCodes:)`` for a device command the wrapper does not
+model, either as arguments it quotes for the device shell (``AdbShellCommand/arguments(_:)``) or as a command
+line sent as-is (``AdbShellCommand/line(_:)``); ``Adb/cmd(_:arguments:waitForService:)`` for a system service's
+shell command; ``Adb/custom(_:)`` for an `adb` operation the wrapper does not model; and
+``Adb/trailingArguments(_:)`` to add a flag to a modelled one.
+
+```swift
+let clear = adb.shell(.arguments(["pm", "clear", "com.example.app"]))
+let pipeline = adb.shell(.line("dumpsys window | grep mCurrentFocus"))
+```
 
 ``AdbIntent`` renders every part as an option (`-p` for its package), so `am` never fills in a launcher
 action or category on its own; ``AdbIntent/launcher(package:)`` builds that intent explicitly. String array
@@ -61,6 +68,7 @@ named.
 - ``AdbSocket``
 - ``AdbCompression``
 - ``AdbSyncPartition``
+- ``AdbShellCommand``
 - ``AdbShellPTY``
 - ``AdbWaitState``
 - ``AdbWaitTransport``

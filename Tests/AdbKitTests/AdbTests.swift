@@ -167,7 +167,7 @@ struct AdbTests {
             Self.adb().install(path: "a.apk", replace: true).uninstall(package: "com.example.app").command().arguments == [
                 "uninstall", "com.example.app",
             ])
-        #expect(Self.adb().shell("ls").devices().command().arguments == ["devices"])
+        #expect(Self.adb().shell(.line("ls")).devices().command().arguments == ["devices"])
     }
 
     @Test("Small coordinates render as plain decimals")

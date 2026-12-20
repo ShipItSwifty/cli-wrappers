@@ -171,8 +171,12 @@ public struct Adb: RunnableCommandFamily {
     /// Sets raw arguments placed after the selected operation's own, replacing earlier ones, for a
     /// flag this wrapper does not model. Selecting another operation drops them.
     ///
-    /// The arguments are passed to `adb` verbatim; after a typed `shell` operation, quote them for
-    /// the device shell yourself.
+    /// The arguments are passed to `adb` verbatim. After an operation that runs through `adb shell`
+    /// (``shell(_:escapeCharacter:noStdin:pty:disableExitCodes:)`` and the `am…`, `pm…`,
+    /// `settings…`, `input…`, `wm…`, and `cmd…` helpers), the device shell reads them unquoted:
+    /// quote any value with spaces or shell metacharacters yourself, or select the whole command
+    /// with ``shell(_:escapeCharacter:noStdin:pty:disableExitCodes:)`` and
+    /// ``AdbShellCommand/arguments(_:)``.
     public func trailingArguments(_ arguments: [String]) -> Self {
         modified(self) { $0.spec.trailingArguments = arguments }
     }
@@ -403,23 +407,28 @@ public struct Adb: RunnableCommandFamily {
 
     // MARK: - Shell
 
-    /// `adb shell [-e <escape>] [-n] [-T | -t | -tt] [-x] <command>` — Execute a free-form shell
-    /// command on the device.
+    /// `adb shell [-e <escape>] [-n] [-T | -t | -tt] [-x] [<command>]` — Execute a shell command on
+    /// the device.
     ///
-    /// Prefer the typed helpers (`amStartActivity`, `pmGrantPermission`, etc.)
-    /// when one fits; this method exists as an escape hatch for commands that
-    /// are not yet modelled. The command is passed verbatim to the on-device
-    /// shell, which will tokenise on whitespace and metacharacters.
+    /// Prefer the typed helpers (`amStartActivity`, `pmGrantPermission`, etc.) when one fits; this
+    /// method is the escape hatch for commands that are not modelled. Pass
+    /// ``AdbShellCommand/arguments(_:)`` to have each argument quoted for the device shell, or
+    /// ``AdbShellCommand/line(_:)`` to send a command line the device shell interprets as written.
+    ///
+    /// ```swift
+    /// let clear = adb.shell(.arguments(["pm", "clear", "com.example.app"]))
+    /// let pipeline = adb.shell(.line("dumpsys window | grep mCurrentFocus"))
+    /// ```
     ///
     /// - Parameters:
-    ///   - command: The command line to run on the device.
+    ///   - command: The command to run on the device.
     ///   - escapeCharacter: Pass `-e` with the escape character for an interactive session, or
     ///     `"none"`; `nil` leaves `adb`'s default, `~`.
     ///   - noStdin: Pass `-n` so the remote command does not read stdin.
     ///   - pty: Pass `-T`, `-t`, or `-tt` to control pseudo-terminal allocation.
     ///   - disableExitCodes: Pass `-x` to disable remote exit codes and stdout/stderr separation.
     public func shell(
-        _ command: String,
+        _ command: AdbShellCommand,
         escapeCharacter: String? = nil,
         noStdin: Bool = false,
         pty: AdbShellPTY? = nil,
@@ -430,7 +439,7 @@ public struct Adb: RunnableCommandFamily {
         args.flag("-n", noStdin)
         args.append(contentsOf: pty.map { [$0.rawValue] } ?? [])
         args.flag("-x", disableExitCodes)
-        args.append(command)
+        args.append(contentsOf: command.arguments)
         return operation(args.arguments)
     }
 
