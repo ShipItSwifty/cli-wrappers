@@ -1,6 +1,6 @@
 # Contributing
 
-1. Branch from `main` with a short descriptive name (`fix/simctl-boot-timeout`, `feat/bazel-coverage`).
+1. Branch from `main` with a short descriptive name (`feature/simctl-boot-timeout`, `feature/bazel-coverage`).
 2. Keep a pull request to one concern. Read [`AGENTS.md`](AGENTS.md) for the layout and rules.
 3. Before pushing:
 

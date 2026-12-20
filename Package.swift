@@ -4,13 +4,14 @@ import PackageDescription
 
 let swiftyShell: Target.Dependency = .product(name: "SwiftyShell", package: "SwiftyShell")
 
-/// One library per wrapped command-line tool. Every wrapper depends only on SwiftyShell and the
-/// internal `WrapperSupport` target, so a client imports exactly the tools it drives.
+/// One library per wrapped command-line tool. Every wrapper depends on SwiftyShell and the internal
+/// `WrapperSupport` target, and the tools that run through `xcrun` also depend on `XcrunKit`, so a
+/// client imports exactly the tools it drives.
 let wrappers: [(name: String, dependencies: [Target.Dependency])] = [
     // Apple
     ("XcodeBuildKit", []),
     ("XcrunKit", []),
-    // LLVMCovKit and DeviceCtlKit take the `XcrunLauncher` that XcrunKit declares.
+    // Every wrapper that lists XcrunKit below takes the `XcrunLauncher` that XcrunKit declares.
     ("LLVMCovKit", ["XcrunKit"]),
     ("LLVMProfdataKit", ["XcrunKit"]),
     ("LLDBDAPKit", ["XcrunKit"]),
