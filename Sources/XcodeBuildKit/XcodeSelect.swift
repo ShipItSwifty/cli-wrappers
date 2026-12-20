@@ -12,7 +12,7 @@ public struct XcodeSelect: RunnableCommandFamily {
     /// Creates a `xcode-select` command family bound to a shell context.
     ///
     /// - Parameter executablePath: The executable to run, resolved through `PATH` when it has no slash.
-    public init(context: ShellContext = .init(), executablePath: String = "xcode-select") {
+    public init(context: ShellContext = ShellContext(), executablePath: String = "xcode-select") {
         self.spec = CommandSpec(executable: executablePath, context: context)
     }
 
@@ -46,12 +46,33 @@ public struct XcodeSelect: RunnableCommandFamily {
         operation(["--switch", path])
     }
 
-    /// Builds the raw `xcode-select` command.
+    /// Uses `xcode-select --version` to print the tool's version.
+    public func version() -> Self {
+        operation(["--version"])
+    }
+
+    /// **Mutating**: Uses `xcode-select --reset` to return to the default developer directory.
+    public func reset() -> Self {
+        operation(["--reset"])
+    }
+
+    /// Selects an operation this wrapper does not model. `arguments` replace the current operation.
+    public func custom(_ arguments: [String]) -> Self {
+        operation(arguments)
+    }
+
+    /// Sets raw arguments placed after the selected operation's own, replacing earlier ones, for a
+    /// flag this wrapper does not model. Selecting another operation drops them.
+    public func trailingArguments(_ arguments: [String]) -> Self {
+        modified(self) { $0.spec.trailingArguments = arguments }
+    }
+
+    /// Builds the raw `xcode-select` command. Pure: launches nothing.
     public func command() -> Command {
         spec.command()
     }
 
     private func operation(_ values: [String]) -> Self {
-        modified(self) { $0.spec.arguments = values }
+        modified(self) { $0.spec.select(values) }
     }
 }

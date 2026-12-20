@@ -1,46 +1,128 @@
+import SwiftyShell
 import Testing
 
 @testable import SDKManagerKit
 
 @Suite("SDKManager")
 struct SDKManagerTests {
-    @Test("Options follow the operation")
-    func operations() {
-        let manager = SDKManager(executablePath: "sdkmanager")
-        #expect(
-            manager.install(["platform-tools", "emulator"]).sdkRoot("/sdk").command().arguments == [
-                "platform-tools", "emulator", "--sdk_root=/sdk",
-            ])
-        #expect(manager.list(installedOnly: true).command().arguments == ["--list_installed"])
-        #expect(manager.uninstall(["emulator"]).command().arguments == ["--uninstall", "emulator"])
-        #expect(manager.licenses().channel(0).command().arguments == ["--licenses", "--channel=0"])
+    private static func manager() -> SDKManager {
+        SDKManager(context: ShellContext(environment: [:]), executablePath: "sdkmanager")
     }
+
+    // MARK: - Executable
+
+    @Test("The bare default resolves cmdline-tools/latest before the legacy tools directory, then PATH")
+    func executableResolution() {
+        let both: (String) -> Bool = {
+            ["/sdk/cmdline-tools/latest/bin/sdkmanager", "/sdk/tools/bin/sdkmanager"].contains($0)
+        }
+        let legacy: (String) -> Bool = { $0 == "/sdk/tools/bin/sdkmanager" }
+        #expect(
+            SDKManager.resolveExecutable(environment: ["ANDROID_HOME": "/sdk"], fileExists: both)
+                == "/sdk/cmdline-tools/latest/bin/sdkmanager")
+        #expect(
+            SDKManager.resolveExecutable(environment: ["ANDROID_SDK_ROOT": "/sdk"], fileExists: legacy)
+                == "/sdk/tools/bin/sdkmanager")
+        #expect(SDKManager.resolveExecutable(environment: [:], fileExists: both) == "sdkmanager")
+    }
+
+    @Test("An explicit executable path is used unchanged")
+    func explicitExecutable() {
+        let exists: (String) -> Bool = { _ in true }
+        #expect(
+            SDKManager.resolveExecutable("/opt/sdkmanager", environment: ["ANDROID_HOME": "/sdk"], fileExists: exists)
+                == "/opt/sdkmanager")
+        let context = ShellContext(environment: ["ANDROID_HOME": "/sdk"])
+        #expect(SDKManager(context: context, executablePath: "/opt/sdkmanager").version().command().executableName == "/opt/sdkmanager")
+        #expect(Self.manager().version().command().executableName == "sdkmanager")
+    }
+
+    // MARK: - Operations
 
     @Test(
         "Every operation emits its full argv",
         arguments: [
             ({ @Sendable in $0.list() }, ["--list"]),
-            ({ @Sendable in $0.updateAll() }, ["--update"]),
-            ({ @Sendable in $0.version() }, ["--version"]),
-            ({ @Sendable in $0.install(["a;b"]).includeObsolete() }, ["a;b", "--include_obsolete"]),
+            ({ @Sendable in $0.list(installedOnly: true) }, ["--list_installed"]),
+            ({ @Sendable in $0.list(includeObsolete: true) }, ["--list", "--include_obsolete"]),
+            ({ @Sendable in $0.install(["platform-tools", "emulator"]) }, ["platform-tools", "emulator"]),
             (
-                { @Sendable in $0.list().sdkRoot("/sdk").channel(3) },
-                ["--list", "--sdk_root=/sdk", "--channel=3"]
+                { @Sendable in $0.install(["system-images;android-35;google_apis;arm64-v8a"], packageFiles: ["a.txt", "my list.txt"]) },
+                ["--package_file=a.txt", "--package_file=my list.txt", "system-images;android-35;google_apis;arm64-v8a"]
             ),
+            ({ @Sendable in $0.install([]) }, []),
+            ({ @Sendable in $0.uninstall(["emulator"]) }, ["--uninstall", "emulator"]),
+            (
+                { @Sendable in $0.uninstall(["emulator"], packageFiles: ["old.txt"]) },
+                ["--uninstall", "--package_file=old.txt", "emulator"]
+            ),
+            ({ @Sendable in $0.updateAll() }, ["--update"]),
+            ({ @Sendable in $0.updateAll(includeObsolete: true) }, ["--update", "--include_obsolete"]),
+            ({ @Sendable in $0.licenses() }, ["--licenses"]),
+            ({ @Sendable in $0.version() }, ["--version"]),
         ] as [(@Sendable (SDKManager) -> SDKManager, [String])]
     )
     func operations(build: @Sendable (SDKManager) -> SDKManager, expected: [String]) {
-        #expect(build(SDKManager(context: .init(environment: [:]), executablePath: "sdkmanager")).command().arguments == expected)
+        let command = build(Self.manager()).command()
+        #expect(command.executableName == "sdkmanager")
+        #expect(command.arguments == expected)
     }
 
-    @Test("Options set before the operation still follow it")
-    func optionsFollowOperation() {
-        let command = SDKManager(executablePath: "sdkmanager").sdkRoot("/sdk").uninstall(["emulator"]).command()
-        #expect(command.arguments == ["--uninstall", "emulator", "--sdk_root=/sdk"])
+    @Test("Selecting another operation drops the previous one and its trailing arguments")
+    func operationsReplace() {
+        #expect(Self.manager().install(["emulator"]).list().command().arguments == ["--list"])
+        #expect(Self.manager().list().trailingArguments(["--verbose"]).licenses().command().arguments == ["--licenses"])
     }
 
-    @Test("Executable path is honoured")
-    func executablePath() {
-        #expect(SDKManager(executablePath: "/opt/sdkmanager").version().command().executableName == "/opt/sdkmanager")
+    // MARK: - Options
+
+    @Test("Common options render before the operation and persist in either call order")
+    func optionsPersist() {
+        #expect(
+            Self.manager().sdkRoot("/sdk").channel(.canary).install(["emulator"]).command().arguments == [
+                "--sdk_root=/sdk", "--channel=3", "emulator",
+            ])
+        #expect(
+            Self.manager().uninstall(["emulator"]).sdkRoot("/my sdk").command().arguments == [
+                "--sdk_root=/my sdk", "--uninstall", "emulator",
+            ])
+        #expect(Self.manager().channel(.beta).list().licenses().command().arguments == ["--channel=1", "--licenses"])
+        #expect(Self.manager().sdkRoot("/sdk").custom(["--list"]).command().arguments == ["--sdk_root=/sdk", "--list"])
+    }
+
+    @Test("version takes no common options; a later operation gets them back")
+    func versionTakesNoOptions() {
+        #expect(Self.manager().sdkRoot("/sdk").channel(.stable).version().command().arguments == ["--version"])
+        #expect(Self.manager().version().sdkRoot("/sdk").command().arguments == ["--version"])
+        #expect(Self.manager().sdkRoot("/sdk").version().list().command().arguments == ["--sdk_root=/sdk", "--list"])
+    }
+
+    @Test("Setters are idempotent and nil removes the option")
+    func settersTwice() {
+        #expect(Self.manager().sdkRoot("/a").sdkRoot("/b").list().command().arguments == ["--sdk_root=/b", "--list"])
+        #expect(Self.manager().sdkRoot("/a").sdkRoot(nil).list().command().arguments == ["--list"])
+        #expect(Self.manager().channel(.dev).channel(.dev).list().command().arguments == ["--channel=2", "--list"])
+        #expect(Self.manager().channel(.dev).channel(nil).list().command().arguments == ["--list"])
+    }
+
+    @Test("Channels carry the ids sdkmanager documents")
+    func channels() {
+        #expect(SDKManagerChannel.stable.rawValue == 0)
+        #expect(SDKManagerChannel.beta.rawValue == 1)
+        #expect(SDKManagerChannel.dev.rawValue == 2)
+        #expect(SDKManagerChannel.canary.rawValue == 3)
+        #expect(SDKManagerChannel(4) == SDKManagerChannel(4))
+    }
+
+    // MARK: - Escape hatches
+
+    @Test("custom selects an unmodelled operation; trailingArguments follow and replace")
+    func escapeHatches() {
+        #expect(Self.manager().custom(["--list", "--verbose"]).command().arguments == ["--list", "--verbose"])
+        #expect(Self.manager().custom([]).command().arguments.isEmpty)
+        #expect(Self.manager().list().trailingArguments(["--no_https"]).command().arguments == ["--list", "--no_https"])
+        #expect(
+            Self.manager().list().trailingArguments(["-a"]).trailingArguments(["-b"]).command().arguments == ["--list", "-b"])
+        #expect(Self.manager().list().trailingArguments([]).command().arguments == ["--list"])
     }
 }

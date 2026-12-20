@@ -1,273 +1,501 @@
+import SwiftyShell
 import Testing
+import XcrunKit
 
 @testable import DeviceCtlKit
 
-/// The argv after `xcrun devicectl`.
-private func argv(_ ctl: DeviceCtl) -> [String] {
-    Array(ctl.command().arguments.dropFirst())
+/// A hermetic `devicectl` that runs the tool directly, so `arguments` start at the subcommand.
+private func devicectl() -> DeviceCtl {
+    DeviceCtl(context: ShellContext(environment: [:]), launcher: .direct(path: "devicectl"))
 }
+
+typealias DeviceCtlBuilder = @Sendable (DeviceCtl) -> DeviceCtl
 
 @Suite("DeviceCtl core")
 struct DeviceCtlTests {
-    @Test("Runs through xcrun and appends global options after the operation")
-    func listDevicesWithJSONOutput() {
-        let command = DeviceCtl().listDevices().jsonOutput().deviceTimeout(seconds: 20).command()
+    @Test("The default launcher runs devicectl through xcrun")
+    func xcrunLauncher() {
+        let command = DeviceCtl(context: ShellContext(environment: [:])).listDevices().command()
         #expect(command.executableName == "xcrun")
-        #expect(command.arguments == ["devicectl", "list", "devices", "--json-output", "-", "--timeout", "20"])
+        #expect(command.arguments == ["devicectl", "list", "devices"])
+        let custom = DeviceCtl(context: ShellContext(environment: [:]), launcher: .xcrun(path: "/usr/bin/xcrun")).listPlugins().command()
+        #expect(custom.executableName == "/usr/bin/xcrun")
+        #expect(custom.arguments == ["devicectl", "list", "plugins"])
     }
 
-    @Test("Every global option renders after the operation")
-    func globalOptions() {
-        let arguments = argv(
-            DeviceCtl().details(device: "D").jsonOutput("/tmp/o.json").deviceTimeout(seconds: 5).quiet().verbose()
-                .omitDeprecatedFieldsInJSON().logOutput("/tmp/l.log"))
+    @Test("The direct launcher runs the devicectl executable with no prefix")
+    func directLauncher() {
+        let command = DeviceCtl(context: ShellContext(environment: [:]), launcher: .direct(path: "/opt/devicectl")).listDevices().command()
+        #expect(command.executableName == "/opt/devicectl")
+        #expect(command.arguments == ["list", "devices"])
+        #expect(devicectl().command().arguments.isEmpty)
+    }
+
+    @Test("Output options render after the operation's options and before its positionals")
+    func outputOptionPlacement() {
+        let arguments = devicectl()
+            .jsonOutput("/tmp/o.json").deviceTimeout(seconds: 5).quiet().verbose().omitDeprecatedFieldsInJSON().logOutput("/tmp/l.log")
+            .install(path: "A.app", device: "D", columns: DeviceCtlColumnOptions(columns: ["*"]))
+            .command().arguments
         #expect(
             arguments == [
-                "device", "info", "details", "--device", "D", "--json-output", "/tmp/o.json", "--timeout", "5", "--quiet", "--verbose",
-                "--omit-deprecated-fields-in-json", "--log-output", "/tmp/l.log",
+                "device", "install", "app", "--device", "D", "--columns", "*", "--json-output", "/tmp/o.json", "--timeout", "5",
+                "--quiet", "--verbose", "--omit-deprecated-fields-in-json", "--log-output", "/tmp/l.log", "--", "A.app",
             ])
     }
 
-    @Test("Launch keeps options before the bundle id and ends them with -- before app arguments")
+    @Test("Output options persist across an operation change, in either call order")
+    func outputOptionsPersist() {
+        let expected = ["list", "devices", "--json-output", "-", "--timeout", "20"]
+        #expect(devicectl().jsonOutput().deviceTimeout(seconds: 20).details(device: "D").listDevices().command().arguments == expected)
+        #expect(devicectl().details(device: "D").jsonOutput().listDevices().deviceTimeout(seconds: 20).command().arguments == expected)
+        #expect(devicectl().jsonOutput().custom(["list", "devices"]).command().arguments == ["list", "devices", "--json-output", "-"])
+    }
+
+    @Test("Each setter called twice renders once, with its last value")
+    func idempotentSetters() {
+        let arguments = devicectl().listPlugins()
+            .jsonOutput("/a.json").jsonOutput("/b.json")
+            .deviceTimeout(seconds: 1).deviceTimeout(seconds: 2)
+            .quiet().quiet()
+            .verbose().verbose()
+            .omitDeprecatedFieldsInJSON().omitDeprecatedFieldsInJSON()
+            .logOutput("/a.log").logOutput("/b.log")
+            .command().arguments
+        #expect(
+            arguments == [
+                "list", "plugins", "--json-output", "/b.json", "--timeout", "2", "--quiet", "--verbose",
+                "--omit-deprecated-fields-in-json", "--log-output", "/b.log",
+            ])
+    }
+
+    @Test("Setters remove their option with nil or false")
+    func settersRemove() {
+        let arguments = devicectl().listPlugins()
+            .jsonOutput().jsonOutput(nil)
+            .deviceTimeout(seconds: 1).deviceTimeout(seconds: nil)
+            .quiet().quiet(false)
+            .verbose().verbose(false)
+            .omitDeprecatedFieldsInJSON().omitDeprecatedFieldsInJSON(false)
+            .logOutput("/a.log").logOutput(nil)
+            .command().arguments
+        #expect(arguments == ["list", "plugins"])
+    }
+
+    @Test("Launch keeps every option before a -- that precedes the bundle id and app arguments")
     func launchOrdering() {
-        let arguments = DeviceCtl()
+        let arguments = devicectl()
             .launch(
-                bundleID: "com.example", device: "D", terminateExisting: true, environment: ["B": "2", "A": "1"], arguments: ["-flag"]
+                bundleID: "com.example.app", device: "D", terminateExisting: true, environment: ["B": "2", "A": "1"],
+                arguments: ["-v", "--timeout", "x"]
             )
             .jsonOutput("/tmp/out.json")
-            .command()
-            .arguments
+            .trailingArguments(["--future-flag"])
+            .command().arguments
         #expect(
             arguments == [
-                "devicectl", "device", "process", "launch", "--device", "D", "--terminate-existing",
-                "--environment-variables", #"{"A":"1","B":"2"}"#, "--json-output", "/tmp/out.json", "--", "com.example", "-flag",
+                "device", "process", "launch", "--device", "D", "--terminate-existing", "--environment-variables", #"{"A":"1","B":"2"}"#,
+                "--json-output", "/tmp/out.json", "--future-flag", "--", "com.example.app", "-v", "--timeout", "x",
             ])
-    }
-
-    @Test("Launch without app arguments needs no terminator")
-    func launchWithoutArguments() {
-        #expect(
-            argv(DeviceCtl().launch(bundleID: "com.example", device: "D"))
-                == ["device", "process", "launch", "--device", "D", "com.example"])
     }
 
     @Test("Launch renders every option")
     func launchAllOptions() {
-        let ctl = DeviceCtl().launch(
-            bundleID: "com.example", device: "D", terminateExisting: true, console: true, startStopped: true,
-            environment: ["K": "V"], payloadURL: "app://x",
-            options: .init(
-                user: "501", workingDirectory: "/tmp", architecture: "arm64", activate: false, display: "DISP",
-                launchPersistentIdentifier: "AAAA"),
-            arguments: ["--verbose", "x"])
+        let options = DeviceCtlLaunchOptions(
+            user: "501", workingDirectory: "/tmp", architecture: "arm64", activate: false, display: "DISP",
+            launchPersistentIdentifier: "AAAA", sanitizer: .tsan, ubsanEnabled: true,
+            backgroundContentFetchingEnabled: true)
+        let arguments = devicectl()
+            .launch(
+                bundleID: "com.example.app", device: "D", terminateExisting: true, console: true, startStopped: true,
+                environment: ["K": "V"], payloadURL: "exampleapp://x", options: options, arguments: ["--verbose", "two words"]
+            )
+            .command().arguments
         #expect(
-            argv(ctl) == [
+            arguments == [
                 "device", "process", "launch", "--device", "D", "--user", "501", "--working-directory", "/tmp", "--arch", "arm64",
-                "--no-activate", "--display", "DISP", "--launch-persistent-identifier", "AAAA", "--terminate-existing", "--console",
-                "--start-stopped", "--environment-variables", #"{"K":"V"}"#, "--payload-url", "app://x", "--", "com.example",
-                "--verbose", "x",
+                "--no-activate", "--display", "DISP", "--launch-persistent-identifier", "AAAA", "--tsan-enabled", "--ubsan-enabled",
+                "--background-content-fetching-enabled", "--terminate-existing", "--console",
+                "--start-stopped", "--environment-variables", #"{"K":"V"}"#, "--payload-url", "exampleapp://x", "--", "com.example.app",
+                "--verbose", "two words",
             ])
     }
 
-    @Test("Selecting a new operation drops the previous launch positionals and terminator")
-    func operationResetsTrailing() {
-        let arguments = DeviceCtl().launch(bundleID: "b", device: "D", arguments: ["-v"]).listDevices().command().arguments
-        #expect(arguments == ["devicectl", "list", "devices"])
+    @Test("Selecting another operation drops the previous positionals and trailing arguments")
+    func operationReplacement() {
+        #expect(
+            devicectl().launch(bundleID: "com.example.app", device: "D", arguments: ["-v"]).listDevices().command().arguments == [
+                "list", "devices",
+            ])
+        #expect(
+            devicectl().install(path: "A.app", device: "D").trailingArguments(["--x"]).details(device: "E").command().arguments == [
+                "device", "info", "details", "--device", "E",
+            ])
     }
 
-    @Test("A raw subcommand is passed through")
-    func customOperation() {
+    @Test("Custom passes its arguments as given, with no separator, and keeps the output options")
+    func custom() {
         #expect(
-            argv(DeviceCtl().custom(["device", "future", "--device", "D"]).quiet()) == ["device", "future", "--device", "D", "--quiet"])
+            devicectl().custom(["device", "future", "--device", "D", "positional"]).quiet().command().arguments == [
+                "device", "future", "--device", "D", "positional", "--quiet",
+            ])
+        #expect(
+            devicectl().launch(bundleID: "b", device: "D", arguments: ["-v"]).custom(["list", "x"]).command().arguments == ["list", "x"])
+        #expect(devicectl().custom([]).command().arguments.isEmpty)
+        #expect(devicectl().custom(["list"]).trailingArguments(["devices"]).command().arguments == ["list", "devices"])
+    }
+
+    @Test("Trailing arguments go before the separator and a second call replaces the first")
+    func trailingArguments() {
+        #expect(
+            devicectl().uninstall(bundleID: "com.example.app", device: "D").trailingArguments(["--a"]).trailingArguments(["--b", "1"])
+                .command().arguments == ["device", "uninstall", "app", "--device", "D", "--b", "1", "--", "com.example.app"])
+        #expect(
+            devicectl().details(device: "D").trailingArguments(["--x"]).command().arguments == [
+                "device", "info", "details", "--device", "D", "--x",
+            ])
+        #expect(
+            devicectl().details(device: "D").trailingArguments([]).command().arguments == ["device", "info", "details", "--device", "D"])
+    }
+
+    @Test("Positionals with spaces or a leading dash stay positionals")
+    func awkwardPositionals() {
+        #expect(
+            devicectl().install(path: "-odd.app", device: "my device").command().arguments == [
+                "device", "install", "app", "--device", "my device", "--", "-odd.app",
+            ])
+        #expect(
+            devicectl().uninstall(bundleID: "-com.example.app", device: "D").command().arguments == [
+                "device", "uninstall", "app", "--device", "D", "--", "-com.example.app",
+            ])
+        #expect(
+            devicectl().simulateLocationScenario("City Run", device: "D").command().arguments == [
+                "device", "simulate", "location", "scenario", "--device", "D", "--", "City Run",
+            ])
+    }
+
+    @Test("Empty lists add nothing, and empty positionals add no separator")
+    func emptyLists() {
+        #expect(
+            devicectl().launch(bundleID: "com.example.app", device: "D", environment: [:], arguments: []).command().arguments == [
+                "device", "process", "launch", "--device", "D", "--", "com.example.app",
+            ])
+        #expect(devicectl().installProfiles([], device: "D").command().arguments == ["device", "profile", "install", "--device", "D"])
+        #expect(devicectl().postNotifications([], device: "D").command().arguments == ["device", "notification", "post", "--device", "D"])
+        #expect(devicectl().manageDDIsUpdate(sourceDirectories: []).command().arguments == ["manage", "ddis", "update"])
     }
 }
 
 @Suite("DeviceCtl device info")
 struct DeviceCtlInfoTests {
-    @Test("Info readers emit the documented grammar")
-    func readers() {
-        #expect(argv(DeviceCtl().details(device: "D")) == ["device", "info", "details", "--device", "D"])
-        #expect(argv(DeviceCtl().processes(device: "D")) == ["device", "info", "processes", "--device", "D"])
-        #expect(argv(DeviceCtl().displays(device: "D")) == ["device", "info", "displays", "--device", "D"])
-        #expect(argv(DeviceCtl().displays(device: "D", stream: true)) == ["device", "info", "displays", "--device", "D", "--stream"])
-        #expect(argv(DeviceCtl().appearanceInfo(device: "D")) == ["device", "info", "appearance", "--device", "D"])
-        #expect(argv(DeviceCtl().audioInfo(device: "D")) == ["device", "info", "audio", "--device", "D"])
-        #expect(argv(DeviceCtl().authListing(device: "D")) == ["device", "info", "authListing", "--device", "D"])
-        #expect(argv(DeviceCtl().lockState(device: "D")) == ["device", "info", "lockState", "--device", "D"])
-        #expect(argv(DeviceCtl().mountpoint(device: "D")) == ["device", "info", "mountpoint", "--device", "D"])
-        #expect(argv(DeviceCtl().standbyInfo(device: "D")) == ["device", "info", "standby", "--device", "D"])
-        #expect(argv(DeviceCtl().voiceOverInfo(device: "D")) == ["device", "info", "voiceover", "--device", "D"])
-        #expect(argv(DeviceCtl().appResizeInfo(device: "D")) == ["device", "info", "appResize", "--device", "D"])
+    @Test(
+        "Every device info operation emits its full argv",
+        arguments: [
+            ({ @Sendable in $0.details(device: "D") }, ["device", "info", "details", "--device", "D"]),
+            ({ @Sendable in $0.processes(device: "D") }, ["device", "info", "processes", "--device", "D"]),
+            ({ @Sendable in $0.displays(device: "D") }, ["device", "info", "displays", "--device", "D"]),
+            ({ @Sendable in $0.displays(device: "D", stream: true) }, ["device", "info", "displays", "--device", "D", "--stream"]),
+            ({ @Sendable in $0.appearanceInfo(device: "D") }, ["device", "info", "appearance", "--device", "D"]),
+            ({ @Sendable in $0.audioInfo(device: "D") }, ["device", "info", "audio", "--device", "D"]),
+            ({ @Sendable in $0.authListing(device: "D") }, ["device", "info", "authListing", "--device", "D"]),
+            ({ @Sendable in $0.lockState(device: "D") }, ["device", "info", "lockState", "--device", "D"]),
+            ({ @Sendable in $0.mountpoint(device: "D") }, ["device", "info", "mountpoint", "--device", "D"]),
+            ({ @Sendable in $0.standbyInfo(device: "D") }, ["device", "info", "standby", "--device", "D"]),
+            ({ @Sendable in $0.voiceOverInfo(device: "D") }, ["device", "info", "voiceover", "--device", "D"]),
+            ({ @Sendable in $0.appResizeInfo(device: "D") }, ["device", "info", "appResize", "--device", "D"]),
+            ({ @Sendable in $0.ddiServices(device: "D") }, ["device", "info", "ddiServices", "--device", "D"]),
+            (
+                { @Sendable in $0.ddiServices(device: "D", autoMountDDIs: false) },
+                ["device", "info", "ddiServices", "--device", "D", "--no-auto-mount-ddis"]
+            ),
+            (
+                { @Sendable in $0.ddiServices(device: "D", autoMountDDIs: true) },
+                ["device", "info", "ddiServices", "--device", "D", "--auto-mount-ddis"]
+            ),
+            ({ @Sendable in $0.apps(device: "D") }, ["device", "info", "apps", "--device", "D"]),
+            (
+                { @Sendable in $0.apps(device: "D", bundleID: "com.example.app") },
+                ["device", "info", "apps", "--device", "D", "--bundle-id", "com.example.app"]
+            ),
+            (
+                { @Sendable in $0.files(device: "D", domain: .appData(bundleID: "com.example.app")) },
+                ["device", "info", "files", "--device", "D", "--domain-type", "appDataContainer", "--domain-identifier", "com.example.app"]
+            ),
+            (
+                { @Sendable in
+                    $0.files(
+                        device: "D", domain: .crashLogs, username: "mobile", subdirectory: "Retired", recurse: false,
+                        filter: DeviceCtlFilterOptions(search: "ips"))
+                },
+                [
+                    "device", "info", "files", "--device", "D", "--domain-type", "systemCrashLogs", "--username", "mobile",
+                    "--subdirectory",
+                    "Retired", "--no-recurse", "--search", "ips",
+                ]
+            ),
+            (
+                { @Sendable in $0.appIcon(device: "D", app: .bundleID("com.example.app")) },
+                ["device", "info", "appIcon", "--device", "D", "--app-bundle-id", "com.example.app"]
+            ),
+            (
+                { @Sendable in
+                    $0.appIcon(
+                        device: "D", app: .path("/Applications/ExampleApp.app"), allowPlaceholder: false, width: 60, height: 60.5,
+                        scale: 0.00001, destination: "/i.png")
+                },
+                [
+                    "device", "info", "appIcon", "--device", "D", "--app-path", "/Applications/ExampleApp.app", "--allow-placeholder",
+                    "false",
+                    "--width", "60.0", "--height", "60.5", "--scale", "0.00001", "--destination", "/i.png",
+                ]
+            ),
+        ] as [(DeviceCtlBuilder, [String])]
+    )
+    func operations(build: DeviceCtlBuilder, expected: [String]) {
+        #expect(build(devicectl()).command().arguments == expected)
     }
 
     @Test("Apps renders its filters, bundle id, and table options")
-    func apps() {
-        #expect(argv(DeviceCtl().apps(device: "D", bundleID: "b")) == ["device", "info", "apps", "--device", "D", "--bundle-id", "b"])
-        let ctl = DeviceCtl().apps(
-            device: "D", bundleID: "b",
-            options: .init(
-                includeAppClips: true, includeRemovableApps: false, includeDefaultApps: true, requireContainerAccess: true,
-                includeAppGroupIdentifiers: true, includeContainerPaths: true, includeAllApps: true),
-            filter: .init(
-                search: "jot", filter: "name CONTAINS 'x'", sortBy: "Name",
-                columns: .init(columns: ["a", "b"], hideDefaultColumns: true, hideHeaders: true)))
+    func appsWithEveryOption() {
+        let arguments = devicectl()
+            .apps(
+                device: "D", bundleID: "com.example.app",
+                options: DeviceCtlAppListOptions(
+                    includeAppClips: true, includeRemovableApps: false, includeDefaultApps: true, requireContainerAccess: true,
+                    includeAppGroupIdentifiers: true, includeContainerPaths: true, includeAllApps: true),
+                filter: DeviceCtlFilterOptions(
+                    search: "jot", filter: "name CONTAINS 'x'", sortBy: "Name",
+                    columns: DeviceCtlColumnOptions(columns: ["a", "b"], hideDefaultColumns: true, hideHeaders: true))
+            )
+            .command().arguments
         #expect(
-            argv(ctl) == [
+            arguments == [
                 "device", "info", "apps", "--device", "D", "--include-app-clips", "--no-include-removable-apps", "--include-default-apps",
                 "--require-container-access", "--include-app-group-identifiers", "--include-container-paths", "--include-all-apps",
-                "--bundle-id", "b", "--search", "jot", "--filter", "name CONTAINS 'x'", "--sort-by", "Name", "--columns", "a", "--columns",
-                "b", "--hide-default-columns", "--hide-headers",
+                "--bundle-id", "com.example.app", "--search", "jot", "--filter", "name CONTAINS 'x'", "--sort-by", "Name", "--columns", "a",
+                "--columns", "b", "--hide-default-columns", "--hide-headers",
             ])
-    }
-
-    @Test("Files carry a domain and optional scoping")
-    func files() {
-        #expect(
-            argv(DeviceCtl().files(device: "D", domain: .appData(bundleID: "com.x")))
-                == ["device", "info", "files", "--device", "D", "--domain-type", "appDataContainer", "--domain-identifier", "com.x"])
-        #expect(
-            argv(
-                DeviceCtl().files(
-                    device: "D", domain: .crashLogs, username: "mobile", subdirectory: "Retired", recurse: false,
-                    filter: .init(search: "ips")))
-                == [
-                    "device", "info", "files", "--device", "D", "--domain-type", "systemCrashLogs", "--username", "mobile",
-                    "--subdirectory", "Retired", "--no-recurse", "--search", "ips",
-                ])
-    }
-
-    @Test("App icon renders every parameter")
-    func appIcon() {
-        #expect(
-            argv(
-                DeviceCtl().appIcon(
-                    device: "D", bundleID: "b", allowPlaceholder: true, width: 60, height: 60, scale: 2, destination: "/i.png"))
-                == [
-                    "device", "info", "appIcon", "--device", "D", "--app-bundle-id", "b", "--allow-placeholder", "true", "--width", "60.0",
-                    "--height", "60.0", "--scale", "2.0", "--destination", "/i.png",
-                ])
-        #expect(
-            argv(DeviceCtl().appIcon(device: "D", appPath: "/a.app"))
-                == ["device", "info", "appIcon", "--device", "D", "--app-path", "/a.app"])
-    }
-
-    @Test("DDI services toggles auto-mounting")
-    func ddiServices() {
-        #expect(argv(DeviceCtl().ddiServices(device: "D")) == ["device", "info", "ddiServices", "--device", "D"])
-        #expect(
-            argv(DeviceCtl().ddiServices(device: "D", autoMountDDIs: false))
-                == ["device", "info", "ddiServices", "--device", "D", "--no-auto-mount-ddis"])
     }
 }
 
 @Suite("DeviceCtl apps and processes")
 struct DeviceCtlAppTests {
-    @Test("Install and uninstall put the positional last")
-    func installUninstall() {
-        #expect(argv(DeviceCtl().install(appPath: "A.app", device: "D")) == ["device", "install", "app", "--device", "D", "A.app"])
-        #expect(
-            argv(DeviceCtl().install(appPath: "A.app", device: "D", columns: .init(columns: ["*"])).jsonOutput())
-                == ["device", "install", "app", "--device", "D", "--columns", "*", "--json-output", "-", "A.app"])
-        #expect(argv(DeviceCtl().uninstall(bundleID: "b", device: "D")) == ["device", "uninstall", "app", "--device", "D", "b"])
+    @Test(
+        "Every app and process operation emits its full argv",
+        arguments: [
+            ({ @Sendable in $0.install(path: "A.app", device: "D") }, ["device", "install", "app", "--device", "D", "--", "A.app"]),
+            (
+                { @Sendable in $0.install(path: "A.app", device: "D", columns: DeviceCtlColumnOptions(columns: ["*"], hideHeaders: true)) },
+                ["device", "install", "app", "--device", "D", "--columns", "*", "--hide-headers", "--", "A.app"]
+            ),
+            (
+                { @Sendable in $0.uninstall(bundleID: "com.example.app", device: "D") },
+                ["device", "uninstall", "app", "--device", "D", "--", "com.example.app"]
+            ),
+            (
+                { @Sendable in $0.launch(bundleID: "com.example.app", device: "D") },
+                ["device", "process", "launch", "--device", "D", "--", "com.example.app"]
+            ),
+            (
+                { @Sendable in $0.openURL("exampleapp://x", device: "D") },
+                ["device", "process", "openURL", "--device", "D", "--", "exampleapp://x"]
+            ),
+            (
+                { @Sendable in
+                    $0.openURL(
+                        "https://api.example.test", device: "D",
+                        options: DeviceCtlOpenURLOptions(activate: true, terminateExisting: true, display: "X"))
+                },
+                [
+                    "device", "process", "openURL", "--device", "D", "--activate", "--terminate-existing", "--display", "X", "--",
+                    "https://api.example.test",
+                ]
+            ),
+            (
+                { @Sendable in $0.signal(.sigusr1, pid: 42, device: "D") },
+                ["device", "process", "signal", "--device", "D", "--pid", "42", "--signal", "SIGUSR1"]
+            ),
+            ({ @Sendable in $0.terminate(pid: 7, device: "D") }, ["device", "process", "terminate", "--device", "D", "--pid", "7"]),
+            (
+                { @Sendable in $0.terminate(pid: 7, device: "D", kill: true, wait: true, waitTimeout: 10) },
+                ["device", "process", "terminate", "--device", "D", "--pid", "7", "--kill", "--wait", "--wait-timeout", "10"]
+            ),
+            ({ @Sendable in $0.suspend(pid: 7, device: "D") }, ["device", "process", "suspend", "--device", "D", "--pid", "7"]),
+            ({ @Sendable in $0.resume(pid: 7, device: "D") }, ["device", "process", "resume", "--device", "D", "--pid", "7"]),
+            (
+                { @Sendable in $0.sendMemoryWarning(pid: 7, device: "D") },
+                ["device", "process", "sendMemoryWarning", "--device", "D", "--pid", "7"]
+            ),
+            (
+                { @Sendable in $0.awaitTermination(pid: 7, device: "D") },
+                ["device", "process", "awaitTermination", "--device", "D", "--pid", "7"]
+            ),
+        ] as [(DeviceCtlBuilder, [String])]
+    )
+    func operations(build: DeviceCtlBuilder, expected: [String]) {
+        #expect(build(devicectl()).command().arguments == expected)
     }
 
-    @Test("Process control targets a pid")
-    func processControl() {
+    @Test("Signals render the names man signal lists")
+    func signals() {
+        #expect(DeviceCtlSignal.allCases.count == 31)
         #expect(
-            argv(DeviceCtl().signal("SIGKILL", pid: 42, device: "D"))
-                == ["device", "process", "signal", "--device", "D", "--pid", "42", "--signal", "SIGKILL"])
-        #expect(argv(DeviceCtl().terminate(pid: 7, device: "D")) == ["device", "process", "terminate", "--device", "D", "--pid", "7"])
-        #expect(
-            argv(DeviceCtl().terminate(pid: 7, device: "D", kill: true))
-                == ["device", "process", "terminate", "--device", "D", "--pid", "7", "--kill"])
-        #expect(argv(DeviceCtl().suspend(pid: 7, device: "D")) == ["device", "process", "suspend", "--device", "D", "--pid", "7"])
-        #expect(argv(DeviceCtl().resume(pid: 7, device: "D")) == ["device", "process", "resume", "--device", "D", "--pid", "7"])
-        #expect(
-            argv(DeviceCtl().sendMemoryWarning(pid: 7, device: "D"))
-                == ["device", "process", "sendMemoryWarning", "--device", "D", "--pid", "7"])
-        #expect(
-            argv(DeviceCtl().awaitTermination(pid: 7, device: "D"))
-                == ["device", "process", "awaitTermination", "--device", "D", "--pid", "7"])
-    }
-
-    @Test("Open URL passes the URL after its options")
-    func openURL() {
-        #expect(argv(DeviceCtl().openURL("myapp://x", device: "D")) == ["device", "process", "openURL", "--device", "D", "myapp://x"])
-        #expect(
-            argv(DeviceCtl().openURL("https://a.b", device: "D", options: .init(activate: true, terminateExisting: true, display: "X")))
-                == [
-                    "device", "process", "openURL", "--device", "D", "--activate", "--terminate-existing", "--display", "X", "https://a.b",
-                ])
+            DeviceCtlSignal.allCases.allSatisfy { @Sendable in $0.rawValue.hasPrefix("SIG") && $0.rawValue == $0.rawValue.uppercased() })
+        #expect(DeviceCtlSignal.sigterm.rawValue == "SIGTERM")
+        #expect(DeviceCtlSignal.sigkill.rawValue == "SIGKILL")
+        #expect(DeviceCtlSignal.allCases.map { "\($0)".uppercased() } == DeviceCtlSignal.allCases.map(\.rawValue))
     }
 }
 
 @Suite("DeviceCtl files and capture")
 struct DeviceCtlFileTests {
-    @Test("Copy to repeats --source and carries the domain")
-    func copyTo() {
-        #expect(
-            argv(
-                DeviceCtl().copyToDevice(
-                    sources: ["/a", "/b"], device: "D", domain: .appData(bundleID: "com.x"), destination: "Documents",
-                    options: .init(user: "mobile", removeExistingContent: true)))
-                == [
-                    "device", "copy", "to", "--device", "D", "--source", "/a", "--source", "/b", "--domain-type", "appDataContainer",
-                    "--domain-identifier", "com.x", "--destination", "Documents", "--user", "mobile", "--remove-existing-content", "true",
-                ])
-    }
-
-    @Test("Copy from takes one source")
-    func copyFrom() {
-        #expect(
-            argv(DeviceCtl().copyFromDevice(source: "log.txt", device: "D", domain: .temporary("scratch"), destination: "/out"))
-                == [
+    @Test(
+        "Every copy and capture operation emits its full argv",
+        arguments: [
+            (
+                { @Sendable in
+                    $0.copyToDevice(
+                        sources: ["/a", "/b c"], device: "D", domain: .appData(bundleID: "com.example.app"), destination: "Documents",
+                        options: DeviceCtlCopyOptions(user: "mobile", removeExistingContent: true))
+                },
+                [
+                    "device", "copy", "to", "--device", "D", "--source", "/a", "--source", "/b c", "--domain-type", "appDataContainer",
+                    "--domain-identifier", "com.example.app", "--destination", "Documents", "--user", "mobile", "--remove-existing-content",
+                    "true",
+                ]
+            ),
+            (
+                { @Sendable in $0.copyFromDevice(source: "log.txt", device: "D", domain: .temporary("scratch"), destination: "/out") },
+                [
                     "device", "copy", "from", "--device", "D", "--source", "log.txt", "--domain-type", "temporary", "--domain-identifier",
                     "scratch", "--destination", "/out",
-                ])
-        #expect(
-            argv(
-                DeviceCtl().copyFromDevice(
-                    source: "x", device: "D", domain: .appGroup("group.x"), options: .init(removeExistingContent: false)))
-                == [
+                ]
+            ),
+            (
+                { @Sendable in
+                    $0.copyFromDevice(
+                        source: "x", device: "D", domain: .appGroup("group.com.example.app"),
+                        options: DeviceCtlCopyOptions(removeExistingContent: false))
+                },
+                [
                     "device", "copy", "from", "--device", "D", "--source", "x", "--domain-type", "appGroupDataContainer",
-                    "--domain-identifier", "group.x", "--remove-existing-content", "false",
-                ])
-    }
-
-    @Test("Capture commands emit destination and display")
-    func capture() {
-        #expect(
-            argv(DeviceCtl().screenshot(device: "D", destination: "/s.png"))
-                == ["device", "capture", "screenshot", "--device", "D", "--destination", "/s.png"])
-        #expect(
-            argv(DeviceCtl().screenshot(device: "D", destination: "/s.png", displayUniqueID: "U"))
-                == ["device", "capture", "screenshot", "--device", "D", "--destination", "/s.png", "--display-unique-id", "U"])
-        #expect(
-            argv(DeviceCtl().screenRecord(device: "D", destination: "/r.mp4"))
-                == ["device", "capture", "screenrecording", "--device", "D", "--destination", "/r.mp4"])
-        #expect(
-            argv(
-                DeviceCtl().screenRecord(
-                    device: "D", destination: "/r.mp4", displayUniqueID: "U", codec: .hevc, maskPolicy: .premultipliedAlpha, duration: 5))
-                == [
+                    "--domain-identifier", "group.com.example.app", "--remove-existing-content", "false",
+                ]
+            ),
+            (
+                { @Sendable in $0.copyFromDevice(source: "x", device: "D", domain: DeviceCtlFileDomain(.systemCrashLogs)) },
+                ["device", "copy", "from", "--device", "D", "--source", "x", "--domain-type", "systemCrashLogs"]
+            ),
+            (
+                { @Sendable in $0.screenshot(device: "D", destination: "/s.png") },
+                ["device", "capture", "screenshot", "--device", "D", "--destination", "/s.png"]
+            ),
+            (
+                { @Sendable in $0.screenshot(device: "D", destination: "/s.png", displayUniqueID: "U") },
+                ["device", "capture", "screenshot", "--device", "D", "--destination", "/s.png", "--display-unique-id", "U"]
+            ),
+            (
+                { @Sendable in $0.screenRecord(device: "D", destination: "/r.mp4") },
+                ["device", "capture", "screenrecording", "--device", "D", "--destination", "/r.mp4"]
+            ),
+            (
+                { @Sendable in
+                    $0.screenRecord(
+                        device: "D", destination: "/r.mp4", displayUniqueID: "U", codec: .hevc, maskPolicy: .premultipliedAlpha,
+                        duration: 5, wakeDisplay: false)
+                },
+                [
                     "device", "capture", "screenrecording", "--device", "D", "--destination", "/r.mp4", "--display-unique-id", "U",
-                    "--codec", "hevc", "--mask-policy", "premultipliedAlpha", "--duration", "5.0",
-                ])
+                    "--codec", "hevc", "--mask-policy", "premultipliedAlpha", "--duration", "5.0", "--no-wake-display",
+                ]
+            ),
+            (
+                { @Sendable in $0.screenRecord(device: "D", destination: "/r.mp4", wakeDisplay: true) },
+                ["device", "capture", "screenrecording", "--device", "D", "--destination", "/r.mp4", "--wake-display"]
+            ),
+        ] as [(DeviceCtlBuilder, [String])]
+    )
+    func operations(build: DeviceCtlBuilder, expected: [String]) {
+        #expect(build(devicectl()).command().arguments == expected)
     }
 }
 
 @Suite("DeviceCtl settings and simulation")
 struct DeviceCtlSettingsTests {
-    @Test("Appearance keeps the mode shorthand and renders every setting")
-    func appearance() {
-        #expect(
-            argv(DeviceCtl().appearance(.dark, device: "D")) == ["device", "settings", "appearance", "--device", "D", "--mode", "dark"])
+    @Test(
+        "Every settings, orientation, and device action emits its full argv",
+        arguments: [
+            (
+                { @Sendable in $0.appearance(DeviceCtlAppearanceSettings(mode: .dark), device: "D") },
+                ["device", "settings", "appearance", "--device", "D", "--mode", "dark"]
+            ),
+            (
+                { @Sendable in $0.appearance(DeviceCtlAppearanceSettings(), device: "D") },
+                ["device", "settings", "appearance", "--device", "D"]
+            ),
+            (
+                { @Sendable in $0.audio(device: "D", output: "systemDefault", input: "UID", volume: 40) },
+                [
+                    "device", "settings", "audio", "--device", "D", "--output-device", "systemDefault", "--input-device", "UID", "--volume",
+                    "40",
+                ]
+            ),
+            ({ @Sendable in $0.audio(device: "D") }, ["device", "settings", "audio", "--device", "D"]),
+            ({ @Sendable in $0.biometrics(device: "D") }, ["device", "settings", "biometrics", "--device", "D"]),
+            ({ @Sendable in $0.biometrics(.enable, device: "D") }, ["device", "settings", "biometrics", "--device", "D", "--enable"]),
+            ({ @Sendable in $0.biometrics(.disable, device: "D") }, ["device", "settings", "biometrics", "--device", "D", "--disable"]),
+            ({ @Sendable in $0.standby(.show, device: "D") }, ["device", "settings", "standby", "--device", "D", "--show"]),
+            (
+                { @Sendable in $0.standby(.hide, device: "D", duration: 3) },
+                ["device", "settings", "standby", "--device", "D", "--hide", "--duration", "3.0"]
+            ),
+            ({ @Sendable in $0.voiceOver(enabled: true, device: "D") }, ["device", "settings", "voiceover", "--device", "D", "--enable"]),
+            (
+                { @Sendable in $0.voiceOver(enabled: false, device: "D") },
+                ["device", "settings", "voiceover", "--device", "D", "--disable"]
+            ),
+            ({ @Sendable in $0.resetDevice(device: "D") }, ["device", "settings", "reset", "--device", "D"]),
+            ({ @Sendable in $0.orientation(device: "D") }, ["device", "orientation", "get", "--device", "D"]),
+            (
+                { @Sendable in $0.setOrientation(.landscapeLeft, device: "D") },
+                ["device", "orientation", "set", "--device", "D", "--", "landscapeLeft"]
+            ),
+            ({ @Sendable in $0.rotate(.right, device: "D") }, ["device", "orientation", "rotate", "--device", "D", "--", "right"]),
+            ({ @Sendable in $0.observeAppResize(device: "D") }, ["device", "appResize", "observe", "--device", "D"]),
+            (
+                { @Sendable in $0.setAppResize(device: "D", preferredSize: "800x600", cornerRadius: 12) },
+                ["device", "appResize", "set", "--device", "D", "--preferred-size", "800x600", "--corner-radius", "12.0"]
+            ),
+            ({ @Sendable in $0.startAppResize(device: "D") }, ["device", "appResize", "start", "--device", "D"]),
+            (
+                { @Sendable in $0.startAppResize(device: "D", preferredSize: "1x1", cornerRadius: 0.5) },
+                ["device", "appResize", "start", "--device", "D", "--preferred-size", "1x1", "--corner-radius", "0.5"]
+            ),
+            ({ @Sendable in $0.reboot(device: "D") }, ["device", "reboot", "--device", "D"]),
+            (
+                { @Sendable in $0.reboot(device: "D", style: .userspace, waitForDevice: true) },
+                ["device", "reboot", "--device", "D", "--style", "userspace", "--wait-for-device"]
+            ),
+            ({ @Sendable in $0.rename(device: "D", name: "Lab Phone") }, ["device", "rename", "--device", "D", "--name", "Lab Phone"]),
+            ({ @Sendable in $0.sysdiagnose(device: "D") }, ["device", "sysdiagnose", "--device", "D"]),
+            (
+                { @Sendable in $0.sysdiagnose(device: "D", destination: "/d", gatherFullLogs: true, dryRunOnly: true) },
+                ["device", "sysdiagnose", "--device", "D", "--destination", "/d", "--gather-full-logs", "--dry-run-only"]
+            ),
+        ] as [(DeviceCtlBuilder, [String])]
+    )
+    func operations(build: DeviceCtlBuilder, expected: [String]) {
+        #expect(build(devicectl()).command().arguments == expected)
+    }
+
+    @Test("Appearance renders every setting")
+    func appearanceSettings() {
         let settings = DeviceCtlAppearanceSettings(
             mode: .light, lookAndFeel: .tinted, textSize: .accessibilityLarge, largerAccessibilitySizes: true, increaseContrast: false,
             reduceMotion: true, reduceTransparency: false, showBorders: true, liquidGlassOpacity: 0.5, colorFilter: true,
             colorFilterType: .deuteranopia, colorFilterIntensity: 0.75)
         #expect(
-            argv(DeviceCtl().appearance(settings, device: "D")) == [
+            devicectl().appearance(settings, device: "D").command().arguments == [
                 "device", "settings", "appearance", "--device", "D", "--mode", "light", "--look-and-feel", "tinted", "--text-size",
                 "accessibility-large", "--larger-accessibility-sizes", "on", "--increase-contrast", "off", "--reduce-motion", "on",
                 "--reduce-transparency", "off", "--show-borders", "on", "--liquid-glass-opacity", "0.5", "--color-filter", "on",
@@ -275,137 +503,166 @@ struct DeviceCtlSettingsTests {
             ])
     }
 
-    @Test("Audio, biometrics, StandBy, and VoiceOver settings")
-    func settings() {
-        #expect(
-            argv(DeviceCtl().audio(output: "systemDefault", input: "UID", volume: 40, device: "D"))
-                == [
-                    "device", "settings", "audio", "--device", "D", "--output-device", "systemDefault", "--input-device", "UID",
-                    "--volume", "40",
-                ])
-        #expect(argv(DeviceCtl().biometrics(device: "D")) == ["device", "settings", "biometrics", "--device", "D"])
-        #expect(argv(DeviceCtl().biometrics(.enable, device: "D")) == ["device", "settings", "biometrics", "--device", "D", "--enable"])
-        #expect(argv(DeviceCtl().biometrics(.disable, device: "D")) == ["device", "settings", "biometrics", "--device", "D", "--disable"])
-        #expect(argv(DeviceCtl().standby(.show, device: "D")) == ["device", "settings", "standby", "--device", "D", "--show"])
-        #expect(
-            argv(DeviceCtl().standby(.hide, duration: 3, device: "D"))
-                == ["device", "settings", "standby", "--device", "D", "--hide", "--duration", "3.0"])
-        #expect(
-            argv(DeviceCtl().voiceOver(enabled: true, device: "D")) == ["device", "settings", "voiceover", "--device", "D", "--enable"])
-        #expect(
-            argv(DeviceCtl().voiceOver(enabled: false, device: "D")) == ["device", "settings", "voiceover", "--device", "D", "--disable"])
-        #expect(argv(DeviceCtl().resetDevice(device: "D")) == ["device", "settings", "reset", "--device", "D"])
+    @Test(
+        "Every simulation emits its full argv",
+        arguments: [
+            (
+                { @Sendable in $0.simulateLocation(latitude: 1.5, longitude: -2, device: "D") },
+                ["device", "simulate", "location", "coordinate", "--device", "D", "--latitude=1.5", "--longitude=-2.0"]
+            ),
+            (
+                { @Sendable in $0.simulateLocation(latitude: 0.00001, longitude: -0.00002, device: "D") },
+                ["device", "simulate", "location", "coordinate", "--device", "D", "--latitude=0.00001", "--longitude=-0.00002"]
+            ),
+            ({ @Sendable in $0.clearSimulatedLocation(device: "D") }, ["device", "simulate", "location", "clear", "--device", "D"]),
+            ({ @Sendable in $0.listLocationScenarios(device: "D") }, ["device", "simulate", "location", "list", "--device", "D"]),
+            (
+                { @Sendable in $0.simulateLocationRoute(.file("/r.json"), device: "D") },
+                ["device", "simulate", "location", "route", "--device", "D", "--route-file", "/r.json"]
+            ),
+            (
+                { @Sendable in
+                    $0.simulateLocationRoute(
+                        .waypoints(
+                            [.init(latitude: 37.5, longitude: -122.5), .init(latitude: 40, longitude: -74)], pacing: .distance(meters: 100),
+                            speed: 5),
+                        device: "D")
+                },
+                [
+                    "device", "simulate", "location", "route", "--device", "D", "--mode", "distance", "--distance", "100.0", "--speed",
+                    "5.0",
+                    "--waypoints", "37.5,-122.5", "40.0,-74.0",
+                ]
+            ),
+            (
+                { @Sendable in
+                    $0.simulateLocationRoute(
+                        .waypoints([.init(latitude: 0.00001, longitude: 2)], pacing: .interval(seconds: 2), speed: nil), device: "D")
+                },
+                [
+                    "device", "simulate", "location", "route", "--device", "D", "--mode", "interval", "--interval", "2.0", "--waypoints",
+                    "0.00001,2.0",
+                ]
+            ),
+            ({ @Sendable in $0.showStatusBar(device: "D") }, ["device", "simulate", "statusBar", "show", "--device", "D"]),
+            ({ @Sendable in $0.clearStatusBar(device: "D") }, ["device", "simulate", "statusBar", "clear", "--device", "D"]),
+            (
+                { @Sendable in $0.applyStatusBarPreset(.lowBattery, device: "D") },
+                ["device", "simulate", "statusBar", "preset", "--device", "D", "--", "low-battery"]
+            ),
+            (
+                { @Sendable in
+                    $0.overrideStatusBar(
+                        DeviceCtlStatusBarOverride(
+                            time: "9:41", dataNetwork: .fiveGUWB, wifiMode: .active, wifiStrength: 3, cellularMode: .active,
+                            cellularStrength: 5, batteryState: .charging, batteryLevel: 80, batteryFailingToCharge: true),
+                        device: "D")
+                },
+                [
+                    "device", "simulate", "statusBar", "override", "--device", "D", "--time", "9:41", "--data-network", "5GUWB",
+                    "--wifi-mode",
+                    "active", "--wifi-strength", "3", "--cellular-mode", "active", "--cellular-strength", "5", "--battery-state",
+                    "charging",
+                    "--battery-level", "80", "--battery-failing-to-charge",
+                ]
+            ),
+            (
+                { @Sendable in $0.simulateBiometrics(.success, device: "D") },
+                ["device", "simulate", "biometrics", "--device", "D", "--success"]
+            ),
+            (
+                { @Sendable in $0.simulateBiometrics(.failure, device: "D") },
+                ["device", "simulate", "biometrics", "--device", "D", "--failure"]
+            ),
+            ({ @Sendable in $0.simulateShake(device: "D") }, ["device", "simulate", "shake", "--device", "D"]),
+        ] as [(DeviceCtlBuilder, [String])]
+    )
+    func simulations(build: DeviceCtlBuilder, expected: [String]) {
+        #expect(build(devicectl()).command().arguments == expected)
     }
 
-    @Test("Orientation and resizable sessions")
-    func orientationAndResize() {
-        #expect(argv(DeviceCtl().orientation(device: "D")) == ["device", "orientation", "get", "--device", "D"])
+    @Test("Closed value sets match the values devicectl help lists")
+    func rawValues() {
         #expect(
-            argv(DeviceCtl().setOrientation(.landscapeLeft, device: "D"))
-                == ["device", "orientation", "set", "--device", "D", "landscapeLeft"])
-        #expect(argv(DeviceCtl().rotate(.right, device: "D")) == ["device", "orientation", "rotate", "--device", "D", "right"])
-        #expect(argv(DeviceCtl().observeAppResize(device: "D")) == ["device", "appResize", "observe", "--device", "D"])
-        #expect(
-            argv(DeviceCtl().setAppResize(preferredSize: "800x600", cornerRadius: 12, device: "D"))
-                == ["device", "appResize", "set", "--device", "D", "--preferred-size", "800x600", "--corner-radius", "12.0"])
-        #expect(argv(DeviceCtl().startAppResize(device: "D")) == ["device", "appResize", "start", "--device", "D"])
-        #expect(
-            argv(DeviceCtl().startAppResize(preferredSize: "1x1", device: "D"))
-                == ["device", "appResize", "start", "--device", "D", "--preferred-size", "1x1"])
-    }
-
-    @Test("Device actions")
-    func deviceActions() {
-        #expect(argv(DeviceCtl().reboot(device: "D")) == ["device", "reboot", "--device", "D"])
-        #expect(
-            argv(DeviceCtl().reboot(style: .userspace, waitForDevice: true, device: "D"))
-                == ["device", "reboot", "--device", "D", "--style", "userspace", "--wait-for-device"])
-        #expect(argv(DeviceCtl().rename(to: "Lab", device: "D")) == ["device", "rename", "--device", "D", "--name", "Lab"])
-        #expect(argv(DeviceCtl().sysdiagnose(device: "D")) == ["device", "sysdiagnose", "--device", "D"])
-        #expect(
-            argv(DeviceCtl().sysdiagnose(device: "D", destination: "/d", gatherFullLogs: true, dryRunOnly: true))
-                == ["device", "sysdiagnose", "--device", "D", "--destination", "/d", "--gather-full-logs", "--dry-run-only"])
-    }
-
-    @Test("Location simulation")
-    func location() {
-        #expect(
-            argv(DeviceCtl().simulateLocation(latitude: 1.5, longitude: -2, device: "D"))
-                == ["device", "simulate", "location", "coordinate", "--device", "D", "--latitude=1.5", "--longitude=-2.0"])
-        #expect(argv(DeviceCtl().clearSimulatedLocation(device: "D")) == ["device", "simulate", "location", "clear", "--device", "D"])
-        #expect(argv(DeviceCtl().listLocationScenarios(device: "D")) == ["device", "simulate", "location", "list", "--device", "D"])
-        #expect(
-            argv(DeviceCtl().simulateLocationScenario("City Run", device: "D"))
-                == ["device", "simulate", "location", "scenario", "--device", "D", "City Run"])
-        #expect(
-            argv(DeviceCtl().simulateLocationRoute(.file("/r.json"), device: "D"))
-                == ["device", "simulate", "location", "route", "--device", "D", "--route-file", "/r.json"])
-        let route = DeviceCtlLocationRoute.waypoints(
-            [.init(latitude: 37.5, longitude: -122.5), .init(latitude: 40, longitude: -74)], pacing: .distance(meters: 100), speed: 5)
-        #expect(
-            argv(DeviceCtl().simulateLocationRoute(route, device: "D")) == [
-                "device", "simulate", "location", "route", "--device", "D", "--mode", "distance", "--distance", "100.0", "--speed", "5.0",
-                "--waypoints", "37.5,-122.5", "40.0,-74.0",
+            DeviceCtlOrientation.allCases.map(\.rawValue) == [
+                "portrait", "portraitUpsideDown", "landscapeLeft", "landscapeRight", "faceUp", "faceDown",
             ])
-        let interval = DeviceCtlLocationRoute.waypoints([.init(latitude: 1, longitude: 2)], pacing: .interval(seconds: 2), speed: nil)
+        #expect(DeviceCtlRotationDirection.allCases.map(\.rawValue) == ["left", "right"])
+        #expect(DeviceCtlAppearance.allCases.map(\.rawValue) == ["light", "dark"])
+        #expect(DeviceCtlLookAndFeel.allCases.map(\.rawValue) == ["clear", "tinted"])
         #expect(
-            argv(DeviceCtl().simulateLocationRoute(interval, device: "D")) == [
-                "device", "simulate", "location", "route", "--device", "D", "--mode", "interval", "--interval", "2.0", "--waypoints",
-                "1.0,2.0",
+            DeviceCtlTextSize.allCases.map(\.rawValue) == [
+                "extra-small", "small", "medium", "large", "extra-large", "extra-extra-large", "extra-extra-extra-large",
+                "accessibility-medium", "accessibility-large", "accessibility-extra-large", "accessibility-extra-extra-large",
+                "accessibility-extra-extra-extra-large",
             ])
-    }
-
-    @Test("Status bar and biometric simulation")
-    func statusBarAndBiometrics() {
-        #expect(argv(DeviceCtl().showStatusBar(device: "D")) == ["device", "simulate", "statusBar", "show", "--device", "D"])
-        #expect(argv(DeviceCtl().clearStatusBar(device: "D")) == ["device", "simulate", "statusBar", "clear", "--device", "D"])
+        #expect(DeviceCtlColorFilterType.allCases.map(\.rawValue) == ["grayscale", "protanopia", "deuteranopia", "tritanopia"])
+        #expect(DeviceCtlRebootStyle.allCases.map(\.rawValue) == ["full", "userspace"])
+        #expect(DeviceCtlCaptureCodec.allCases.map(\.rawValue) == ["h264", "hevc"])
+        #expect(DeviceCtlMaskPolicy.allCases.map(\.rawValue) == ["ignored", "premultipliedAlpha", "black"])
         #expect(
-            argv(DeviceCtl().applyStatusBarPreset(.lowBattery, device: "D"))
-                == ["device", "simulate", "statusBar", "preset", "--device", "D", "low-battery"])
-        let override = DeviceCtlStatusBarOverride(
-            time: "9:41", dataNetwork: .fiveGUWB, wifiMode: .active, wifiStrength: 3, cellularMode: .active, cellularStrength: 5,
-            batteryState: .charging, batteryLevel: 80, batteryFailingToCharge: true)
-        #expect(
-            argv(DeviceCtl().overrideStatusBar(override, device: "D")) == [
-                "device", "simulate", "statusBar", "override", "--device", "D", "--time", "9:41", "--data-network", "5GUWB", "--wifi-mode",
-                "active", "--wifi-strength", "3", "--cellular-mode", "active", "--cellular-strength", "5", "--battery-state", "charging",
-                "--battery-level", "80", "--battery-failing-to-charge",
+            DeviceCtlStatusBarDataNetwork.allCases.map(\.rawValue) == [
+                "hide", "wifi", "hotspot", "1x", "GPRS", "Edge", "UMTS", "4G", "LTE", "LTEA", "LTEPlus", "5G", "5GPlus", "5GUWB", "5GUC",
             ])
+        #expect(DeviceCtlStatusBarConnectionMode.allCases.map(\.rawValue) == ["notSupported", "searching", "failed", "active"])
+        #expect(DeviceCtlStatusBarBatteryState.allCases.map(\.rawValue) == ["draining", "charging", "charged"])
+        #expect(DeviceCtlStatusBarPreset.allCases.map(\.rawValue) == ["screenshot", "low-battery", "no-service", "charging"])
         #expect(
-            argv(DeviceCtl().simulateBiometrics(.success, device: "D")) == [
-                "device", "simulate", "biometrics", "--device", "D", "--success",
+            DeviceCtlPasteboardDataPolicy.allCases.map(\.rawValue) == [
+                "match-source", "all-resolved", "all-promised", "promise-secondary", "threshold-data",
             ])
+        #expect(DeviceCtlProfileType.allCases.map(\.rawValue) == ["provisioning", "configuration"])
         #expect(
-            argv(DeviceCtl().simulateBiometrics(.failure, device: "D")) == [
-                "device", "simulate", "biometrics", "--device", "D", "--failure",
+            DeviceCtlFileDomain.Kind.allCases.map(\.rawValue) == [
+                "temporary", "appDataContainer", "appGroupDataContainer", "systemCrashLogs",
             ])
+        #expect(DeviceCtlStandbyAction.allCases.map(\.rawValue) == ["show", "hide"])
+        #expect(DeviceCtlBiometricOutcome.allCases.map(\.rawValue) == ["success", "failure"])
     }
 }
 
 @Suite("DeviceCtl pasteboard and notifications")
 struct DeviceCtlPasteboardTests {
-    @Test("Pasteboard copy, paste, info, and monitor")
-    func basics() {
-        #expect(argv(DeviceCtl().pasteboardCopy(device: "D")) == ["device", "pasteboard", "copy", "--device", "D"])
-        #expect(
-            argv(DeviceCtl().pasteboardCopy(device: "D", type: "public.png", files: ["a.png", "b.png"], pasteboard: "p"))
-                == [
-                    "device", "pasteboard", "copy", "--device", "D", "--type", "public.png", "--file", "a.png", "--file", "b.png",
+    @Test(
+        "Every pasteboard and notification operation emits its full argv",
+        arguments: [
+            ({ @Sendable in $0.pasteboardCopy(device: "D") }, ["device", "pasteboard", "copy", "--device", "D"]),
+            (
+                { @Sendable in $0.pasteboardCopy(device: "D", type: "public.png", files: ["a.png", "b c.png"], devicePasteboard: "p") },
+                [
+                    "device", "pasteboard", "copy", "--device", "D", "--type", "public.png", "--file", "a.png", "--file", "b c.png",
                     "--device-pasteboard", "p",
-                ])
-        #expect(
-            argv(DeviceCtl().pasteboardPaste(device: "D", type: "public.png", item: 1, pasteboard: "p").jsonOutput("/o.json"))
-                == [
-                    "device", "pasteboard", "paste", "--device", "D", "--type", "public.png", "--item", "1", "--device-pasteboard", "p",
-                    "--json-output", "/o.json",
-                ])
-        #expect(
-            argv(DeviceCtl().pasteboardInfo(device: "D", pasteboard: "p")) == [
-                "device", "pasteboard", "info", "--device", "D", "--device-pasteboard", "p",
-            ])
-        #expect(
-            argv(DeviceCtl().pasteboardMonitor(device: "D", sessionTimeout: 30))
-                == ["device", "pasteboard", "monitor", "--device", "D", "--session-timeout", "30"])
+                ]
+            ),
+            (
+                { @Sendable in $0.pasteboardPaste(device: "D", type: "public.png", item: 1, devicePasteboard: "p") },
+                ["device", "pasteboard", "paste", "--device", "D", "--type", "public.png", "--item", "1", "--device-pasteboard", "p"]
+            ),
+            ({ @Sendable in $0.pasteboardPaste(device: "D") }, ["device", "pasteboard", "paste", "--device", "D"]),
+            (
+                { @Sendable in $0.pasteboardInfo(device: "D", devicePasteboard: "p") },
+                ["device", "pasteboard", "info", "--device", "D", "--device-pasteboard", "p"]
+            ),
+            ({ @Sendable in $0.pasteboardInfo(device: "D") }, ["device", "pasteboard", "info", "--device", "D"]),
+            (
+                { @Sendable in $0.pasteboardMonitor(device: "D", sessionTimeout: 30, devicePasteboard: "p") },
+                ["device", "pasteboard", "monitor", "--device", "D", "--session-timeout", "30", "--device-pasteboard", "p"]
+            ),
+            ({ @Sendable in $0.pasteboardTransferToDevice(device: "D") }, ["device", "pasteboard", "transfer", "to", "--device", "D"]),
+            ({ @Sendable in $0.pasteboardTransferFromDevice(device: "D") }, ["device", "pasteboard", "transfer", "from", "--device", "D"]),
+            ({ @Sendable in $0.pasteboardSyncWithHost(device: "D") }, ["device", "pasteboard", "sync-with-host", "--device", "D"]),
+            (
+                { @Sendable in $0.postNotifications(["com.example.a", "com.example.b"], device: "D") },
+                ["device", "notification", "post", "--device", "D", "--name", "com.example.a", "--name", "com.example.b"]
+            ),
+            (
+                { @Sendable in $0.observeNotifications(["com.example.a"], device: "D", sessionTimeout: 10) },
+                ["device", "notification", "observe", "--device", "D", "--name", "com.example.a", "--session-timeout", "10"]
+            ),
+        ] as [(DeviceCtlBuilder, [String])]
+    )
+    func operations(build: DeviceCtlBuilder, expected: [String]) {
+        #expect(build(devicectl()).command().arguments == expected)
     }
 
     @Test("Pasteboard transfers and sync render data policy options")
@@ -415,109 +672,129 @@ struct DeviceCtlPasteboardTests {
         let expected = [
             "--data-policy", "threshold-data", "--data-threshold-bytes", "1024", "--device-pasteboard", "dp", "--host-pasteboard", "hp",
         ]
+        #expect(transfer.arguments == expected)
         #expect(
-            argv(DeviceCtl().pasteboardTransferToDevice(device: "D", options: transfer)) == [
+            devicectl().pasteboardTransferToDevice(device: "D", options: transfer).command().arguments == [
                 "device", "pasteboard", "transfer", "to", "--device", "D",
             ] + expected)
         #expect(
-            argv(DeviceCtl().pasteboardTransferFromDevice(device: "D", options: transfer)) == [
+            devicectl().pasteboardTransferFromDevice(device: "D", options: transfer).command().arguments == [
                 "device", "pasteboard", "transfer", "from", "--device", "D",
             ] + expected)
-        #expect(argv(DeviceCtl().pasteboardTransferToDevice(device: "D")) == ["device", "pasteboard", "transfer", "to", "--device", "D"])
         let sync = DeviceCtlPasteboardSync(
             sessionTimeout: 60, devicePasteboard: "dp", hostPasteboard: "hp", dataPolicy: .allResolved,
             dataPolicyFromDevice: .allPromised, dataPolicyToDevice: .matchSource, dataThresholdBytes: 8)
         #expect(
-            argv(DeviceCtl().pasteboardSyncWithHost(device: "D", options: sync)) == [
+            devicectl().pasteboardSyncWithHost(device: "D", options: sync).command().arguments == [
                 "device", "pasteboard", "sync-with-host", "--device", "D", "--session-timeout", "60", "--device-pasteboard", "dp",
                 "--host-pasteboard", "hp", "--data-policy", "all-resolved", "--data-policy-from-device", "all-promised",
                 "--data-policy-to-device", "match-source", "--data-threshold-bytes", "8",
             ])
     }
-
-    @Test("Darwin notifications repeat --name")
-    func notifications() {
-        #expect(
-            argv(DeviceCtl().postNotifications(["a", "b"], device: "D"))
-                == ["device", "notification", "post", "--device", "D", "--name", "a", "--name", "b"])
-        #expect(
-            argv(DeviceCtl().observeNotifications(["a"], device: "D", sessionTimeout: 10))
-                == ["device", "notification", "observe", "--device", "D", "--name", "a", "--session-timeout", "10"])
-    }
 }
 
 @Suite("DeviceCtl profiles, pairings, and host")
 struct DeviceCtlHostTests {
-    @Test("Profile commands put identifiers and paths last")
-    func profiles() {
-        #expect(
-            argv(
-                DeviceCtl().installProfiles(
-                    ["a.mobileprovision", "b.mobileconfig"], device: "D", type: .provisioning, replaceExisting: false))
-                == [
-                    "device", "profile", "install", "--device", "D", "--type", "provisioning", "--no-replace-existing", "a.mobileprovision",
-                    "b.mobileconfig",
-                ])
-        #expect(
-            argv(DeviceCtl().listProfiles(device: "D", type: .configuration, filter: .init(search: "x")))
-                == ["device", "profile", "list", "--device", "D", "--type", "configuration", "--search", "x"])
-        #expect(
-            argv(DeviceCtl().removeProfiles(["U1", "U2"], device: "D", type: .provisioning, forceRemoval: true))
-                == ["device", "profile", "remove", "--device", "D", "--type", "provisioning", "--force-removal", "U1", "U2"])
-        #expect(argv(DeviceCtl().validateProfiles(["p.mobileprovision"])) == ["device", "profile", "validate", "p.mobileprovision"])
-        #expect(
-            argv(DeviceCtl().validateProfiles(["p"], type: .configuration))
-                == ["device", "profile", "validate", "--type", "configuration", "p"])
-    }
-
-    @Test("Pairing commands name the phone and watches")
-    func pairings() {
-        #expect(argv(DeviceCtl().listPairings(device: "D")) == ["device", "pairings", "list", "--device", "D"])
-        #expect(
-            argv(DeviceCtl().pairWatches(phone: "P", watches: ["W1", "W2"]))
-                == ["device", "pairings", "pair", "--phone", "P", "--watch", "W1", "--watch", "W2"])
-        #expect(
-            argv(DeviceCtl().setActivePairing(phone: "P", watch: "W"))
-                == ["device", "pairings", "set-active", "--phone", "P", "--watch", "W"])
-        #expect(
-            argv(DeviceCtl().unpairWatches(phone: "P", watches: ["W"]))
-                == ["device", "pairings", "unpair", "--phone", "P", "--watch", "W"])
-    }
-
-    @Test("List commands")
-    func lists() {
-        #expect(argv(DeviceCtl().listAudioDevices()) == ["list", "audioDevices"])
-        #expect(argv(DeviceCtl().listPlugins()) == ["list", "plugins"])
-        #expect(argv(DeviceCtl().listPreferredDDI()) == ["list", "preferredDDI"])
-        #expect(argv(DeviceCtl().listPreferredDDI(platform: "iOS")) == ["list", "preferredDDI", "--platform", "iOS"])
-        #expect(
-            argv(DeviceCtl().listDevices(filter: .init(search: "iPhone", sortBy: "Name")))
-                == ["list", "devices", "--search", "iPhone", "--sort-by", "Name"])
-    }
-
-    @Test("Manage and diagnose commands")
-    func manage() {
-        #expect(argv(DeviceCtl().manageDDIsClean()) == ["manage", "ddis", "clean"])
-        #expect(argv(DeviceCtl().manageDDIsUpdate()) == ["manage", "ddis", "update"])
-        #expect(
-            argv(DeviceCtl().manageDDIsUpdate(sourceDirectories: ["/a", "/b"], clean: true, includeCoreDevice: false, includeXcode: false))
-                == [
+    @Test(
+        "Every profile, pairing, list, manage, and diagnose operation emits its full argv",
+        arguments: [
+            (
+                { @Sendable in
+                    $0.installProfiles(["a.mobileprovision", "-b.mobileconfig"], device: "D", type: .provisioning, replaceExisting: false)
+                },
+                [
+                    "device", "profile", "install", "--device", "D", "--type", "provisioning", "--no-replace-existing", "--",
+                    "a.mobileprovision", "-b.mobileconfig",
+                ]
+            ),
+            (
+                { @Sendable in $0.listProfiles(device: "D", type: .configuration, filter: DeviceCtlFilterOptions(search: "x")) },
+                ["device", "profile", "list", "--device", "D", "--type", "configuration", "--search", "x"]
+            ),
+            ({ @Sendable in $0.listProfiles(device: "D") }, ["device", "profile", "list", "--device", "D"]),
+            (
+                { @Sendable in $0.removeProfiles(["U1", "U2"], device: "D", type: .provisioning, forceRemoval: true) },
+                ["device", "profile", "remove", "--device", "D", "--type", "provisioning", "--force-removal", "--", "U1", "U2"]
+            ),
+            ({ @Sendable in $0.validateProfiles(["p.mobileprovision"]) }, ["device", "profile", "validate", "--", "p.mobileprovision"]),
+            (
+                { @Sendable in $0.validateProfiles(["p"], type: .configuration) },
+                ["device", "profile", "validate", "--type", "configuration", "--", "p"]
+            ),
+            ({ @Sendable in $0.listPairings(device: "D") }, ["device", "pairings", "list", "--device", "D"]),
+            (
+                { @Sendable in $0.pairWatches(phone: "P", watches: ["W1", "W2"]) },
+                ["device", "pairings", "pair", "--phone", "P", "--watch", "W1", "--watch", "W2"]
+            ),
+            (
+                { @Sendable in $0.setActivePairing(phone: "P", watch: "W") },
+                ["device", "pairings", "set-active", "--phone", "P", "--watch", "W"]
+            ),
+            (
+                { @Sendable in $0.unpairWatches(phone: "P", watches: ["W"]) },
+                ["device", "pairings", "unpair", "--phone", "P", "--watch", "W"]
+            ),
+            ({ @Sendable in $0.listDevices() }, ["list", "devices"]),
+            (
+                { @Sendable in $0.listDevices(filter: DeviceCtlFilterOptions(search: "iPhone", sortBy: "Name")) },
+                ["list", "devices", "--search", "iPhone", "--sort-by", "Name"]
+            ),
+            ({ @Sendable in $0.listAudioDevices() }, ["list", "audioDevices"]),
+            ({ @Sendable in $0.listPlugins() }, ["list", "plugins"]),
+            ({ @Sendable in $0.listPreferredDDI() }, ["list", "preferredDDI"]),
+            ({ @Sendable in $0.listPreferredDDI(platform: "iOS") }, ["list", "preferredDDI", "--platform", "iOS"]),
+            ({ @Sendable in $0.manageDDIsClean() }, ["manage", "ddis", "clean"]),
+            ({ @Sendable in $0.manageDDIsUpdate() }, ["manage", "ddis", "update"]),
+            (
+                { @Sendable in
+                    $0.manageDDIsUpdate(sourceDirectories: ["/a", "/b"], clean: true, includeCoreDevice: false, includeXcode: false)
+                },
+                [
                     "manage", "ddis", "update", "--source-dir", "/a", "--source-dir", "/b", "--clean", "--no-include-coredevice",
                     "--no-include-xcode",
-                ])
-        #expect(argv(DeviceCtl().registerLoggingProfile()) == ["manage", "loggingProfile", "register"])
-        #expect(argv(DeviceCtl().pairDevice(device: "D")) == ["manage", "pair", "--device", "D"])
-        #expect(
-            argv(DeviceCtl().unpairDevice(device: "D", columns: .init(hideHeaders: true)))
-                == ["manage", "unpair", "--device", "D", "--hide-headers"])
-        #expect(argv(DeviceCtl().diagnose()) == ["diagnose"])
-        #expect(
-            argv(
-                DeviceCtl().diagnose(
-                    finder: false, keepTempDirectory: true, archiveDestination: "/d.zip", archive: false, includeHostSysdiagnose: false))
-                == [
+                ]
+            ),
+            ({ @Sendable in $0.registerLoggingProfile() }, ["manage", "loggingProfile", "register"]),
+            ({ @Sendable in $0.pairDevice(device: "D") }, ["manage", "pair", "--device", "D"]),
+            (
+                { @Sendable in $0.unpairDevice(device: "D", columns: DeviceCtlColumnOptions(hideHeaders: true)) },
+                ["manage", "unpair", "--device", "D", "--hide-headers"]
+            ),
+            ({ @Sendable in $0.diagnose() }, ["diagnose"]),
+            (
+                { @Sendable in
+                    $0.diagnose(
+                        finder: false, keepTempDirectory: true, archiveDestination: "/d.zip", archive: false, includeHostSysdiagnose: false)
+                },
+                [
                     "diagnose", "--no-finder", "--keep-temp-dir", "--archive-destination", "/d.zip", "--no-archive",
                     "--no-include-host-sysdiagnose",
-                ])
+                ]
+            ),
+        ] as [(DeviceCtlBuilder, [String])]
+    )
+    func operations(build: DeviceCtlBuilder, expected: [String]) {
+        #expect(build(devicectl()).command().arguments == expected)
+    }
+
+    @Test("Value types expose the arguments they render")
+    func valueArguments() {
+        #expect(DeviceCtlColumnOptions().arguments.isEmpty)
+        #expect(DeviceCtlFilterOptions().arguments.isEmpty)
+        #expect(DeviceCtlAppListOptions().arguments.isEmpty)
+        #expect(DeviceCtlLaunchOptions().arguments.isEmpty)
+        #expect(DeviceCtlOpenURLOptions().arguments.isEmpty)
+        #expect(DeviceCtlCopyOptions().arguments.isEmpty)
+        #expect(DeviceCtlAppearanceSettings().arguments.isEmpty)
+        #expect(DeviceCtlStatusBarOverride().arguments.isEmpty)
+        #expect(DeviceCtlPasteboardTransfer().arguments.isEmpty)
+        #expect(DeviceCtlPasteboardSync().arguments.isEmpty)
+        #expect(DeviceCtlBiometricsAction.query.arguments.isEmpty)
+        #expect(DeviceCtlSanitizer.allCases.map(\.arguments) == [["--asan-enabled"], ["--tsan-enabled"], ["--mtasan-enabled"]])
+        #expect(DeviceCtlFileDomain.crashLogs.arguments == ["--domain-type", "systemCrashLogs"])
+        #expect(DeviceCtlAppReference.bundleID("com.example.app").arguments == ["--app-bundle-id", "com.example.app"])
+        #expect(DeviceCtlAppReference.path("/a.app").arguments == ["--app-path", "/a.app"])
+        #expect(DeviceCtlLocationRoute.Waypoint(latitude: -33.8, longitude: 151.2).argument == "-33.8,151.2")
+        #expect(Set([DeviceCtlAppReference.bundleID("a"), .bundleID("a"), .path("a")]).count == 2)
     }
 }

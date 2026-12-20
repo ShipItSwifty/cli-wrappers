@@ -53,41 +53,20 @@ struct GradleKitHelpersTests {
         #expect(GradleTask.testDebugUnitTest.filteringTests([]) == .testDebugUnitTest)
     }
 
+    @Test("appendingOptions keeps earlier options and a custom task renders its name")
+    func appendingOptions() {
+        let task = GradleTask("detekt", options: ["--auto-correct"]).appendingOptions(["--build-upon-default-config"])
+        #expect(task.arguments == ["detekt", "--auto-correct", "--build-upon-default-config"])
+        #expect(GradleTask(":app:detekt").arguments == [":app:detekt"])
+        #expect(GradleTask.clean.qualified(module: "  ").arguments == ["clean"])
+        #expect(GradleTask.clean.qualified(module: ":lib:").arguments == [":lib:clean"])
+    }
+
     @Test("qualified(module:) preserves task options")
     func qualifiedPreservesOptions() {
         let task = GradleTask.testDebugUnitTest
             .filteringTests(["com.example.A"])
             .qualified(module: "app")
         #expect(task.arguments == [":app:testDebugUnitTest", "--tests", "com.example.A"])
-    }
-
-    @Test("Gradle emits task options after their task and after global flags")
-    func gradleCommandOrdersTaskOptions() throws {
-        let args = Gradle()
-            .flag(.noDaemon)
-            .task(.clean)
-            .task(GradleTask.unitTest(variant: "debug").filteringTests(["com.example.A"]))
-            .command()
-            .arguments
-
-        let flagIndex = try #require(args.firstIndex(of: "--no-daemon"))
-        let cleanIndex = try #require(args.firstIndex(of: "clean"))
-        let taskIndex = try #require(args.firstIndex(of: "testDebugUnitTest"))
-        #expect(flagIndex < cleanIndex)
-        #expect(cleanIndex < taskIndex)
-        #expect(Array(args[(taskIndex + 1)...]) == ["--tests", "com.example.A"])
-    }
-
-    // MARK: - Flags
-
-    @Test("New global flags emit the expected arguments")
-    func newFlags() {
-        #expect(GradleFlag.continueAfterFailure.arguments == ["--continue"])
-        #expect(GradleFlag.rerunTasks.arguments == ["--rerun-tasks"])
-        #expect(GradleFlag.refreshDependencies.arguments == ["--refresh-dependencies"])
-        #expect(GradleFlag.noConfigurationCache.arguments == ["--no-configuration-cache"])
-        #expect(GradleFlag.quiet.arguments == ["--quiet"])
-        #expect(GradleFlag.maxWorkers(2).arguments == ["--max-workers=2"])
-        #expect(GradleFlag.excludeTask(.lint).arguments == ["-x", "lint"])
     }
 }

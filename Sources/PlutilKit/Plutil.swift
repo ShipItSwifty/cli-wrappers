@@ -3,7 +3,7 @@ import SwiftyShell
 internal import WrapperSupport
 
 /// A format accepted by `plutil -convert`.
-public enum PlutilConversionFormat: String, Sendable {
+public enum PlutilConversionFormat: String, Sendable, Equatable, Hashable, CaseIterable {
     /// XML property list format, version 1.
     case xml = "xml1"
     /// Binary property list format, version 1.
@@ -17,7 +17,7 @@ public enum PlutilConversionFormat: String, Sendable {
 }
 
 /// A format accepted by `plutil -extract`.
-public enum PlutilExtractionFormat: String, Sendable {
+public enum PlutilExtractionFormat: String, Sendable, Equatable, Hashable, CaseIterable {
     /// XML property list format, version 1.
     case xml = "xml1"
     /// Binary property list format, version 1.
@@ -27,7 +27,7 @@ public enum PlutilExtractionFormat: String, Sendable {
 }
 
 /// A property list type that `plutil` can verify while extracting a value.
-public enum PlutilValueType: String, Sendable {
+public enum PlutilValueType: String, Sendable, Equatable, Hashable, CaseIterable {
     /// A Boolean value.
     case bool
     /// A signed 64-bit integer.
@@ -47,7 +47,7 @@ public enum PlutilValueType: String, Sendable {
 }
 
 /// A typed value accepted by `plutil -insert` and `plutil -replace`.
-public enum PlutilValue: Sendable {
+public enum PlutilValue: Sendable, Equatable, Hashable {
     /// A Boolean value.
     case bool(Bool)
     /// A signed 64-bit integer.
@@ -65,14 +65,15 @@ public enum PlutilValue: Sendable {
     /// A JSON fragment for a compound value.
     case json(String)
 
-    fileprivate var arguments: [String] {
+    /// The `-<type> <value>` arguments this value renders.
+    public var arguments: [String] {
         switch self {
         case .bool(let value):
             ["-bool", value ? "YES" : "NO"]
         case .integer(let value):
             ["-integer", String(value)]
         case .float(let value):
-            ["-float", String(value)]
+            ["-float", fixedNotation(value)]
         case .string(let value):
             ["-string", value]
         case .date(let value):
@@ -88,7 +89,7 @@ public enum PlutilValue: Sendable {
 }
 
 /// An empty property list collection accepted by `plutil -insert`.
-public enum PlutilEmptyCollection: String, Sendable {
+public enum PlutilEmptyCollection: String, Sendable, Equatable, Hashable, CaseIterable {
     /// An empty array.
     case array
     /// An empty dictionary.
@@ -96,7 +97,7 @@ public enum PlutilEmptyCollection: String, Sendable {
 }
 
 /// The destination for a converted property list.
-public enum PlutilConversionOutput: Sendable {
+public enum PlutilConversionOutput: Sendable, Equatable, Hashable {
     /// Replaces the input file with its converted representation.
     case replaceInput
     /// Writes the converted property list to a file.
@@ -104,7 +105,8 @@ public enum PlutilConversionOutput: Sendable {
     /// Writes the converted property list to standard output.
     case standardOutput
 
-    fileprivate var arguments: [String] {
+    /// The `-o <path>` arguments this destination renders; none when the input is replaced.
+    public var arguments: [String] {
         switch self {
         case .replaceInput:
             []
@@ -116,9 +118,14 @@ public enum PlutilConversionOutput: Sendable {
     }
 }
 
-/// A typed wrapper for macOS property list validation, conversion, extraction, and mutation.
+/// A typed wrapper for macOS `plutil`: property list validation, conversion, extraction, and mutation.
 ///
-/// Build one operation and execute it through SwiftyShell with ``run()``.
+/// Build one operation and execute it through SwiftyShell with ``run()``. Every modelled operation
+/// ends `plutil`'s options with `--`, so a file name that starts with a dash is still a file name.
+///
+/// ```swift
+/// let version = try await Plutil(context: shell).extractRaw("CFBundleShortVersionString", path: "Info.plist").run()
+/// ```
 public struct Plutil: RunnableCommandFamily {
     private var spec: CommandSpec
     private var operation: Operation?
@@ -129,7 +136,7 @@ public struct Plutil: RunnableCommandFamily {
     /// Creates a `plutil` command family bound to a shell context.
     ///
     /// - Parameter executablePath: The executable to run, resolved through `PATH` when it has no slash.
-    public init(context: ShellContext = .init(), executablePath: String = "plutil") {
+    public init(context: ShellContext = ShellContext(), executablePath: String = "plutil") {
         self.spec = CommandSpec(executable: executablePath, context: context)
     }
 
@@ -148,82 +155,138 @@ public struct Plutil: RunnableCommandFamily {
         modified(self) { $0.spec.stderr = destination }
     }
 
-    /// Checks one or more property list files for syntax errors.
-    /// - Parameters:
-    ///   - plistPath: The first property list to check.
-    ///   - additionalPlistPaths: Any additional property lists to check in the same invocation.
-    public func lint(_ plistPath: String, additionalPlistPaths: [String] = []) -> Self {
-        select(.lint([plistPath] + additionalPlistPaths))
+    // MARK: - Operations
+
+    /// `plutil -lint -- <paths>`: checks property list files for syntax errors.
+    ///
+    /// - Parameter paths: The property lists to check. An empty list builds an argv `plutil` rejects.
+    public func lint(_ paths: [String]) -> Self {
+        select(.lint(paths))
     }
 
-    /// **Mutating**: Converts a property list to another representation.
+    /// **Mutating**: `plutil -convert <format> [-o <output>] [-r] -- <path>`: converts a property
+    /// list to another representation.
+    ///
+    /// - Parameters:
+    ///   - path: The property list to convert.
+    ///   - format: The representation to write.
+    ///   - output: Where the result goes; by default it replaces the input file.
+    ///   - prettyPrinted: Write human-readable JSON (`-r`); only affects JSON output.
     public func convert(
-        _ plistPath: String,
+        _ path: String,
         to format: PlutilConversionFormat,
         output: PlutilConversionOutput = .replaceInput,
         prettyPrinted: Bool = false
     ) -> Self {
-        select(.convert(path: plistPath, format: format, output: output, prettyPrinted: prettyPrinted))
+        select(.convert(path: path, format: format, output: output, prettyPrinted: prettyPrinted))
     }
 
-    /// Extracts a value as a standalone property list, optionally asserting its type.
+    /// `plutil -extract <keyPath> <format> [-expect <type>] -- <path>`: extracts a value as a
+    /// standalone property list, optionally asserting its type.
+    ///
+    /// - Parameters:
+    ///   - keyPath: The key path of the value.
+    ///   - format: The representation to write.
+    ///   - expectedType: Fail unless the value has this type (`-expect`).
+    ///   - path: The property list to read.
     public func extract(
         _ keyPath: String,
         as format: PlutilExtractionFormat,
         expectedType: PlutilValueType? = nil,
-        from plistPath: String
+        path: String
     ) -> Self {
-        select(.extract(keyPath: keyPath, format: format.rawValue, expectedType: expectedType, path: plistPath))
+        select(.extract(keyPath: keyPath, format: format.rawValue, expectedType: expectedType, path: path))
     }
 
-    /// Extracts the unencapsulated representation of a property list value.
+    /// `plutil -extract <keyPath> raw [-expect <type>] [-n] -- <path>`: extracts the unencapsulated
+    /// representation of a value.
+    ///
+    /// - Parameters:
+    ///   - keyPath: The key path of the value.
+    ///   - expectedType: Fail unless the value has this type (`-expect`).
+    ///   - path: The property list to read.
+    ///   - omitTrailingNewline: Do not print a terminating newline (`-n`).
     public func extractRaw(
         _ keyPath: String,
         expectedType: PlutilValueType? = nil,
-        from plistPath: String,
+        path: String,
         omitTrailingNewline: Bool = false
     ) -> Self {
         select(
             .extractRaw(
                 keyPath: keyPath,
                 expectedType: expectedType,
-                path: plistPath,
+                path: path,
                 omitTrailingNewline: omitTrailingNewline
             ))
     }
 
-    /// **Mutating**: Inserts a typed value at a key path that does not already exist.
-    public func insert(_ value: PlutilValue, at keyPath: String, in plistPath: String) -> Self {
-        select(.insert(keyPath: keyPath, value: value, path: plistPath, append: false))
+    /// **Mutating**: `plutil -insert <keyPath> -<type> <value> -- <path>`: inserts a typed value at a
+    /// key path that does not already exist.
+    public func insert(_ value: PlutilValue, at keyPath: String, path: String) -> Self {
+        select(.insert(keyPath: keyPath, value: value, path: path, append: false))
     }
 
-    /// **Mutating**: Appends a typed value to the array at a key path.
-    public func append(_ value: PlutilValue, toArrayAt keyPath: String, in plistPath: String) -> Self {
-        select(.insert(keyPath: keyPath, value: value, path: plistPath, append: true))
+    /// **Mutating**: `plutil -insert <keyPath> -<type> <value> -append -- <path>`: appends a typed
+    /// value to the array at a key path.
+    public func append(_ value: PlutilValue, toArrayAt keyPath: String, path: String) -> Self {
+        select(.insert(keyPath: keyPath, value: value, path: path, append: true))
     }
 
-    /// **Mutating**: Inserts an empty array or dictionary at a key path that does not already exist.
-    public func insertEmpty(_ collection: PlutilEmptyCollection, at keyPath: String, in plistPath: String) -> Self {
-        select(.insertEmpty(keyPath: keyPath, collection: collection, path: plistPath))
+    /// **Mutating**: `plutil -insert <keyPath> -array|-dictionary -- <path>`: inserts an empty
+    /// collection at a key path that does not already exist.
+    public func insertEmpty(_ collection: PlutilEmptyCollection, at keyPath: String, path: String) -> Self {
+        select(.insertEmpty(keyPath: keyPath, collection: collection, path: path))
     }
 
-    /// **Mutating**: Replaces an existing value at a key path.
-    public func replace(_ value: PlutilValue, at keyPath: String, in plistPath: String) -> Self {
-        select(.replace(keyPath: keyPath, value: value, path: plistPath))
+    /// **Mutating**: `plutil -replace <keyPath> -<type> <value> -- <path>`: replaces the value at a
+    /// key path, or inserts it when the key path does not exist.
+    public func replace(_ value: PlutilValue, at keyPath: String, path: String) -> Self {
+        select(.replace(keyPath: keyPath, value: value, path: path))
     }
 
-    /// **Mutating**: Removes the value at a key path.
-    public func remove(_ keyPath: String, from plistPath: String) -> Self {
-        select(.remove(keyPath: keyPath, path: plistPath))
+    /// **Mutating**: `plutil -remove <keyPath> -- <path>`: removes the value at a key path.
+    public func remove(_ keyPath: String, path: String) -> Self {
+        select(.remove(keyPath: keyPath, path: path))
     }
 
-    /// Builds the selected `plutil` command.
+    // MARK: - Escape hatches
+
+    /// Selects an operation this wrapper does not model. `arguments` replace the current operation
+    /// and are passed as given, with no `--` added.
+    public func custom(_ arguments: [String]) -> Self {
+        select(.custom(arguments))
+    }
+
+    /// Sets raw arguments placed after the selected operation's own options, replacing earlier
+    /// ones, for a flag this wrapper does not model. Selecting another operation drops them.
+    ///
+    /// For a modelled operation they go before the `--` that ends `plutil`'s options, so they are
+    /// read as options (`-s`, `-e <extension>`) and never as file names.
+    public func trailingArguments(_ arguments: [String]) -> Self {
+        modified(self) { $0.spec.trailingArguments = arguments }
+    }
+
+    /// Builds the raw `plutil` command. Pure: launches nothing.
     public func command() -> Command {
-        modified(spec) { $0.arguments = operation?.arguments ?? [] }.command()
+        modified(spec) { built in
+            guard let operation else { return }
+            var arguments = operation.options
+            arguments += built.trailingArguments
+            if let files = operation.files {
+                arguments.append("--")
+                arguments += files
+            }
+            built.arguments = arguments
+            built.trailingArguments = []
+        }.command()
     }
 
     private func select(_ value: Operation) -> Self {
-        modified(self) { $0.operation = value }
+        modified(self) {
+            $0.spec.select([])
+            $0.operation = value
+        }
     }
 }
 
@@ -242,45 +305,54 @@ extension Plutil {
         case insertEmpty(keyPath: String, collection: PlutilEmptyCollection, path: String)
         case replace(keyPath: String, value: PlutilValue, path: String)
         case remove(keyPath: String, path: String)
+        case custom([String])
 
-        var arguments: [String] {
+        /// The arguments that precede the `--` separator.
+        var options: [String] {
             switch self {
-            case .lint(let paths):
-                ["-lint", "--"] + paths
-            case .convert(let path, let format, let output, let prettyPrinted):
-                ["-convert", format.rawValue] + output.arguments + (prettyPrinted ? ["-r"] : []) + ["--", path]
-            case .extract(let keyPath, let format, let expectedType, let path):
-                extractArguments(keyPath: keyPath, format: format, expectedType: expectedType, path: path)
-            case .extractRaw(let keyPath, let expectedType, let path, let omitTrailingNewline):
-                extractArguments(
-                    keyPath: keyPath,
-                    format: "raw",
-                    expectedType: expectedType,
-                    options: omitTrailingNewline ? ["-n"] : [],
-                    path: path
-                )
-            case .insert(let keyPath, let value, let path, let append):
-                ["-insert", keyPath] + value.arguments + (append ? ["-append"] : []) + ["--", path]
-            case .insertEmpty(let keyPath, let collection, let path):
-                ["-insert", keyPath, "-\(collection.rawValue)", "--", path]
-            case .replace(let keyPath, let value, let path):
-                ["-replace", keyPath] + value.arguments + ["--", path]
-            case .remove(let keyPath, let path):
-                ["-remove", keyPath, "--", path]
+            case .lint:
+                return ["-lint"]
+            case .convert(_, let format, let output, let prettyPrinted):
+                var args = ArgumentList(["-convert", format.rawValue])
+                args.append(contentsOf: output.arguments)
+                args.flag("-r", prettyPrinted)
+                return args.arguments
+            case .extract(let keyPath, let format, let expectedType, _):
+                var args = ArgumentList(["-extract", keyPath, format])
+                args.option("-expect", expectedType?.rawValue)
+                return args.arguments
+            case .extractRaw(let keyPath, let expectedType, _, let omitTrailingNewline):
+                var args = ArgumentList(["-extract", keyPath, "raw"])
+                args.option("-expect", expectedType?.rawValue)
+                args.flag("-n", omitTrailingNewline)
+                return args.arguments
+            case .insert(let keyPath, let value, _, let append):
+                var args = ArgumentList(["-insert", keyPath])
+                args.append(contentsOf: value.arguments)
+                args.flag("-append", append)
+                return args.arguments
+            case .insertEmpty(let keyPath, let collection, _):
+                return ["-insert", keyPath, "-\(collection.rawValue)"]
+            case .replace(let keyPath, let value, _):
+                return ["-replace", keyPath] + value.arguments
+            case .remove(let keyPath, _):
+                return ["-remove", keyPath]
+            case .custom(let arguments):
+                return arguments
             }
         }
 
-        private func extractArguments(
-            keyPath: String,
-            format: String,
-            expectedType: PlutilValueType?,
-            options: [String] = [],
-            path: String
-        ) -> [String] {
-            ["-extract", keyPath, format]
-                + (expectedType.map { ["-expect", $0.rawValue] } ?? [])
-                + options
-                + ["--", path]
+        /// The file names that follow the `--` separator; `nil` when the operation adds no separator.
+        var files: [String]? {
+            switch self {
+            case .lint(let paths):
+                paths
+            case .convert(let path, _, _, _), .extract(_, _, _, let path), .extractRaw(_, _, let path, _),
+                .insert(_, _, let path, _), .insertEmpty(_, _, let path), .replace(_, _, let path), .remove(_, let path):
+                [path]
+            case .custom:
+                nil
+            }
         }
     }
 }

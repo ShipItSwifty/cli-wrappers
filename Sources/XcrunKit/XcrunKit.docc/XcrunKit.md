@@ -4,16 +4,24 @@ Typed argv builders for `xcrun` and the tools it launches: `simctl`, `xcresultto
 
 ## Overview
 
-Every family here runs through `xcrun`, so each initializer takes an `executablePath` for the `xcrun`
-binary. ``Simctl`` models simulator management, including app launch with arguments and environment.
-``XCResultTool`` reads `.xcresult` bundles and ``Xccov`` reads their coverage.
+Each tool that ships inside Xcode takes an ``XcrunLauncher``: by default it runs as `xcrun <tool> …`,
+and `.direct(path:)` runs the tool's own executable instead. ``Simctl`` models simulator
+management, including app launch with arguments and environment. ``XCResultTool`` reads `.xcresult`
+bundles and ``Xccov`` reads their coverage.
+
+Options such as ``Simctl/deviceSet(_:)`` persist; selecting an operation replaces the previous one
+with its arguments. A `device` is a device UDID, a device name, or `booted`.
 
 ```swift
 let launch = Simctl(context: shell)
     .launch(
-        "booted", bundleIdentifier: "com.example.app",
+        device: "booted", bundleID: "com.example.app",
         arguments: ["-ui-test"], environment: ["MODE": "test"], terminateRunning: true
     )
+
+let set = Simctl(context: shell, launcher: .direct(path: simctlPath))
+    .deviceSet("/tmp/ExampleDevices")
+    .list(.devices, json: true)
 ```
 
 Read a simulator's unified log with `log show`, bound the run with a timeout, and decode structured styles:
@@ -21,21 +29,57 @@ Read a simulator's unified log with `log show`, bound the run with a timeout, an
 ```swift
 let result = try await Simctl(context: shell)
     .timeout(.seconds(30))
-    .readLog("booted", options: .init(last: .minutes(5), style: .ndjson, predicate: "subsystem == \"com.example.app\""))
+    .readLog(
+        device: "booted",
+        options: SimctlLogShowOptions(last: .minutes(5), style: .ndjson, predicate: "subsystem == \"com.example.app\"")
+    )
 let entries = try result.entries()
 ```
 
-``SimctlCommand/logStream(_:options:)`` builds `log stream`, which never ends on its own: run it with a
-timeout, or spawn it and tear it down.
+``SimctlCommand/logStream(device:options:)`` builds `log stream`, which never ends on its own: run it
+with a timeout, or spawn it and tear it down.
 
 ## Topics
+
+### Launching Xcode tools
+
+- ``XcrunLauncher``
 
 ### Simulators
 
 - ``Simctl``
 - ``SimctlCommand``
 - ``SimctlListTarget``
-- ``SimctlLaunchConsole``
+- ``SimctlArchitecture``
+- ``SimctlLaunchOutput``
+- ``SimctlAppContainer``
+
+### Simulator state
+
+- ``SimctlPrivacyAction``
+- ``SimctlPrivacyService``
+- ``SimctlLocationAction``
+- ``SimctlCoordinate``
+- ``SimctlLocationPacing``
+- ``SimctlStatusBarAction``
+- ``SimctlStatusBarOverride``
+- ``SimctlStatusBarDataNetwork``
+- ``SimctlStatusBarWiFiMode``
+- ``SimctlStatusBarCellularMode``
+- ``SimctlStatusBarBatteryState``
+- ``SimctlUIOption``
+- ``SimctlAppearance``
+- ``SimctlContentSize``
+- ``SimctlKeychainAction``
+
+### Simulator IO and runtimes
+
+- ``SimctlIOOperation``
+- ``SimctlVideoCodec``
+- ``SimctlMaskPolicy``
+- ``SimctlScreenshotType``
+- ``SimctlRuntimeOperation``
+- ``SimctlRuntimeDeleteTarget``
 
 ### Simulator logs
 
@@ -53,13 +97,16 @@ timeout, or spawn it and tear it down.
 
 - ``XCResultTool``
 - ``XCResultLogType``
-- ``XCResultExportKind``
+- ``XCResultObjectFormat``
+- ``XCResultExport``
 - ``Xccov``
-- ``XccovScope``
+- ``XccovReportScope``
+- ``XccovArchiveScope``
 
 ### Versioning
 
 - ``Agvtool``
+- ``AgvtoolTerseness``
 
 ### The `xcrun` front end
 

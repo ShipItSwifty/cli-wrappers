@@ -1,70 +1,102 @@
-/// A typed option for the `swiftlint` command.
+/// A typed `swiftlint lint` option and its raw arguments.
 public struct SwiftLintOption: Sendable, Equatable, Hashable {
-
-    /// The raw arguments emitted for this option.
+    /// The arguments this option renders.
     public let arguments: [String]
 
-    /// Creates a `SwiftLintOption` from raw arguments.
-    public init(_ arguments: String...) {
-        precondition(!arguments.isEmpty, "A swiftlint option must include at least one argument.")
-        self.arguments = arguments
+    /// Creates an option the factories below do not model.
+    public init(_ flag: String, _ values: String...) {
+        self.arguments = [flag] + values
     }
 
-    private init(arguments: [String]) {
-        precondition(!arguments.isEmpty, "A swiftlint option must include at least one argument.")
-        self.arguments = arguments
-    }
-
-    /// Creates a custom swiftlint option.
-    public static func custom(_ flag: String, values: String...) -> Self {
-        Self(arguments: [flag] + values)
-    }
-
-    // MARK: - Lint Options
-
-    /// `--config <path>` — A configuration file; repeat it for a parent-child chain.
+    /// `--config <path>`: a configuration file; add it several times for a parent-child chain.
     public static func config(_ path: String) -> Self {
         Self("--config", path)
     }
 
-    /// `--strict` — Upgrade warnings to serious violations, so they fail the run.
+    /// `--strict`: upgrade warnings to serious violations, so they fail the run.
     public static let strict = Self("--strict")
 
-    /// `--lenient` — Downgrade serious violations to warnings.
+    /// `--lenient`: downgrade serious violations to warnings.
     public static let lenient = Self("--lenient")
 
-    /// `--quiet` — Print only violations.
+    /// `--quiet`: print only violations, without status logs.
     public static let quiet = Self("--quiet")
 
-    /// `--no-cache` — Ignore the lint cache.
+    /// `--no-cache`: ignore the lint cache.
     public static let noCache = Self("--no-cache")
 
-    /// `--force-exclude` — Exclude files in the configuration's `excluded` even when passed as paths or
+    /// `--force-exclude`: exclude files in the configuration's `excluded` even when passed as paths or
     /// script input files.
     public static let forceExclude = Self("--force-exclude")
 
-    /// `--use-script-input-files` — Lint the files named by `SCRIPT_INPUT_FILE_*` variables.
+    /// `--use-script-input-files`: lint the files named by `SCRIPT_INPUT_FILE_*` variables.
     public static let useScriptInputFiles = Self("--use-script-input-files")
 
-    /// `--use-script-input-file-lists` — Lint the files listed in the `.xcfilelist` files named by
+    /// `--use-script-input-file-lists`: lint the files listed in the `.xcfilelist` files named by
     /// `SCRIPT_INPUT_FILE_LIST_*` variables, one path per line; SwiftLint skips a list with another
-    /// extension. Unlike `useScriptInputFiles`, the environment stays small however many files are linted.
+    /// extension. Unlike ``useScriptInputFiles``, the environment stays small however many files are
+    /// linted.
     public static let useScriptInputFileLists = Self("--use-script-input-file-lists")
 
-    /// `--reporter <name>` — The report format, such as `xcode`, `json` or `github-actions-logging`.
-    public static func reporter(_ name: String) -> Self {
-        Self("--reporter", name)
+    /// `--reporter <reporter>`: the report format (the tool defaults to ``SwiftLintReporter/xcode``).
+    public static func reporter(_ reporter: SwiftLintReporter) -> Self {
+        Self("--reporter", reporter.rawValue)
     }
 
-    /// `--output <path>` — Write the report to a file.
+    /// `--output <path>`: write the report to a file instead of stdout.
     public static func output(_ path: String) -> Self {
         Self("--output", path)
     }
 
-    /// `--working-directory <path>` — SwiftLint changes to this directory after resolving paths and
+    /// `--working-directory <path>`: SwiftLint changes to this directory after resolving paths and
     /// configuration against the launch directory, so relative paths do not follow it. To lint another
     /// directory, set the process working directory instead.
     public static func workingDirectory(_ path: String) -> Self {
         Self("--working-directory", path)
     }
+}
+
+/// A report format accepted by `swiftlint lint --reporter`.
+///
+/// The set grows with SwiftLint releases, so this is open: the static members are the reporters
+/// `swiftlint reporters` lists, and ``init(_:)`` takes any other identifier.
+public struct SwiftLintReporter: Sendable, Equatable, Hashable {
+    /// The reporter identifier passed to `--reporter`.
+    public let rawValue: String
+
+    /// Creates a reporter from its identifier.
+    public init(_ rawValue: String) {
+        self.rawValue = rawValue
+    }
+
+    /// `csv`: comma-separated values.
+    public static let csv = Self("csv")
+    /// `checkstyle`: Checkstyle XML.
+    public static let checkstyle = Self("checkstyle")
+    /// `codeclimate`: a JSON array in Code Climate format.
+    public static let codeClimate = Self("codeclimate")
+    /// `emoji`: a human-readable format with emoji.
+    public static let emoji = Self("emoji")
+    /// `github-actions-logging`: messages GitHub Actions annotates.
+    public static let githubActionsLogging = Self("github-actions-logging")
+    /// `gitlab`: JUnit XML as GitLab reads it.
+    public static let gitLab = Self("gitlab")
+    /// `html`: HTML.
+    public static let html = Self("html")
+    /// `json`: a JSON array.
+    public static let json = Self("json")
+    /// `junit`: JUnit XML.
+    public static let junit = Self("junit")
+    /// `markdown`: Markdown tables.
+    public static let markdown = Self("markdown")
+    /// `relative-path`: violations with relative paths.
+    public static let relativePath = Self("relative-path")
+    /// `sarif`: the Static Analysis Results Interchange Format.
+    public static let sarif = Self("sarif")
+    /// `sonarqube`: SonarQube's import format.
+    public static let sonarQube = Self("sonarqube")
+    /// `summary`: a summary table of all violations.
+    public static let summary = Self("summary")
+    /// `xcode`: the format Xcode shows in the IDE (the tool's default).
+    public static let xcode = Self("xcode")
 }

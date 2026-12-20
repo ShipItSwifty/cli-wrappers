@@ -62,7 +62,7 @@ public struct DeviceCtlDisplaySize: Sendable, Equatable, Hashable, Decodable {
 /// Every flag is optional because devicectl omits keys it does not report: a single-display
 /// simulator omits `active`, so ``active`` is `nil` there and never `false`. Treat `nil` as
 /// "not reported", not as "off".
-public struct DeviceCtlDisplay: Sendable, Equatable, Decodable {
+public struct DeviceCtlDisplay: Sendable, Equatable, Hashable, Decodable {
     /// The id that `--display` and `--display-unique-id` options take.
     public let uniqueID: String?
     /// The numeric display id.
@@ -117,7 +117,7 @@ public struct DeviceCtlDisplay: Sendable, Equatable, Decodable {
 /// ```
 ///
 /// `--stream` prints human-readable text, not JSON, so this type decodes only the one-shot form.
-public struct DeviceCtlDisplays: Sendable, Equatable {
+public struct DeviceCtlDisplays: Sendable, Equatable, Hashable {
     /// The device-wide backlight state, e.g. `activeOn`.
     public let backlightState: String?
     /// The displays, in the order devicectl reports them.

@@ -2,18 +2,22 @@ import Foundation
 import SwiftyShell
 internal import WrapperSupport
 
-/// A typed wrapper for `xcrun xccov` commands.
+/// A typed wrapper for `xccov`, which reads, compares, and merges Xcode code coverage data.
+///
+/// ```swift
+/// let report = try await Xccov(context: shell).viewReport(path: "build/tests.xcresult", json: true).run()
+/// ```
 public struct Xccov: RunnableCommandFamily {
     private var spec: CommandSpec
 
     /// The shell context used when running this command family.
     public var context: ShellContext { spec.config.context }
 
-    /// Creates a `xcrun xccov` command family bound to a shell context.
+    /// Creates an `xccov` command family bound to a shell context.
     ///
-    /// - Parameter executablePath: The executable to run, resolved through `PATH` when it has no slash.
-    public init(context: ShellContext = .init(), executablePath: String = "xcrun") {
-        self.spec = CommandSpec(executable: executablePath, prefix: ["xccov"], context: context)
+    /// - Parameter launcher: How `xccov` is started; by default `xcrun xccov`.
+    public init(context: ShellContext = ShellContext(), launcher: XcrunLauncher = .xcrun()) {
+        self.spec = CommandSpec(executable: launcher.executable, prefix: launcher.prefix(tool: "xccov"), context: context)
     }
 
     /// Returns a new value with updated shared tool configuration.
@@ -21,76 +25,103 @@ public struct Xccov: RunnableCommandFamily {
         modified(self) { $0.spec.config = update($0.spec.config) }
     }
 
-    /// Redirects stdout for the built `xcrun xccov` command.
+    /// Redirects stdout for the built `xccov` command.
     public func settingStdoutDestination(_ destination: OutputDestination) -> Self {
         modified(self) { $0.spec.stdout = destination }
     }
 
-    /// Redirects stderr for the built `xcrun xccov` command.
+    /// Redirects stderr for the built `xccov` command.
     public func settingStderrDestination(_ destination: OutputDestination) -> Self {
         modified(self) { $0.spec.stderr = destination }
     }
 
-    /// Uses `xccov view --report --json <xcresultPath>`.
-    public func viewReportJSON(xcresultPath: String) -> Self {
-        operation(["view", "--report", "--json", xcresultPath])
-    }
+    // MARK: - Operations
 
-    /// `xccov view --report [scope] [--json] <path>`: reads the coverage report in an `.xcresult`
-    /// bundle.
+    /// `xccov view --report [scope] [--json] <path>`: line coverage per target, file, and function
+    /// from the report in an `.xcresult` bundle.
     ///
     /// - Parameters:
     ///   - path: An `.xcresult` bundle.
     ///   - scope: Narrows the report to targets, one target's files, or one file's functions.
     ///   - json: Pass `--json` for machine-readable output.
-    public func viewReport(path: String, scope: XccovScope? = nil, json: Bool = true) -> Self {
-        operation(["view", "--report"] + (scope?.arguments ?? []) + flag("--json", json) + [path])
+    public func viewReport(path: String, scope: XccovReportScope? = nil, json: Bool = false) -> Self {
+        var args = ArgumentList(["view", "--report"])
+        args.append(contentsOf: scope?.arguments ?? [])
+        args.flag("--json", json)
+        args.append(path)
+        return operation(args.arguments)
     }
 
-    /// `xccov view --archive [--file-list | --file <path>] [--json] <xcresult>`: raw execution counts.
+    /// `xccov view --archive [--file-list | --file <path>] [--json] <path>`: raw execution counts
+    /// from the archive in an `.xcresult` bundle.
     ///
     /// - Parameters:
-    ///   - xcresultPath: An `.xcresult` bundle.
-    ///   - file: A source path to read counts for. `nil` lists the files instead when `fileList` is set.
-    ///   - fileList: Pass `--file-list` to list files with coverage data.
+    ///   - path: An `.xcresult` bundle.
+    ///   - scope: Lists the files with coverage data, or reads one file's counts.
     ///   - json: Pass `--json` for machine-readable output.
-    public func viewArchive(xcresultPath: String, file: String? = nil, fileList: Bool = false, json: Bool = false) -> Self {
-        operation(
-            ["view", "--archive"] + flag("--file-list", fileList) + optionalOption("--file", file) + flag("--json", json)
-                + [xcresultPath]
-        )
+    public func viewArchive(path: String, scope: XccovArchiveScope? = nil, json: Bool = false) -> Self {
+        var args = ArgumentList(["view", "--archive"])
+        args.append(contentsOf: scope?.arguments ?? [])
+        args.flag("--json", json)
+        args.append(path)
+        return operation(args.arguments)
     }
 
-    /// `xccov diff --json [--path-equivalence <from,to>] <before> <after>`: compares two coverage
+    /// `xccov diff [--json] [--path-equivalence <from,to>] <before> <after>`: compares two coverage
     /// reports (`.xccovreport`) or two `.xcresult` bundles.
     ///
-    /// - Parameter pathEquivalence: Maps source paths in `before` onto `after`, as `from,to`.
-    public func diff(before: String, after: String, pathEquivalence: String? = nil) -> Self {
-        operation(["diff", "--json"] + optionalOption("--path-equivalence", pathEquivalence) + [before, after])
+    /// - Parameters:
+    ///   - pathEquivalence: Maps source paths in `before` onto `after`, as `from,to`.
+    ///   - json: Pass `--json` for machine-readable output. `xccov help diff` lists `--json` in
+    ///     every form of the command.
+    public func diff(before: String, after: String, pathEquivalence: String? = nil, json: Bool = false) -> Self {
+        var args = ArgumentList(["diff"])
+        args.flag("--json", json)
+        args.option("--path-equivalence", pathEquivalence)
+        args.append(contentsOf: [before, after])
+        return operation(args.arguments)
     }
 
-    /// **Mutating**: `xccov merge [--outReport <path>] [--outArchive <path>] <inputs>...`.
+    /// **Mutating**: `xccov merge [--outReport <path>] [--outArchive <path>] <paths>`: merges coverage
+    /// reports and archives.
     ///
     /// Writes `merged.xccovreport` and `merged.xccovarchive` into the working directory when the
-    /// output paths are omitted.
+    /// output paths are `nil`.
     ///
-    /// - Parameter inputs: Alternating reports and archives, in the order `xccov merge` expects.
-    public func merge(inputs: [String], outReport: String? = nil, outArchive: String? = nil) -> Self {
-        operation(["merge"] + optionalOption("--outReport", outReport) + optionalOption("--outArchive", outArchive) + inputs)
+    /// - Parameter paths: Alternating reports and archives, in the order `xccov merge` expects.
+    public func merge(_ paths: [String], outReport: String? = nil, outArchive: String? = nil) -> Self {
+        var args = ArgumentList(["merge"])
+        args.option("--outReport", outReport)
+        args.option("--outArchive", outArchive)
+        args.append(contentsOf: paths)
+        return operation(args.arguments)
     }
 
-    /// Builds the raw `xcrun xccov` command.
+    // MARK: - Escape hatches
+
+    /// Selects an operation this wrapper does not model. `arguments` replace the current operation.
+    public func custom(_ arguments: [String]) -> Self {
+        operation(arguments)
+    }
+
+    /// Sets raw arguments placed after the selected operation's own, replacing earlier ones, for a
+    /// flag this wrapper does not model. Selecting another operation drops them.
+    public func trailingArguments(_ arguments: [String]) -> Self {
+        modified(self) { $0.spec.trailingArguments = arguments }
+    }
+
+    /// Builds the raw `xccov` command. Pure: launches nothing.
     public func command() -> Command {
         spec.command()
     }
 
     private func operation(_ values: [String]) -> Self {
-        modified(self) { $0.spec.arguments = values }
+        modified(self) { $0.spec.select(values) }
     }
 }
 
 /// What `xccov view --report` narrows its output to.
-public enum XccovScope: Sendable, Equatable, Hashable {
+public enum XccovReportScope: Sendable, Equatable, Hashable {
     /// `--only-targets`.
     case onlyTargets
     /// `--files-for-target <name>`.
@@ -98,11 +129,29 @@ public enum XccovScope: Sendable, Equatable, Hashable {
     /// `--functions-for-file <name or path>`.
     case functionsForFile(String)
 
-    var arguments: [String] {
+    /// The arguments this value renders.
+    public var arguments: [String] {
         switch self {
         case .onlyTargets: ["--only-targets"]
         case .filesForTarget(let name): ["--files-for-target", name]
         case .functionsForFile(let file): ["--functions-for-file", file]
+        }
+    }
+}
+
+/// What `xccov view --archive` reads.
+public enum XccovArchiveScope: Sendable, Equatable, Hashable {
+    /// `--file-list`: the files the archive has coverage data for.
+    case fileList
+    /// `--file <path>`: the line and subrange execution counts of one file, by the path it had when
+    /// the archive was created.
+    case file(String)
+
+    /// The arguments this value renders.
+    public var arguments: [String] {
+        switch self {
+        case .fileList: ["--file-list"]
+        case .file(let path): ["--file", path]
         }
     }
 }

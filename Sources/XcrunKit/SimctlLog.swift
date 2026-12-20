@@ -1,5 +1,6 @@
 import Foundation
 import SwiftyShell
+internal import WrapperSupport
 
 /// An output format accepted by `log show --style` and `log stream --style`.
 public enum SimctlLogStyle: String, Sendable, Equatable, Hashable, CaseIterable {
@@ -28,7 +29,8 @@ public enum SimctlLogDuration: Sendable, Equatable, Hashable {
     /// `boot`: everything since the device last booted.
     case sinceBoot
 
-    var argument: String {
+    /// The argument this value renders.
+    public var argument: String {
         switch self {
         case .seconds(let value): "\(value)s"
         case .minutes(let value): "\(value)m"
@@ -109,27 +111,22 @@ public struct SimctlLogShowOptions: Sendable, Equatable, Hashable {
     }
 
     /// The arguments after `log show`, in a fixed order.
-    var arguments: [String] {
-        var values: [String] = []
-        if let last { values += ["--last", last.argument] }
-        if let start { values += ["--start", Self.unixTime(start)] }
-        if let end { values += ["--end", Self.unixTime(end)] }
-        if let style { values += ["--style", style.rawValue] }
-        if let predicate { values += ["--predicate", predicate] }
-        if let process { values += ["--process", process] }
-        values += Self.toggle("info", info)
-        values += Self.toggle("debug", debug)
-        values += Self.toggle("signpost", signpost)
-        return values
+    public var arguments: [String] {
+        var args = ArgumentList()
+        args.option("--last", last?.argument)
+        args.option("--start", start.map(Self.unixTime))
+        args.option("--end", end.map(Self.unixTime))
+        args.option("--style", style?.rawValue)
+        args.option("--predicate", predicate)
+        args.option("--process", process)
+        args.toggle("info", info)
+        args.toggle("debug", debug)
+        args.toggle("signpost", signpost)
+        return args.arguments
     }
 
     private static func unixTime(_ date: Date) -> String {
         "@\(Int(date.timeIntervalSince1970.rounded(.down)))"
-    }
-
-    private static func toggle(_ name: String, _ value: Bool?) -> [String] {
-        guard let value else { return [] }
-        return [value ? "--\(name)" : "--no-\(name)"]
     }
 }
 
@@ -168,15 +165,15 @@ public struct SimctlLogStreamOptions: Sendable, Equatable, Hashable {
     }
 
     /// The arguments after `log stream`, in a fixed order.
-    var arguments: [String] {
-        var values: [String] = []
-        if let level { values += ["--level", level.rawValue] }
-        if let style { values += ["--style", style.rawValue] }
-        if let predicate { values += ["--predicate", predicate] }
-        if let process { values += ["--process", process] }
-        if let eventType { values += ["--type", eventType.rawValue] }
-        if let signpost { values.append(signpost ? "--signpost" : "--no-signpost") }
-        return values
+    public var arguments: [String] {
+        var args = ArgumentList()
+        args.option("--level", level?.rawValue)
+        args.option("--style", style?.rawValue)
+        args.option("--predicate", predicate)
+        args.option("--process", process)
+        args.option("--type", eventType?.rawValue)
+        args.toggle("signpost", signpost)
+        return args.arguments
     }
 }
 
@@ -287,38 +284,38 @@ public struct SimctlLogResult: Sendable, Equatable {
 }
 
 extension SimctlCommand {
-    /// Builds `simctl spawn <device> log show [options]`: reads the simulator's unified log.
+    /// `spawn <device> log show [options]`: reads the simulator's unified log.
     ///
     /// - Parameter options: `log show` options; none reads the default-level events the tool chooses.
-    public static func logShow(_ device: String, options: SimctlLogShowOptions = .init()) -> Self {
-        spawn(device, executable: "log", arguments: ["show"] + options.arguments)
+    public static func logShow(device: String, options: SimctlLogShowOptions = SimctlLogShowOptions()) -> Self {
+        spawnProcess(device: device, executable: "log", arguments: ["show"] + options.arguments)
     }
 
-    /// Builds `simctl spawn <device> log stream [options]`: follows the simulator's unified log.
+    /// `spawn <device> log stream [options]`: follows the simulator's unified log.
     ///
     /// The command runs until it is interrupted, so run it with a timeout or spawn and terminate it.
-    public static func logStream(_ device: String, options: SimctlLogStreamOptions = .init()) -> Self {
-        spawn(device, executable: "log", arguments: ["stream"] + options.arguments)
+    public static func logStream(device: String, options: SimctlLogStreamOptions = SimctlLogStreamOptions()) -> Self {
+        spawnProcess(device: device, executable: "log", arguments: ["stream"] + options.arguments)
     }
 }
 
 extension Simctl {
-    /// Uses `simctl spawn <device> log show`; see ``SimctlCommand/logShow(_:options:)``.
-    public func logShow(_ device: String, options: SimctlLogShowOptions = .init()) -> Self {
-        command(.logShow(device, options: options))
+    /// See ``SimctlCommand/logShow(device:options:)``.
+    public func logShow(device: String, options: SimctlLogShowOptions = SimctlLogShowOptions()) -> Self {
+        command(.logShow(device: device, options: options))
     }
 
-    /// Uses `simctl spawn <device> log stream`; see ``SimctlCommand/logStream(_:options:)``.
-    public func logStream(_ device: String, options: SimctlLogStreamOptions = .init()) -> Self {
-        command(.logStream(device, options: options))
+    /// See ``SimctlCommand/logStream(device:options:)``.
+    public func logStream(device: String, options: SimctlLogStreamOptions = SimctlLogStreamOptions()) -> Self {
+        command(.logStream(device: device, options: options))
     }
 
     /// Runs `log show` in the simulator and returns its output as a typed result.
     ///
     /// Chain `.timeout(_:)` before calling to bound the run; a timeout or a non-zero exit throws the
     /// `ShellError` unchanged.
-    public func readLog(_ device: String, options: SimctlLogShowOptions = .init()) async throws -> SimctlLogResult {
-        let output = try await logShow(device, options: options).run()
+    public func readLog(device: String, options: SimctlLogShowOptions = SimctlLogShowOptions()) async throws -> SimctlLogResult {
+        let output = try await logShow(device: device, options: options).run()
         return SimctlLogResult(style: options.style, text: output.stdout)
     }
 }

@@ -1,26 +1,78 @@
+import SwiftyShell
 import Testing
+import XcrunKit
 
 @testable import LLVMCovKit
 
+@Suite("LLVMCov")
 struct LLVMCovTests {
+    private static func llvmCov() -> LLVMCov {
+        LLVMCov(context: ShellContext(environment: [:]))
+    }
+
     @Test(
-        "Builds coverage reports and source displays",
+        "Every operation emits its full argv behind xcrun llvm-cov",
         arguments: [
+            ({ @Sendable in $0.report(binary: "App") }, ["report", "App"]),
             (
                 { @Sendable in $0.report(binary: "App", instrumentProfile: "coverage.profdata") },
-                ["llvm-cov", "report", "-instr-profile=coverage.profdata", "App"]
+                ["report", "-instr-profile=coverage.profdata", "App"]
             ),
-            ({ @Sendable in $0.report(binary: "App") }, ["llvm-cov", "report", "App"]),
+            ({ @Sendable in $0.show(binary: "App") }, ["show", "App"]),
             (
                 { @Sendable in $0.show(binary: "App", instrumentProfile: "coverage.profdata") },
-                ["llvm-cov", "show", "-instr-profile=coverage.profdata", "App"]
+                ["show", "-instr-profile=coverage.profdata", "App"]
             ),
-            ({ @Sendable in $0.show(binary: "App") }, ["llvm-cov", "show", "App"]),
+            ({ @Sendable in $0.export(binary: "App") }, ["export", "App"]),
+            (
+                { @Sendable in $0.export(binary: "App", instrumentProfile: "c.profdata", format: .lcov, summaryOnly: true) },
+                ["export", "-instr-profile=c.profdata", "-format=lcov", "-summary-only", "App"]
+            ),
+            ({ @Sendable in $0.export(binary: "App", format: .text) }, ["export", "-format=text", "App"]),
         ] as [(@Sendable (LLVMCov) -> LLVMCov, [String])]
     )
     func operations(build: @Sendable (LLVMCov) -> LLVMCov, expected: [String]) {
-        let command = build(LLVMCov(context: .init(environment: [:]), executablePath: "xcrun")).command()
+        let command = build(Self.llvmCov()).command()
         #expect(command.executableName == "xcrun")
-        #expect(command.arguments == expected)
+        #expect(command.arguments == ["llvm-cov"] + expected)
+    }
+
+    @Test("A direct launcher runs llvm-cov's own executable")
+    func directLauncher() {
+        let command = LLVMCov(context: ShellContext(environment: [:]), launcher: .direct(path: "llvm-cov")).report(binary: "App").command()
+        #expect(command.executableName == "llvm-cov")
+        #expect(command.arguments == ["report", "App"])
+    }
+
+    @Test("Selecting another operation drops the previous positionals and trailing arguments")
+    func operationReplacement() {
+        #expect(
+            Self.llvmCov().report(binary: "A").trailingArguments(["-sources", "a.swift"]).show(binary: "B").command().arguments == [
+                "llvm-cov", "show", "B",
+            ])
+    }
+
+    @Test("custom and trailingArguments are the escape hatches")
+    func escapeHatches() {
+        #expect(Self.llvmCov().custom(["gcov", "a.gcda"]).command().arguments == ["llvm-cov", "gcov", "a.gcda"])
+        #expect(Self.llvmCov().custom([]).command().arguments == ["llvm-cov"])
+        let report = Self.llvmCov().report(binary: "App")
+        #expect(
+            report.trailingArguments(["-sources", "Sources"]).command().arguments == ["llvm-cov", "report", "App", "-sources", "Sources"])
+        #expect(report.trailingArguments(["-a"]).trailingArguments(["-b"]).command().arguments == ["llvm-cov", "report", "App", "-b"])
+        #expect(report.trailingArguments(["-a"]).trailingArguments([]).command().arguments == ["llvm-cov", "report", "App"])
+    }
+
+    @Test("Paths with spaces or a leading dash stay single arguments")
+    func awkwardValues() {
+        #expect(
+            Self.llvmCov().report(binary: "-My App", instrumentProfile: "My Profile.profdata").command().arguments == [
+                "llvm-cov", "report", "-instr-profile=My Profile.profdata", "-My App",
+            ])
+    }
+
+    @Test("Raw values match llvm-cov help")
+    func rawValues() {
+        #expect(LLVMCovExportFormat.allCases.map(\.rawValue) == ["text", "lcov"])
     }
 }

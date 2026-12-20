@@ -6,9 +6,13 @@ import Testing
 
 @Suite("Simctl log")
 struct SimctlLogTests {
+    private static func simctl() -> Simctl {
+        Simctl(context: ShellContext(environment: [:]))
+    }
+
     @Test("log show with no options spawns the tool in the simulator")
     func showDefaults() {
-        let command = Simctl(executablePath: "xcrun").logShow("UDID").buildCommand()
+        let command = Self.simctl().logShow(device: "UDID").command()
         #expect(command.executableName == "xcrun")
         #expect(command.arguments == ["simctl", "spawn", "UDID", "log", "show"])
     }
@@ -18,7 +22,7 @@ struct SimctlLogTests {
         let options = SimctlLogShowOptions(
             last: .minutes(5), start: Date(timeIntervalSince1970: 1_766_000_000.9), end: Date(timeIntervalSince1970: 1_766_000_600),
             style: .ndjson, predicate: "subsystem == \"com.example.app\"", process: "ExampleApp", info: true, debug: true, signpost: true)
-        let arguments = Simctl(executablePath: "xcrun").logShow("booted", options: options).buildCommand().arguments
+        let arguments = Self.simctl().logShow(device: "booted", options: options).command().arguments
         #expect(
             arguments == [
                 "simctl", "spawn", "booted", "log", "show", "--last", "5m", "--start", "@1766000000", "--end", "@1766000600",
@@ -29,7 +33,8 @@ struct SimctlLogTests {
 
     @Test("A false toggle renders the --no- form and nil omits it")
     func showToggles() {
-        let arguments = SimctlCommand.logShow("U", options: .init(info: false, debug: nil, signpost: false)).arguments
+        let arguments = SimctlCommand.logShow(device: "U", options: SimctlLogShowOptions(info: false, debug: nil, signpost: false))
+            .arguments
         #expect(arguments == ["spawn", "U", "log", "show", "--no-info", "--no-signpost"])
     }
 
@@ -39,40 +44,42 @@ struct SimctlLogTests {
             (SimctlLogDuration.seconds(30), "30s"), (.minutes(2), "2m"), (.hours(1), "1h"), (.days(3), "3d"), (.sinceBoot, "boot"),
         ])
     func durations(duration: SimctlLogDuration, expected: String) {
-        let arguments = SimctlCommand.logShow("U", options: .init(last: duration)).arguments
+        let arguments = SimctlCommand.logShow(device: "U", options: SimctlLogShowOptions(last: duration)).arguments
         #expect(arguments == ["spawn", "U", "log", "show", "--last", expected])
     }
 
     @Test("Every style renders its raw value", arguments: SimctlLogStyle.allCases)
     func styles(style: SimctlLogStyle) {
-        let arguments = SimctlCommand.logShow("U", options: .init(style: style)).arguments
-        #expect(arguments.suffix(2) == ["--style", style.rawValue])
+        let arguments = SimctlCommand.logShow(device: "U", options: SimctlLogShowOptions(style: style)).arguments
+        #expect(arguments == ["spawn", "U", "log", "show", "--style", style.rawValue])
     }
 
     @Test("A predicate stays one argument")
     func predicateIsOneArgument() {
         let predicate = "eventMessage CONTAINS \"a b\" AND messageType == 'Error'"
-        let arguments = SimctlCommand.logShow("U", options: .init(predicate: predicate)).arguments
-        #expect(arguments.last == predicate)
-        #expect(arguments.count == 6)
+        let arguments = SimctlCommand.logShow(device: "U", options: SimctlLogShowOptions(predicate: predicate)).arguments
+        #expect(arguments == ["spawn", "U", "log", "show", "--predicate", predicate])
     }
 
     @Test("log stream renders its options")
     func streamOptions() {
         let options = SimctlLogStreamOptions(
             level: .debug, style: .compact, predicate: "category == \"ui\"", process: "123", eventType: .log, signpost: true)
-        let arguments = Simctl(executablePath: "xcrun").logStream("U", options: options).buildCommand().arguments
+        let arguments = Self.simctl().logStream(device: "U", options: options).command().arguments
         #expect(
             arguments == [
                 "simctl", "spawn", "U", "log", "stream", "--level", "debug", "--style", "compact", "--predicate", "category == \"ui\"",
                 "--process", "123", "--type", "log", "--signpost",
             ])
-        #expect(SimctlCommand.logStream("U").arguments == ["spawn", "U", "log", "stream"])
+        #expect(SimctlCommand.logStream(device: "U").arguments == ["spawn", "U", "log", "stream"])
+        #expect(SimctlLogStreamOptions(signpost: false).arguments == ["--no-signpost"])
+        #expect(SimctlLogStreamOptions().arguments.isEmpty)
+        #expect(SimctlLogShowOptions().arguments.isEmpty)
     }
 
     @Test("Selecting log show replaces the previous operation")
     func replacesOperation() {
-        let arguments = Simctl(executablePath: "xcrun").boot("U").logShow("U").buildCommand().arguments
+        let arguments = Self.simctl().boot(device: "U").trailingArguments(["-x"]).logShow(device: "U").command().arguments
         #expect(arguments == ["simctl", "spawn", "U", "log", "show"])
     }
 }
@@ -133,8 +140,8 @@ struct SimctlLogResultTests {
     @Test("readLog runs the built command and wraps stdout")
     func readLogRunsThroughExecutor() async throws {
         let mock = MockExecutor(stdout: "{\"eventMessage\":\"hello\"}\n")
-        let result = try await Simctl(context: ShellContext(executor: mock), executablePath: "xcrun")
-            .readLog("UDID", options: .init(last: .seconds(10), style: .ndjson))
+        let result = try await Simctl(context: ShellContext(executor: mock, environment: [:]))
+            .readLog(device: "UDID", options: SimctlLogShowOptions(last: .seconds(10), style: .ndjson))
         #expect(try result.entries().map(\.eventMessage) == ["hello"])
         #expect(
             mock.recordedCommands.map(\.arguments) == [["simctl", "spawn", "UDID", "log", "show", "--last", "10s", "--style", "ndjson"]])
@@ -144,7 +151,7 @@ struct SimctlLogResultTests {
     func readLogFailure() async {
         let mock = MockExecutor(stubs: [.init("xcrun", returning: ShellOutput(stderr: "boom", exitCode: 1))])
         await #expect(throws: ShellError.self) {
-            try await Simctl(context: ShellContext(executor: mock), executablePath: "xcrun").readLog("UDID")
+            try await Simctl(context: ShellContext(executor: mock, environment: [:])).readLog(device: "UDID")
         }
     }
 }

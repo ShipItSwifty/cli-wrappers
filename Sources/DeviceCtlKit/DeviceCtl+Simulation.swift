@@ -1,7 +1,7 @@
 import Foundation
 internal import WrapperSupport
 
-// `device simulate`: locations, status bar overrides, and biometric events.
+// `device simulate`: locations, status bar overrides, biometric events, and shakes.
 extension DeviceCtl {
     // MARK: - Location
 
@@ -14,7 +14,7 @@ extension DeviceCtl {
     public func simulateLocation(latitude: Double, longitude: Double, device: String) -> Self {
         deviceOperation(
             ["device", "simulate", "location", "coordinate"], device: device,
-            ["--latitude=\(latitude)", "--longitude=\(longitude)"])
+            ["--latitude=\(fixedNotation(latitude))", "--longitude=\(fixedNotation(longitude))"])
     }
 
     /// `device simulate location clear`.
@@ -36,14 +36,14 @@ extension DeviceCtl {
         deviceOperation(["device", "simulate", "location", "route"], device: device, route.arguments)
     }
 
-    /// `device simulate location scenario`.
+    /// `device simulate location scenario --device <device> -- <nameOrFile>`.
+    ///
+    /// **Mutating**.
     ///
     /// - Parameter nameOrFile: A scenario from ``listLocationScenarios(device:)``, or the path of a
     ///   scenario file inside the simulator runtime.
-    ///
-    /// **Mutating**.
     public func simulateLocationScenario(_ nameOrFile: String, device: String) -> Self {
-        modified(deviceOperation(["device", "simulate", "location", "scenario"], device: device)) { $0.trailing = [nameOrFile] }
+        deviceOperation(["device", "simulate", "location", "scenario"], device: device, positionals: [nameOrFile])
     }
 
     // MARK: - Status bar
@@ -55,11 +55,11 @@ extension DeviceCtl {
         deviceOperation(["device", "simulate", "statusBar", "override"], device: device, override.arguments)
     }
 
-    /// `device simulate statusBar preset`.
+    /// `device simulate statusBar preset --device <device> -- <preset>`.
     ///
     /// **Mutating**.
     public func applyStatusBarPreset(_ preset: DeviceCtlStatusBarPreset, device: String) -> Self {
-        modified(deviceOperation(["device", "simulate", "statusBar", "preset"], device: device)) { $0.trailing = [preset.rawValue] }
+        deviceOperation(["device", "simulate", "statusBar", "preset"], device: device, positionals: [preset.rawValue])
     }
 
     /// `device simulate statusBar clear`.
@@ -74,13 +74,21 @@ extension DeviceCtl {
         deviceOperation(["device", "simulate", "statusBar", "show"], device: device)
     }
 
-    // MARK: - Biometrics
+    // MARK: - Biometrics and motion
 
-    /// `device simulate biometrics`: presents a match or a failure for every supported biometric
-    /// type. Biometrics must be enrolled; see ``biometrics(_:device:)``.
+    /// `device simulate biometrics --success|--failure`: presents a match or a failure for every
+    /// supported biometric type. Biometrics must be enrolled; see ``biometrics(_:device:)``.
     ///
     /// **Mutating**.
     public func simulateBiometrics(_ outcome: DeviceCtlBiometricOutcome, device: String) -> Self {
         deviceOperation(["device", "simulate", "biometrics"], device: device, ["--\(outcome.rawValue)"])
+    }
+
+    /// `device simulate shake`: apps on the device receive a shake motion event, as if the user
+    /// shook it. Only booted iPhone and iPad simulators support it.
+    ///
+    /// **Mutating**.
+    public func simulateShake(device: String) -> Self {
+        deviceOperation(["device", "simulate", "shake"], device: device)
     }
 }

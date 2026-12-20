@@ -7,7 +7,16 @@ Typed argv builders for every `xcrun devicectl` subcommand.
 ``DeviceCtl`` covers physical-device management: listing devices, installing and launching apps,
 copying files, controlling the pasteboard and appearance, simulating location and biometrics, and
 managing profiles. Options that group several flags are value types, for example
-``DeviceCtlLaunchOptions`` and ``DeviceCtlCopyOptions``.
+``DeviceCtlLaunchOptions`` and ``DeviceCtlCopyOptions``; each exposes the `arguments` it renders.
+
+`DeviceCtl(context:launcher:)` runs `xcrun devicectl` by default. Pass
+`launcher: .direct(path:)` with the path `xcrun --find devicectl` reports to skip the `xcrun`
+lookup on every call.
+
+The output options (`--json-output`, `--timeout`, `--quiet`, `--verbose`,
+`--omit-deprecated-fields-in-json`, `--log-output`) persist across operations. Every positional
+(an app path, a bundle identifier and the app's arguments, a URL, profile paths) follows a `--`, so a
+value that starts with a dash stays a positional.
 
 ``DeviceCtl/displays(device:stream:)`` has a typed result, ``DeviceCtlDisplays``, for its JSON output. The
 `--stream` form prints human-readable text instead, which it does not decode.
@@ -28,8 +37,11 @@ Operations that change a device are marked **Mutating** in their documentation.
 ### Apps
 
 - ``DeviceCtlAppListOptions``
+- ``DeviceCtlAppReference``
 - ``DeviceCtlLaunchOptions``
+- ``DeviceCtlSanitizer``
 - ``DeviceCtlOpenURLOptions``
+- ``DeviceCtlSignal``
 
 ### Files and pasteboard
 

@@ -8,46 +8,67 @@ extension DeviceCtl {
     /// `device pasteboard copy`: puts data on the device pasteboard. Without `files`, devicectl reads
     /// UTF-8 text from stdin and writes it under the plain-text types.
     ///
-    /// - Parameters:
-    ///   - type: One UTI for non-text data; each file becomes its own pasteboard item.
-    ///   - files: Host files to read instead of stdin.
-    ///   - pasteboard: The device pasteboard's name; devicectl defaults to `general`.
-    ///
     /// **Mutating**.
-    public func pasteboardCopy(device: String, type: String? = nil, files: [String] = [], pasteboard: String? = nil) -> Self {
-        deviceOperation(
-            ["device", "pasteboard", "copy"], device: device,
-            optionalOption("--type", type) + repeated("--file", files) + optionalOption("--device-pasteboard", pasteboard))
+    ///
+    /// - Parameters:
+    ///   - device: The device's identifier, ECID, serial number, UDID, name, or DNS name.
+    ///   - type: One UTI for non-text data (`--type`); each file becomes its own pasteboard item.
+    ///   - files: Host files to read instead of stdin, one `--file` each.
+    ///   - devicePasteboard: The device pasteboard's name (`--device-pasteboard`); devicectl
+    ///     defaults to `general`.
+    public func pasteboardCopy(device: String, type: String? = nil, files: [String] = [], devicePasteboard: String? = nil) -> Self {
+        var values = ArgumentList()
+        values.option("--type", type)
+        values.repeated("--file", files)
+        values.option("--device-pasteboard", devicePasteboard)
+        return deviceOperation(["device", "pasteboard", "copy"], device: device, values.arguments)
     }
 
     /// `device pasteboard paste`: writes the pasteboard contents to stdout, so ``jsonOutput(_:)`` must
     /// be a file path rather than `-`.
     ///
     /// - Parameters:
-    ///   - type: The UTI to extract; without it devicectl looks for text.
-    ///   - item: The zero-based pasteboard item.
-    public func pasteboardPaste(device: String, type: String? = nil, item: Int? = nil, pasteboard: String? = nil) -> Self {
-        deviceOperation(
-            ["device", "pasteboard", "paste"], device: device,
-            optionalOption("--type", type) + optionalNumber("--item", item) + optionalOption("--device-pasteboard", pasteboard))
+    ///   - device: The device's identifier, ECID, serial number, UDID, name, or DNS name.
+    ///   - type: The UTI to extract (`--type`); without it devicectl looks for text.
+    ///   - item: The zero-based pasteboard item (`--item`); devicectl defaults to the first.
+    ///   - devicePasteboard: The device pasteboard's name (`--device-pasteboard`); devicectl
+    ///     defaults to `general`.
+    public func pasteboardPaste(device: String, type: String? = nil, item: Int? = nil, devicePasteboard: String? = nil) -> Self {
+        var values = ArgumentList()
+        values.option("--type", type)
+        values.option("--item", item)
+        values.option("--device-pasteboard", devicePasteboard)
+        return deviceOperation(["device", "pasteboard", "paste"], device: device, values.arguments)
     }
 
     /// `device pasteboard info`: every item and flavor with its type and size, transferring no data.
-    public func pasteboardInfo(device: String, pasteboard: String? = nil) -> Self {
-        deviceOperation(["device", "pasteboard", "info"], device: device, optionalOption("--device-pasteboard", pasteboard))
+    ///
+    /// - Parameter devicePasteboard: The device pasteboard's name (`--device-pasteboard`); devicectl
+    ///   defaults to `general`.
+    public func pasteboardInfo(device: String, devicePasteboard: String? = nil) -> Self {
+        var values = ArgumentList()
+        values.option("--device-pasteboard", devicePasteboard)
+        return deviceOperation(["device", "pasteboard", "info"], device: device, values.arguments)
     }
 
-    /// `device pasteboard monitor`: reports pasteboard changes for `sessionTimeout` seconds (300 by default).
-    public func pasteboardMonitor(device: String, sessionTimeout: Int? = nil, pasteboard: String? = nil) -> Self {
-        deviceOperation(
-            ["device", "pasteboard", "monitor"], device: device,
-            optionalNumber("--session-timeout", sessionTimeout) + optionalOption("--device-pasteboard", pasteboard))
+    /// `device pasteboard monitor`: reports pasteboard changes until the session times out.
+    ///
+    /// - Parameters:
+    ///   - sessionTimeout: Seconds to monitor (`--session-timeout`); devicectl defaults to 300 and
+    ///     requires it to be under ``deviceTimeout(seconds:)``.
+    ///   - devicePasteboard: The device pasteboard's name (`--device-pasteboard`); devicectl
+    ///     defaults to `general`.
+    public func pasteboardMonitor(device: String, sessionTimeout: Int? = nil, devicePasteboard: String? = nil) -> Self {
+        var values = ArgumentList()
+        values.option("--session-timeout", sessionTimeout)
+        values.option("--device-pasteboard", devicePasteboard)
+        return deviceOperation(["device", "pasteboard", "monitor"], device: device, values.arguments)
     }
 
     /// `device pasteboard transfer to`: copies the host pasteboard to the device.
     ///
     /// **Mutating**.
-    public func pasteboardTransferToDevice(device: String, options: DeviceCtlPasteboardTransfer = .init()) -> Self {
+    public func pasteboardTransferToDevice(device: String, options: DeviceCtlPasteboardTransfer = DeviceCtlPasteboardTransfer()) -> Self {
         deviceOperation(["device", "pasteboard", "transfer", "to"], device: device, options.arguments)
     }
 
@@ -55,31 +76,37 @@ extension DeviceCtl {
     /// produces promises, the process stays alive to fulfil them until the host pasteboard changes.
     ///
     /// **Mutating** (the host pasteboard).
-    public func pasteboardTransferFromDevice(device: String, options: DeviceCtlPasteboardTransfer = .init()) -> Self {
+    public func pasteboardTransferFromDevice(device: String, options: DeviceCtlPasteboardTransfer = DeviceCtlPasteboardTransfer()) -> Self {
         deviceOperation(["device", "pasteboard", "transfer", "from"], device: device, options.arguments)
     }
 
-    /// `device pasteboard sync-with-host`: keeps both pasteboards in sync for `sessionTimeout` seconds.
+    /// `device pasteboard sync-with-host`: keeps both pasteboards in sync until the session times out.
     ///
     /// **Mutating**.
-    public func pasteboardSyncWithHost(device: String, options: DeviceCtlPasteboardSync = .init()) -> Self {
+    public func pasteboardSyncWithHost(device: String, options: DeviceCtlPasteboardSync = DeviceCtlPasteboardSync()) -> Self {
         deviceOperation(["device", "pasteboard", "sync-with-host"], device: device, options.arguments)
     }
 
     // MARK: - Darwin notifications
 
-    /// `device notification post`: posts Darwin notifications.
+    /// `device notification post`: posts Darwin notifications, one `--name` each.
     ///
     /// **Mutating**.
     public func postNotifications(_ names: [String], device: String) -> Self {
-        deviceOperation(["device", "notification", "post"], device: device, repeated("--name", names))
+        var values = ArgumentList()
+        values.repeated("--name", names)
+        return deviceOperation(["device", "notification", "post"], device: device, values.arguments)
     }
 
-    /// `device notification observe`: waits for Darwin notifications, for `sessionTimeout` seconds
-    /// (300 by default). The session timeout must be under the global ``deviceTimeout(seconds:)``.
+    /// `device notification observe`: waits for Darwin notifications, one `--name` each, until the
+    /// session times out.
+    ///
+    /// - Parameter sessionTimeout: Seconds to wait (`--session-timeout`); devicectl defaults to 300
+    ///   and requires it to be under ``deviceTimeout(seconds:)``.
     public func observeNotifications(_ names: [String], device: String, sessionTimeout: Int? = nil) -> Self {
-        deviceOperation(
-            ["device", "notification", "observe"], device: device,
-            repeated("--name", names) + optionalNumber("--session-timeout", sessionTimeout))
+        var values = ArgumentList()
+        values.repeated("--name", names)
+        values.option("--session-timeout", sessionTimeout)
+        return deviceOperation(["device", "notification", "observe"], device: device, values.arguments)
     }
 }

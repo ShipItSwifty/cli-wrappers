@@ -1,324 +1,416 @@
 import Foundation
-
-/// A typed target accepted by `simctl list`.
-public struct SimctlListTarget: Sendable, Equatable, Hashable {
-    /// The raw arguments that represent the list target.
-    public let arguments: [String]
-
-    /// Creates a `simctl list` target from raw arguments.
-    public init(_ arguments: String...) {
-        precondition(!arguments.isEmpty, "A simctl list target must include at least one argument.")
-        self.arguments = arguments
-    }
-
-    private init(arguments: [String]) {
-        precondition(!arguments.isEmpty, "A simctl list target must include at least one argument.")
-        self.arguments = arguments
-    }
-
-    /// Creates a custom list target.
-    public static func custom(_ value: String) -> Self {
-        Self(arguments: [value])
-    }
-
-    /// The `devices` list target.
-    public static let devices = Self("devices")
-    /// The `devicetypes` list target.
-    public static let devicetypes = Self("devicetypes")
-    /// The `runtimes` list target.
-    public static let runtimes = Self("runtimes")
-    /// The `pairs` list target.
-    public static let pairs = Self("pairs")
-}
-
-/// How `simctl launch` attaches the app's output.
-public enum SimctlLaunchConsole: Sendable, Equatable, Hashable, CaseIterable {
-    /// `--console`: attach stdout and stderr to the command.
-    case attached
-    /// `--console-pty`: attach them through a pseudo-terminal.
-    case pty
-
-    var flag: String {
-        switch self {
-        case .attached: "--console"
-        case .pty: "--console-pty"
-        }
-    }
-}
+internal import WrapperSupport
 
 /// A typed `simctl` subcommand and its arguments.
+///
+/// Every factory here has a method of the same name on ``Simctl``; build a `SimctlCommand` when the
+/// operation is chosen apart from the place that runs it, and select it with ``Simctl/command(_:)``.
+///
+/// A `device` is a device UDID, a device name, or `booted`.
 public struct SimctlCommand: Sendable, Equatable, Hashable {
-    /// The raw arguments that represent the subcommand.
+    /// The arguments after `simctl`: the subcommand and its arguments.
     public let arguments: [String]
     let childEnvironment: [String: String]
 
-    /// Creates a `simctl` command from a subcommand name and optional arguments.
+    /// Creates a `simctl` command the factories below do not model.
     public init(_ subcommand: String, _ arguments: String...) {
-        precondition(!subcommand.isEmpty, "A simctl command must include a subcommand.")
         self.init(arguments: [subcommand] + arguments)
     }
 
-    private init(arguments: [String], childEnvironment: [String: String] = [:]) {
-        precondition(!arguments.isEmpty, "A simctl command must include at least one argument.")
+    init(arguments: [String], childEnvironment: [String: String] = [:]) {
         self.arguments = arguments
         self.childEnvironment = childEnvironment
     }
 
-    /// Creates a custom `simctl` command.
-    public static func custom(_ subcommand: String, arguments: [String] = []) -> Self {
-        Self(arguments: [subcommand] + arguments)
+    // MARK: - Inventory
+
+    /// `help [subcommand]`.
+    public static func help(_ subcommand: String? = nil) -> Self {
+        Self(arguments: ["help"] + (subcommand.map { [$0] } ?? []))
     }
 
-    /// Builds a `help` command.
-    public static func help(_ subject: String? = nil) -> Self {
-        var arguments = ["help"]
-        if let subject {
-            arguments.append(subject)
-        }
-        return Self(arguments: arguments)
-    }
-
-    /// Builds a `list` command.
+    /// `list [--json] [-v] [target] [search term]`.
+    ///
+    /// - Parameters:
+    ///   - target: Limits the list to devices, device types, runtimes, or pairs.
+    ///   - searchTerm: A case-insensitive filter on each item's description, or `available`. simctl
+    ///     only applies it together with a `target`.
+    ///   - json: Pass `--json` for machine-readable output.
+    ///   - verbose: Pass `-v` for more verbose output.
     public static func list(
         _ target: SimctlListTarget? = nil,
+        searchTerm: String? = nil,
         json: Bool = false,
-        searchTerm: String? = nil
+        verbose: Bool = false
     ) -> Self {
-        var arguments = ["list"]
+        var args = ArgumentList(["list"])
+        args.flag("--json", json)
+        args.flag("-v", verbose)
         if let target {
-            arguments.append(contentsOf: target.arguments)
+            args.append(target.rawValue)
         }
         if let searchTerm {
-            arguments.append(searchTerm)
+            args.append(searchTerm)
         }
-        if json {
-            arguments.append("--json")
-        }
-        return Self(arguments: arguments)
+        return Self(arguments: args.arguments)
     }
 
-    /// Builds a `create` command.
-    public static func create(name: String, deviceType: String, runtime: String) -> Self {
-        Self(arguments: ["create", name, deviceType, runtime])
+    // MARK: - Device lifecycle
+
+    /// **Mutating**: `create <name> <device type> [<runtime>]`. simctl picks the newest runtime
+    /// compatible with the device type when `runtime` is `nil`.
+    public static func create(name: String, deviceType: String, runtime: String? = nil) -> Self {
+        Self(arguments: ["create", name, deviceType] + (runtime.map { [$0] } ?? []))
     }
 
-    /// Builds a `clone` command.
-    public static func clone(_ device: String, to name: String) -> Self {
-        Self(arguments: ["clone", device, name])
+    /// **Mutating**: `clone <device> <new name> [<destination device set>]`.
+    ///
+    /// - Parameter destinationDeviceSet: The device set path to create the clone in; `nil` uses the
+    ///   source device's set.
+    public static func clone(device: String, to name: String, destinationDeviceSet: String? = nil) -> Self {
+        Self(arguments: ["clone", device, name] + (destinationDeviceSet.map { [$0] } ?? []))
     }
 
-    /// Builds a `delete` command.
-    public static func delete(_ devices: [String]) -> Self {
+    /// **Mutating**: `delete <devices>`. A value may also be `unavailable`, `unused-default`, or `all`.
+    public static func delete(devices: [String]) -> Self {
         Self(arguments: ["delete"] + devices)
     }
 
-    /// Builds a `boot` command.
-    public static func boot(_ device: String) -> Self {
-        Self(arguments: ["boot", device])
-    }
-
-    /// **Mutating**: Builds a `reboot` command for Xcode 27 or later.
-    public static func reboot(_ device: String) -> Self {
-        Self(arguments: ["reboot", device])
-    }
-
-    /// Builds a `bootstatus` command.
+    /// **Mutating**: `boot <device> [--arch=<arch>] [--disabledJob=<job>…] [--enabledJob=<job>…]
+    /// [--checked-allocations]`.
     ///
     /// - Parameters:
-    ///   - device: Device UDID, name, or `booted`.
-    ///   - boot: Pass `-b` to boot the device if it is not already booted, then wait for it.
-    public static func bootStatus(_ device: String, boot: Bool = false) -> Self {
-        Self(arguments: ["bootstatus", device] + (boot ? ["-b"] : []))
+    ///   - arch: The architecture to boot the simulator as.
+    ///   - disabledJobs: launchd jobs to disable, one `--disabledJob` each.
+    ///   - enabledJobs: launchd jobs to enable that would normally be disabled, one `--enabledJob` each.
+    ///   - checkedAllocations: Spawn every process of this boot session with checked allocations.
+    ///   - environment: Variables for the booted device's environment, set as `SIMCTL_CHILD_<name>`
+    ///     on the command (see ``launch(device:bundleID:arguments:environment:terminateRunning:waitForDebugger:output:arch:checkedAllocations:)``).
+    public static func boot(
+        device: String,
+        arch: SimctlArchitecture? = nil,
+        disabledJobs: [String] = [],
+        enabledJobs: [String] = [],
+        checkedAllocations: Bool = false,
+        environment: [String: String] = [:]
+    ) -> Self {
+        var args = ArgumentList(["boot", device])
+        args.equalsOption("--arch", arch?.rawValue)
+        args.append(contentsOf: disabledJobs.map { "--disabledJob=\($0)" })
+        args.append(contentsOf: enabledJobs.map { "--enabledJob=\($0)" })
+        args.flag("--checked-allocations", checkedAllocations)
+        return Self(arguments: args.arguments, childEnvironment: environment)
     }
 
-    /// Builds a `shutdown` command.
-    public static func shutdown(_ devices: [String]) -> Self {
-        Self(arguments: ["shutdown"] + devices)
+    /// **Mutating**: `reboot <device>`: shuts the device down and boots it again. Xcode 27 or later.
+    ///
+    /// - Parameter environment: Variables for the rebooted device's environment, set as
+    ///   `SIMCTL_CHILD_<name>` on the command.
+    public static func reboot(device: String, environment: [String: String] = [:]) -> Self {
+        Self(arguments: ["reboot", device], childEnvironment: environment)
     }
 
-    /// Builds an `erase` command.
-    public static func erase(_ devices: [String]) -> Self {
+    /// `bootstatus <device> [-b] [-c] [-d]`: prints boot status until the device finishes booting.
+    ///
+    /// - Parameters:
+    ///   - boot: Pass `-b` to boot the device if it is not already booted, which mutates it.
+    ///   - continuous: Pass `-c` to keep monitoring through boot and shutdown cycles. The command then
+    ///     never ends on its own.
+    ///   - dataMigration: Pass `-d` to print data migration information when it is available.
+    public static func bootStatus(device: String, boot: Bool = false, continuous: Bool = false, dataMigration: Bool = false) -> Self {
+        var args = ArgumentList(["bootstatus", device])
+        args.flag("-b", boot)
+        args.flag("-c", continuous)
+        args.flag("-d", dataMigration)
+        return Self(arguments: args.arguments)
+    }
+
+    /// **Mutating**: `shutdown <device>`. `all` shuts down every running device.
+    public static func shutdown(device: String) -> Self {
+        Self(arguments: ["shutdown", device])
+    }
+
+    /// **Mutating**: `erase <devices>`: erases contents and settings. `all` erases every device.
+    public static func erase(devices: [String]) -> Self {
         Self(arguments: ["erase"] + devices)
     }
 
-    /// Builds a `rename` command.
-    public static func rename(_ device: String, to name: String) -> Self {
+    /// **Mutating**: `rename <device> <name>`.
+    public static func rename(device: String, to name: String) -> Self {
         Self(arguments: ["rename", device, name])
     }
 
-    /// Builds an `upgrade` command.
-    public static func upgrade(_ devices: [String]) -> Self {
-        Self(arguments: ["upgrade"] + devices)
+    /// **Mutating**: `upgrade <device> <runtime>`: moves a device to a newer runtime.
+    public static func upgrade(device: String, runtime: String) -> Self {
+        Self(arguments: ["upgrade", device, runtime])
     }
 
-    /// Builds a `pair` command.
-    public static func pair(_ watch: String, with phone: String) -> Self {
+    /// **Mutating**: `pair <watch> <phone>`: creates a watch and phone pair from two devices.
+    public static func pair(watch: String, phone: String) -> Self {
         Self(arguments: ["pair", watch, phone])
     }
 
-    /// Builds an `unpair` command.
-    public static func unpair(_ device: String) -> Self {
-        Self(arguments: ["unpair", device])
+    /// **Mutating**: `unpair <pair>`, by the pair's UUID from `list pairs`.
+    public static func unpair(pair: String) -> Self {
+        Self(arguments: ["unpair", pair])
     }
 
-    /// Builds an `install` command.
-    public static func install(_ device: String, appAt path: String) -> Self {
+    /// **Mutating**: `pair_activate <pair>`: makes a pair the active one, by the pair's UUID.
+    public static func pairActivate(pair: String) -> Self {
+        Self(arguments: ["pair_activate", pair])
+    }
+
+    // MARK: - Apps
+
+    /// **Mutating**: `install <device> <path>`: installs an `.app` bundle.
+    public static func install(device: String, path: String) -> Self {
         Self(arguments: ["install", device, path])
     }
 
-    /// Builds an `uninstall` command.
-    public static func uninstall(_ device: String, bundleIdentifier: String) -> Self {
-        Self(arguments: ["uninstall", device, bundleIdentifier])
+    /// **Mutating**: `install_app_data <device> <path>`: replaces an app's container with an
+    /// `.xcappdata` package, terminating the app first if it is running.
+    public static func installAppData(device: String, path: String) -> Self {
+        Self(arguments: ["install_app_data", device, path])
     }
 
-    /// Builds a `launch` command: `simctl launch [options] <device> <bundle id> [arguments...]`.
+    /// **Mutating**: `uninstall <device> <bundle id>`.
+    public static func uninstall(device: String, bundleID: String) -> Self {
+        Self(arguments: ["uninstall", device, bundleID])
+    }
+
+    /// **Mutating**: `launch [options] <device> <bundle id> [arguments...]`.
     ///
     /// - Parameters:
     ///   - arguments: Arguments passed to the app, after the bundle identifier.
-    ///   - environment: Variables passed to the app via `SIMCTL_CHILD_<name>`.
+    ///   - environment: Variables for the launched app. simctl only forwards variables carrying the
+    ///     `SIMCTL_CHILD_` prefix, so each `name` is set as `SIMCTL_CHILD_<name>` on the command.
+    ///     Explicit tool configuration overrides or unsets take precedence for the prefixed name.
     ///   - terminateRunning: Pass `--terminate-running-process` to relaunch an already-running app.
     ///   - waitForDebugger: Pass `--wait-for-debugger` to start the app suspended.
-    ///   - console: Attach the app's stdout and stderr to the command.
+    ///   - output: Attach the app's output to the command, which then runs until the app exits, or
+    ///     redirect it to files.
+    ///   - arch: The architecture to run a universal app as. Requires runtime 26 or newer.
+    ///   - checkedAllocations: Launch the app with checked allocations enabled.
     public static func launch(
-        _ device: String,
-        bundleIdentifier: String,
+        device: String,
+        bundleID: String,
         arguments: [String] = [],
         environment: [String: String] = [:],
         terminateRunning: Bool = false,
         waitForDebugger: Bool = false,
-        console: SimctlLaunchConsole? = nil
+        output: SimctlLaunchOutput? = nil,
+        arch: SimctlArchitecture? = nil,
+        checkedAllocations: Bool = false
     ) -> Self {
-        var values = ["launch"]
-        if terminateRunning { values.append("--terminate-running-process") }
-        if waitForDebugger { values.append("--wait-for-debugger") }
-        if let console { values.append(console.flag) }
-        return Self(arguments: values + [device, bundleIdentifier] + arguments, childEnvironment: environment)
+        var args = ArgumentList(["launch"])
+        args.flag("--wait-for-debugger", waitForDebugger)
+        args.equalsOption("--arch", arch?.rawValue)
+        args.append(contentsOf: output?.arguments ?? [])
+        args.flag("--terminate-running-process", terminateRunning)
+        args.flag("--checked-allocations", checkedAllocations)
+        args.append(contentsOf: [device, bundleID])
+        args.append(contentsOf: arguments)
+        return Self(arguments: args.arguments, childEnvironment: environment)
     }
 
-    /// Builds a `terminate` command.
-    public static func terminate(_ device: String, bundleIdentifier: String) -> Self {
-        Self(arguments: ["terminate", device, bundleIdentifier])
+    /// **Mutating**: `terminate <device> <bundle id>`.
+    public static func terminate(device: String, bundleID: String) -> Self {
+        Self(arguments: ["terminate", device, bundleID])
     }
 
-    /// Builds a `spawn` command.
-    public static func spawn(_ device: String, executable: String, arguments: [String] = []) -> Self {
-        Self(arguments: ["spawn", device, executable] + arguments)
-    }
-
-    /// Builds an `openurl` command.
-    public static func openURL(_ device: String, _ value: String) -> Self {
-        Self(arguments: ["openurl", device, value])
-    }
-
-    /// Builds a `get_app_container` command.
-    public static func getAppContainer(
-        _ device: String,
-        bundleIdentifier: String,
-        container: String? = nil
+    /// `spawn [options] <device> <executable> [arguments...]`: runs an executable inside the
+    /// device. Whether it mutates the device depends on the executable.
+    ///
+    /// - Parameters:
+    ///   - executable: A name searched in the device's `PATH`, or a path.
+    ///   - arguments: Arguments passed to the executable.
+    ///   - environment: Variables for the spawned process, set as `SIMCTL_CHILD_<name>` on the
+    ///     command (see ``launch(device:bundleID:arguments:environment:terminateRunning:waitForDebugger:output:arch:checkedAllocations:)``).
+    ///   - waitForDebugger: Pass `--wait-for-debugger` to start the process suspended.
+    ///   - arch: The architecture to run a universal binary as.
+    ///   - checkedAllocations: Spawn the process with checked allocations enabled.
+    public static func spawnProcess(
+        device: String,
+        executable: String,
+        arguments: [String] = [],
+        environment: [String: String] = [:],
+        waitForDebugger: Bool = false,
+        arch: SimctlArchitecture? = nil,
+        checkedAllocations: Bool = false
     ) -> Self {
-        var arguments = ["get_app_container", device, bundleIdentifier]
-        if let container {
-            arguments.append(container)
-        }
-        return Self(arguments: arguments)
+        var args = ArgumentList(["spawn"])
+        args.flag("--wait-for-debugger", waitForDebugger)
+        args.equalsOption("--arch", arch?.rawValue)
+        args.flag("--checked-allocations", checkedAllocations)
+        args.append(contentsOf: [device, executable])
+        args.append(contentsOf: arguments)
+        return Self(arguments: args.arguments, childEnvironment: environment)
     }
 
-    /// Builds a `getenv` command, reading an environment variable inside the booted simulator.
-    public static func getenv(_ device: String, variable: String) -> Self {
+    /// **Mutating**: `openurl <device> <url>`.
+    public static func openURL(device: String, url: String) -> Self {
+        Self(arguments: ["openurl", device, url])
+    }
+
+    /// `get_app_container <device> <bundle id> [container]`: prints the path of an installed app's
+    /// container. simctl prints the `.app` bundle when `container` is `nil`.
+    public static func getAppContainer(device: String, bundleID: String, container: SimctlAppContainer? = nil) -> Self {
+        Self(arguments: ["get_app_container", device, bundleID] + (container.map { [$0.argument] } ?? []))
+    }
+
+    /// `getenv <device> <variable>`: reads an environment variable inside the booted device.
+    public static func getenv(device: String, variable: String) -> Self {
         Self(arguments: ["getenv", device, variable])
     }
 
-    /// Builds a `listapps` command (an old-style plist of installed apps on stdout).
-    public static func listApps(_ device: String) -> Self {
+    /// `listapps <device>`: an old-style plist of the installed apps on stdout.
+    public static func listApps(device: String) -> Self {
         Self(arguments: ["listapps", device])
     }
 
-    /// Builds an `appinfo` command.
-    public static func appInfo(_ device: String, bundleIdentifier: String) -> Self {
-        Self(arguments: ["appinfo", device, bundleIdentifier])
+    /// `appinfo <device> <bundle id>`.
+    public static func appInfo(device: String, bundleID: String) -> Self {
+        Self(arguments: ["appinfo", device, bundleID])
     }
 
-    /// Builds an `addmedia` command.
-    public static func addMedia(_ device: String, files: [String]) -> Self {
-        Self(arguments: ["addmedia", device] + files)
+    // MARK: - Content and input
+
+    /// **Mutating**: `addmedia <device> <paths>`: adds photos, live photos, videos, or contacts.
+    public static func addMedia(device: String, paths: [String]) -> Self {
+        Self(arguments: ["addmedia", device] + paths)
     }
 
-    /// Builds a `pbcopy` command.
-    public static func pbcopy(_ device: String) -> Self {
-        Self(arguments: ["pbcopy", device])
+    /// **Mutating**: `pbcopy [-v] <device>`: copies standard input onto the device pasteboard.
+    public static func pbcopy(device: String, verbose: Bool = false) -> Self {
+        Self(arguments: ["pbcopy"] + flag("-v", verbose) + [device])
     }
 
-    /// Builds a `pbpaste` command.
-    public static func pbpaste(_ device: String) -> Self {
-        Self(arguments: ["pbpaste", device])
+    /// `pbpaste [-v] <device>`: prints the device pasteboard.
+    public static func pbpaste(device: String, verbose: Bool = false) -> Self {
+        Self(arguments: ["pbpaste"] + flag("-v", verbose) + [device])
     }
 
-    /// Builds an `io` command.
-    public static func io(_ device: String, command: String, arguments: [String] = []) -> Self {
-        Self(arguments: ["io", device, command] + arguments)
+    /// **Mutating**: `pbsync [-p] [-v] <source> <destination>`: copies one pasteboard onto another.
+    ///
+    /// - Parameters:
+    ///   - source: A device, or `host` for the Mac pasteboard.
+    ///   - destination: A device, or `host` for the Mac pasteboard.
+    ///   - promise: Pass `-p` to provide secondary types as promised data. The command then keeps
+    ///     running until something else replaces the pasteboard contents.
+    ///   - verbose: Pass `-v` for verbose output.
+    public static func pbsync(source: String, destination: String, promise: Bool = false, verbose: Bool = false) -> Self {
+        var args = ArgumentList(["pbsync"])
+        args.flag("-p", promise)
+        args.flag("-v", verbose)
+        args.append(contentsOf: [source, destination])
+        return Self(arguments: args.arguments)
     }
 
-    /// Builds a `privacy` command.
-    public static func privacy(
-        _ device: String,
-        action: String,
-        service: String,
-        bundleIdentifier: String? = nil
-    ) -> Self {
-        var arguments = ["privacy", device, action, service]
-        if let bundleIdentifier {
-            arguments.append(bundleIdentifier)
-        }
-        return Self(arguments: arguments)
+    /// `io <device> <operation>`: screenshots, video recording, and IO port inspection. Recording
+    /// and saving a screenshot write a host file.
+    public static func io(device: String, _ operation: SimctlIOOperation) -> Self {
+        Self(arguments: ["io", device] + operation.arguments)
     }
 
-    /// Builds a `status_bar` command.
-    public static func statusBar(_ device: String, arguments: [String]) -> Self {
-        Self(arguments: ["status_bar", device] + arguments)
+    /// **Mutating**: `push <device> [bundle id] <path>`: sends a simulated push notification.
+    ///
+    /// - Parameters:
+    ///   - bundleID: The target app. May be `nil` when the payload has a `Simulator Target Bundle` key.
+    ///   - path: A JSON payload file, or `-` to read it from stdin.
+    public static func push(device: String, bundleID: String? = nil, path: String) -> Self {
+        Self(arguments: ["push", device] + (bundleID.map { [$0] } ?? []) + [path])
     }
 
-    /// Builds a `ui` command.
-    public static func ui(_ device: String, arguments: [String]) -> Self {
-        Self(arguments: ["ui", device] + arguments)
-    }
-
-    /// Builds a `push` command.
-    public static func push(_ device: String, bundleIdentifier: String, payloadAt path: String) -> Self {
-        Self(arguments: ["push", device, bundleIdentifier, path])
-    }
-
-    /// Builds a `notify_post` command.
-    public static func notifyPost(_ device: String, notification: String) -> Self {
+    /// **Mutating**: `notify_post <device> <notification>`: posts a Darwin notification.
+    public static func notifyPost(device: String, notification: String) -> Self {
         Self(arguments: ["notify_post", device, notification])
     }
 
-    /// Builds a `location` command.
-    public static func location(_ device: String, action: String, arguments: [String] = []) -> Self {
-        Self(arguments: ["location", device, action] + arguments)
+    // MARK: - Device state
+
+    /// **Mutating**: `privacy <device> <action> <service> [bundle id]`.
+    ///
+    /// - Parameter bundleID: Required by simctl for `grant` and `revoke`; optional for `reset`.
+    public static func privacy(
+        device: String,
+        action: SimctlPrivacyAction,
+        service: SimctlPrivacyService,
+        bundleID: String? = nil
+    ) -> Self {
+        Self(arguments: ["privacy", device, action.rawValue, service.rawValue] + (bundleID.map { [$0] } ?? []))
     }
 
-    /// Builds a `keychain` command.
-    public static func keychain(_ device: String, arguments: [String]) -> Self {
-        Self(arguments: ["keychain", device] + arguments)
+    /// `status_bar <device> <action>`. **Mutating** unless the action is ``SimctlStatusBarAction/list``.
+    public static func statusBar(device: String, _ action: SimctlStatusBarAction) -> Self {
+        Self(arguments: ["status_bar", device] + action.arguments)
     }
 
-    /// Builds an `icloud_sync` command.
-    public static func icloudSync(_ device: String) -> Self {
+    /// `ui <device> <option>`. **Mutating** when the option carries a value to set.
+    public static func ui(device: String, _ option: SimctlUIOption) -> Self {
+        Self(arguments: ["ui", device] + option.arguments)
+    }
+
+    /// `location <device> <action>`. **Mutating** unless the action is ``SimctlLocationAction/list``.
+    public static func location(device: String, _ action: SimctlLocationAction) -> Self {
+        Self(arguments: ["location", device] + action.arguments)
+    }
+
+    /// **Mutating**: `keychain <device> <action>`.
+    public static func keychain(device: String, _ action: SimctlKeychainAction) -> Self {
+        Self(arguments: ["keychain", device] + action.arguments)
+    }
+
+    /// **Mutating**: `icloud_sync <device>`: triggers an iCloud sync.
+    public static func icloudSync(device: String) -> Self {
         Self(arguments: ["icloud_sync", device])
     }
 
-    /// Builds a `runtime` command.
-    public static func runtime(_ arguments: [String]) -> Self {
-        Self(arguments: ["runtime"] + arguments)
+    /// **Mutating**: `logverbose [<device>] enable|disable`: turns verbose logging on or off. The
+    /// device may need a reboot before the change takes effect.
+    ///
+    /// - Parameter device: The device; `nil` affects every booted device.
+    public static func logVerbose(device: String? = nil, enabled: Bool) -> Self {
+        Self(arguments: ["logverbose"] + (device.map { [$0] } ?? []) + [enabled ? "enable" : "disable"])
     }
 
-    /// Builds a `disk` command.
-    public static func disk(_ arguments: [String]) -> Self {
-        Self(arguments: ["disk"] + arguments)
+    // MARK: - Host
+
+    /// `runtime <operation>`. **Mutating** for every operation but the two lists and `verify`.
+    public static func runtime(_ operation: SimctlRuntimeOperation) -> Self {
+        Self(arguments: ["runtime"] + operation.arguments)
     }
 
-    /// Builds a `diagnose` command.
-    public static func diagnose(arguments: [String] = []) -> Self {
-        Self(arguments: ["diagnose"] + arguments)
+    /// `diagnose [options]`: collects diagnostic information and logs into an archive.
+    ///
+    /// - Parameters:
+    ///   - devices: Collect only from these devices, one `--udid=<device>` each. simctl collects from
+    ///     every booted device when the list is empty.
+    ///   - output: The output directory (`--output=<path>`); simctl uses a temporary directory when
+    ///     `nil`.
+    ///   - timeout: Seconds to wait for log collection (`--timeout=<seconds>`).
+    ///   - noTimeout: Pass `-X` to run every diagnostic with no timeout, ignoring `timeout`.
+    ///   - noArchive: Pass `--no-archive` to leave the collected files uncompressed.
+    ///   - allLogs: Pass `--all-logs` to include logs of devices that are not booted. simctl then
+    ///     ignores `devices`.
+    ///   - revealInFinder: Pass `false` for `-b`, which stops simctl from opening the archive in a
+    ///     Finder window. simctl opens it by default.
+    public static func diagnose(
+        devices: [String] = [],
+        output: String? = nil,
+        timeout: Int? = nil,
+        noTimeout: Bool = false,
+        noArchive: Bool = false,
+        allLogs: Bool = false,
+        revealInFinder: Bool = true
+    ) -> Self {
+        var args = ArgumentList(["diagnose"])
+        args.flag("-b", !revealInFinder)
+        args.flag("-X", noTimeout)
+        args.equalsOption("--timeout", timeout)
+        args.equalsOption("--output", output)
+        args.flag("--no-archive", noArchive)
+        args.flag("--all-logs", allLogs)
+        args.append(contentsOf: devices.map { "--udid=\($0)" })
+        return Self(arguments: args.arguments)
     }
 }

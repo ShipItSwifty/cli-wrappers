@@ -8,80 +8,90 @@ extension DeviceCtl {
         deviceOperation(["device", "info", "details"], device: device)
     }
 
-    /// `device info apps`, optionally limited to one bundle identifier.
+    /// `device info apps`, optionally limited to one bundle identifier (`--bundle-id`).
     public func apps(
         device: String,
         bundleID: String? = nil,
-        options: DeviceCtlAppListOptions = .init(),
-        filter: DeviceCtlFilterOptions = .init()
+        options: DeviceCtlAppListOptions = DeviceCtlAppListOptions(),
+        filter: DeviceCtlFilterOptions = DeviceCtlFilterOptions()
     ) -> Self {
-        deviceOperation(
-            ["device", "info", "apps"], device: device,
-            options.arguments + optionalOption("--bundle-id", bundleID) + filter.arguments)
+        var values = ArgumentList(options.arguments)
+        values.option("--bundle-id", bundleID)
+        values.append(contentsOf: filter.arguments)
+        return deviceOperation(["device", "info", "apps"], device: device, values.arguments)
     }
 
     /// `device info processes`.
-    public func processes(device: String, filter: DeviceCtlFilterOptions = .init()) -> Self {
+    public func processes(device: String, filter: DeviceCtlFilterOptions = DeviceCtlFilterOptions()) -> Self {
         deviceOperation(["device", "info", "processes"], device: device, filter.arguments)
     }
 
     /// `device info displays`. Decode its `--json-output` with ``DeviceCtlDisplays``.
     ///
-    /// With `stream`, devicectl prints the value on subscription and on every change until interrupted.
-    /// The streamed output is human-readable text, not JSON, so ``DeviceCtlDisplays`` does not decode it.
+    /// With `stream` (`--stream`), devicectl prints the value on subscription and on every change
+    /// until interrupted. The streamed output is human-readable text, not JSON, so
+    /// ``DeviceCtlDisplays`` does not decode it.
     public func displays(device: String, stream: Bool = false) -> Self {
-        deviceOperation(["device", "info", "displays"], device: device, flag("--stream", stream))
+        var values = ArgumentList()
+        values.flag("--stream", stream)
+        return deviceOperation(["device", "info", "displays"], device: device, values.arguments)
     }
 
     /// `device info files`: lists files in a domain on the device.
     ///
     /// - Parameters:
-    ///   - username: The user to target; only relevant for some domains.
-    ///   - subdirectory: A directory within the domain; defaults to its root.
-    ///   - recurse: Descend into subdirectories; devicectl recurses by default.
+    ///   - device: The device's identifier, ECID, serial number, UDID, name, or DNS name.
+    ///   - domain: The device file domain and its identifier.
+    ///   - username: The user to target; only relevant for some domains (`--username`).
+    ///   - subdirectory: A directory within the domain; devicectl lists its root without it.
+    ///   - recurse: Descend into subdirectories (`--recurse` / `--no-recurse`); `nil` leaves
+    ///     devicectl's default, which recurses.
+    ///   - filter: Search, predicate, sort, and column options.
     public func files(
         device: String,
         domain: DeviceCtlFileDomain,
         username: String? = nil,
         subdirectory: String? = nil,
         recurse: Bool? = nil,
-        filter: DeviceCtlFilterOptions = .init()
+        filter: DeviceCtlFilterOptions = DeviceCtlFilterOptions()
     ) -> Self {
-        deviceOperation(
-            ["device", "info", "files"], device: device,
-            domain.arguments + optionalOption("--username", username) + optionalOption("--subdirectory", subdirectory)
-                + toggle("recurse", recurse) + filter.arguments)
+        var values = ArgumentList(domain.arguments)
+        values.option("--username", username)
+        values.option("--subdirectory", subdirectory)
+        values.toggle("recurse", recurse)
+        values.append(contentsOf: filter.arguments)
+        return deviceOperation(["device", "info", "files"], device: device, values.arguments)
     }
 
     /// `device info appIcon`: asks the device to render an installed app's icon.
     ///
-    /// The device returns only sizes it supports, so the result may differ from the request. Give
-    /// `bundleID` or `appPath`; when both are given devicectl uses `appPath`.
+    /// The device returns only sizes it supports, so the result may differ from the request.
     ///
     /// - Parameters:
-    ///   - allowPlaceholder: Permit placeholder icons, which need no I/O on the device.
-    ///   - destination: A host path to write the PNG to.
+    ///   - device: The device's identifier, ECID, serial number, UDID, name, or DNS name.
+    ///   - app: The app, by bundle identifier or by its path on the device.
+    ///   - allowPlaceholder: Permit placeholder icons, which need no I/O on the device
+    ///     (`--allow-placeholder true|false`); devicectl does not allow them by default.
+    ///   - width: The requested width (`--width`).
+    ///   - height: The requested height (`--height`).
+    ///   - scale: The requested scale (`--scale`); devicectl defaults to 1.
+    ///   - destination: A host path to write the PNG to (`--destination`).
     public func appIcon(
         device: String,
-        bundleID: String? = nil,
-        appPath: String? = nil,
+        app: DeviceCtlAppReference,
         allowPlaceholder: Bool? = nil,
         width: Double? = nil,
         height: Double? = nil,
         scale: Double? = nil,
         destination: String? = nil
     ) -> Self {
-        var arguments: [String] = []
-        arguments += optionalOption("--app-bundle-id", bundleID)
-        arguments += optionalOption("--app-path", appPath)
-        if let allowPlaceholder {
-            arguments += ["--allow-placeholder", allowPlaceholder ? "true" : "false"]
-        }
-        arguments += optionalNumber("--width", width)
-        arguments += optionalNumber("--height", height)
-        arguments += optionalNumber("--scale", scale)
-        arguments += optionalOption("--destination", destination)
-        return deviceOperation(["device", "info", "appIcon"], device: device, arguments)
+        var values = ArgumentList(app.arguments)
+        values.trueFalse("--allow-placeholder", allowPlaceholder)
+        values.option("--width", width)
+        values.option("--height", height)
+        values.option("--scale", scale)
+        values.option("--destination", destination)
+        return deviceOperation(["device", "info", "appIcon"], device: device, values.arguments)
     }
 
     /// `device info appResize`: the state of the active resizable app session. Fails without one.
@@ -106,10 +116,12 @@ extension DeviceCtl {
 
     /// `device info ddiServices`: the developer disk image services on the device.
     ///
-    /// - Parameter autoMountDDIs: Check and update the mounted DDI first; devicectl does by default.
-    ///   **Mutating** unless `false`.
+    /// - Parameter autoMountDDIs: Check and update the mounted DDI first (`--auto-mount-ddis` /
+    ///   `--no-auto-mount-ddis`); `nil` leaves devicectl's default, which does. **Mutating** unless `false`.
     public func ddiServices(device: String, autoMountDDIs: Bool? = nil) -> Self {
-        deviceOperation(["device", "info", "ddiServices"], device: device, toggle("auto-mount-ddis", autoMountDDIs))
+        var values = ArgumentList()
+        values.toggle("auto-mount-ddis", autoMountDDIs)
+        return deviceOperation(["device", "info", "ddiServices"], device: device, values.arguments)
     }
 
     /// `device info lockState`: whether the device is locked. Does nothing for macOS.

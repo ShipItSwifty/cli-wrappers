@@ -1,64 +1,110 @@
 import Foundation
+internal import WrapperSupport
 
 // MARK: - SDK package commands
 
 extension AndroidCLI {
 
-    /// `android sdk install [flags] <package…>` — Install SDK packages. **Mutating.**
+    /// **Mutating**: `android sdk [sdk options] install [options] <package>…` — Install SDK packages.
     ///
     /// - Parameters:
-    ///   - packages: SDK package paths, e.g. `["platforms/android-35", "build-tools/35.0.0"]`.
-    ///   - beta: Include the beta channel.
-    ///   - canary: Include the canary channel.
-    ///   - force: Reinstall even if already present.
-    ///   - platform: Host platform override (e.g. `"linux"`).
+    ///   - packages: SDK package paths, optionally `@<version>`, e.g.
+    ///     `["platforms/android-35", "build-tools/35.0.0"]`.
+    ///   - beta: Pass `--beta` to include beta packages.
+    ///   - canary: Pass `--canary` to include canary packages.
+    ///   - force: Pass `--force` to allow downgrading to an older version.
+    ///   - noDowngrade: Pass `--no-downgrade` to skip packages that would be downgraded.
+    ///   - platform: Pass `--platform` with the target `<os>_<arch>`, e.g. `linux_x86_64`. The tool
+    ///     defaults to the host.
+    ///   - ignoreOutdatedXMLs: Pass `--ignore-outdated-xmls` to leave other packages' XML files alone.
     public func sdkInstall(
-        packages: [String], beta: Bool = false, canary: Bool = false,
-        force: Bool = false, platform: String? = nil
+        packages: [String],
+        beta: Bool = false,
+        canary: Bool = false,
+        force: Bool = false,
+        noDowngrade: Bool = false,
+        platform: String? = nil,
+        ignoreOutdatedXMLs: Bool = false
     ) -> Self {
-        rawArguments(sdkArguments(operation: "install", values: packages, beta: beta, canary: canary, force: force, platform: platform))
-    }
-
-    /// `android sdk update [flags] [package]` — Update one package, or all when `package` is `nil`.
-    /// **Mutating.**
-    public func sdkUpdate(
-        package: String? = nil, beta: Bool = false, canary: Bool = false,
-        force: Bool = false, platform: String? = nil
-    ) -> Self {
-        rawArguments(
+        operation(
             sdkArguments(
-                operation: "update", values: package.map { [$0] } ?? [], beta: beta, canary: canary, force: force, platform: platform))
+                command: "install", values: packages, beta: beta, canary: canary, force: force,
+                noDowngrade: noDowngrade, platform: platform, ignoreOutdatedXMLs: ignoreOutdatedXMLs
+            ))
     }
 
-    /// `android sdk remove <package…>` — Uninstall SDK packages. **Mutating.**
-    public func sdkRemove(packages: [String]) -> Self { rawArguments(["sdk", "remove"] + packages) }
+    /// **Mutating**: `android sdk [sdk options] update [options] [package]` — Update one package,
+    /// or every package when `package` is `nil`.
+    ///
+    /// The parameters match ``sdkInstall(packages:beta:canary:force:noDowngrade:platform:ignoreOutdatedXMLs:)``.
+    public func sdkUpdate(
+        package: String? = nil,
+        beta: Bool = false,
+        canary: Bool = false,
+        force: Bool = false,
+        noDowngrade: Bool = false,
+        platform: String? = nil,
+        ignoreOutdatedXMLs: Bool = false
+    ) -> Self {
+        operation(
+            sdkArguments(
+                command: "update", values: package.map { [$0] } ?? [], beta: beta, canary: canary, force: force,
+                noDowngrade: noDowngrade, platform: platform, ignoreOutdatedXMLs: ignoreOutdatedXMLs
+            ))
+    }
 
-    /// `android sdk list [flags] [pattern]` — List installed (or, with `all`, available) packages.
+    /// **Mutating**: `android sdk remove <package>…` — Uninstall SDK packages.
+    public func sdkRemove(packages: [String]) -> Self {
+        operation(["sdk", "remove"] + packages)
+    }
+
+    /// `android sdk list [options] [pattern]` — List installed packages, or available ones with `all`.
     ///
     /// - Parameters:
-    ///   - pattern: Optional package filter.
-    ///   - all: Include packages that are not installed.
-    ///   - allVersions: Include every version rather than only the latest.
-    ///   - beta: Include the beta channel.
-    ///   - canary: Include the canary channel.
+    ///   - pattern: A package filter.
+    ///   - all: Pass `--all` to include every package in the repository.
+    ///   - allVersions: Pass `--all-versions` to show every version of each package.
+    ///   - beta: Pass `--beta` to include beta packages.
+    ///   - canary: Pass `--canary` to include canary packages.
     public func sdkList(
-        pattern: String? = nil, all: Bool = false, allVersions: Bool = false, beta: Bool = false, canary: Bool = false
+        pattern: String? = nil,
+        all: Bool = false,
+        allVersions: Bool = false,
+        beta: Bool = false,
+        canary: Bool = false
     ) -> Self {
-        var args = ["sdk", "list"]
-        if all { args.append("--all") }
-        if allVersions { args.append("--all-versions") }
-        if beta { args.append("--beta") }
-        if canary { args.append("--canary") }
-        if let pattern { args.append(pattern) }
-        return rawArguments(args)
+        var args = ArgumentList(["sdk", "list"])
+        args.flag("--all", all)
+        args.flag("--all-versions", allVersions)
+        args.flag("--beta", beta)
+        args.flag("--canary", canary)
+        if let pattern {
+            args.append(pattern)
+        }
+        return operation(args.arguments)
     }
 
-    private func sdkArguments(operation: String, values: [String], beta: Bool, canary: Bool, force: Bool, platform: String?) -> [String] {
-        var args = ["sdk", operation]
-        if beta { args.append("--beta") }
-        if canary { args.append("--canary") }
-        if force { args.append("--force") }
-        if let platform { args.append("--platform=\(platform)") }
-        return args + values
+    /// `sdk [--ignore-outdated-xmls] [--platform=<p>] <command> [options] <values>`: the `sdk` group's
+    /// own options precede the subcommand.
+    private func sdkArguments(
+        command: String,
+        values: [String],
+        beta: Bool,
+        canary: Bool,
+        force: Bool,
+        noDowngrade: Bool,
+        platform: String?,
+        ignoreOutdatedXMLs: Bool
+    ) -> [String] {
+        var args = ArgumentList(["sdk"])
+        args.flag("--ignore-outdated-xmls", ignoreOutdatedXMLs)
+        args.equalsOption("--platform", platform)
+        args.append(command)
+        args.flag("--beta", beta)
+        args.flag("--canary", canary)
+        args.flag("--force", force)
+        args.flag("--no-downgrade", noDowngrade)
+        args.append(contentsOf: values)
+        return args.arguments
     }
 }

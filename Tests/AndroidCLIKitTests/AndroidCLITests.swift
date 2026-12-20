@@ -1,86 +1,255 @@
-import AndroidCLIKit
+import SwiftyShell
 import Testing
+
+@testable import AndroidCLIKit
 
 @Suite("AndroidCLI")
 struct AndroidCLITests {
-    @Test("global SDK and executable configuration precede subcommand")
-    func configuration() {
-        let command = AndroidCLI(executablePath: "/opt/android", sdkPath: "/opt/sdk")
-            .describe(projectDirectory: "/tmp/project")
-            .command()
-        #expect(command.executableName == "/opt/android")
-        #expect(command.arguments == ["--sdk=/opt/sdk", "describe", "--project_dir=/tmp/project"])
+    private static func cli() -> AndroidCLI {
+        AndroidCLI(context: ShellContext(environment: [:]), executablePath: "android")
     }
 
-    @Test("create passes the kebab-case min-sdk flag")
-    func createUsesKebabCaseMinSDK() {
-        let command = AndroidCLI().create(name: "App", output: "/tmp/app", minSDK: 26).command()
-        #expect(command.arguments == ["create", "--name=App", "--output=/tmp/app", "--min-sdk=26"])
-    }
+    // MARK: - Executable and global options
 
-    @Test("run builds deployment arguments")
-    func run() {
-        let command = AndroidCLI().run(
-            apks: ["base.apk", "split.apk"], device: "emulator-5554", activity: ".MainActivity",
-            type: .activity, installOptions: ["-g", "-d"], useDeltaInstall: true, debug: true
-        ).command()
+    @Test("The executable path is used unchanged")
+    func executablePath() {
+        #expect(Self.cli().version().command().executableName == "android")
         #expect(
-            command.arguments == [
-                "run", "--apks=base.apk,split.apk", "--device=emulator-5554",
-                "--activity=.MainActivity", "--type=ACTIVITY", "--install-options=-g,-d",
-                "--use-delta-install", "--debug",
+            AndroidCLI(context: ShellContext(environment: [:]), executablePath: "/opt/android").version().command().executableName
+                == "/opt/android")
+    }
+
+    @Test("Global options precede the operation and persist in either call order")
+    func globalOptions() {
+        #expect(
+            Self.cli().sdk("/opt/sdk").verbose().describe(projectDir: "/tmp/project").command().arguments == [
+                "--sdk=/opt/sdk", "--verbose", "describe", "--project_dir=/tmp/project",
+            ])
+        #expect(Self.cli().studioCheck().sdk("/sdk").command().arguments == ["--sdk=/sdk", "studio", "check"])
+        #expect(Self.cli().verbose().version().emulatorList().command().arguments == ["--verbose", "emulator", "list"])
+    }
+
+    @Test("Setters are idempotent; nil and false remove the option")
+    func settersTwice() {
+        #expect(Self.cli().sdk("/a").sdk("/b").version().command().arguments == ["--sdk=/b", "--version"])
+        #expect(Self.cli().sdk("/a").sdk(nil).version().command().arguments == ["--version"])
+        #expect(Self.cli().verbose().verbose().version().command().arguments == ["--verbose", "--version"])
+        #expect(Self.cli().verbose().verbose(false).version().command().arguments == ["--version"])
+    }
+
+    @Test("Updating the configuration keeps the options")
+    func keepsConfiguration() {
+        let command = Self.cli()
+            .sdk("/sdk")
+            .updatingConfiguration { $0.env("A", "1") }
+            .update(url: "https://api.example.test/feed")
+            .command()
+        #expect(command.environmentOverrides == ["A": "1"])
+        #expect(command.arguments == ["--sdk=/sdk", "update", "--url=https://api.example.test/feed"])
+    }
+
+    // MARK: - Operations
+
+    @Test(
+        "Every operation emits its full argv",
+        arguments: [
+            ({ @Sendable in $0.version() }, ["--version"]),
+            ({ @Sendable in $0.help() }, ["help"]),
+            ({ @Sendable in $0.help(command: ["emulator", "start"]) }, ["help", "emulator", "start"]),
+            ({ @Sendable in $0.update() }, ["update"]),
+            ({ @Sendable in $0.create() }, ["create"]),
+            (
+                { @Sendable in
+                    $0.create(
+                        name: "My Application", output: "/tmp/app", template: "empty-activity", package: "com.example.app",
+                        namespace: "com.example.app", minSDK: 26, force: true)
+                },
+                [
+                    "create", "--name=My Application", "--output=/tmp/app", "--application-id=com.example.app",
+                    "--namespace=com.example.app", "--min-sdk=26", "--force", "empty-activity",
+                ]
+            ),
+            ({ @Sendable in $0.listTemplates() }, ["create", "--list"]),
+            ({ @Sendable in $0.describe() }, ["describe"]),
+            ({ @Sendable in $0.info() }, ["info"]),
+            ({ @Sendable in $0.info(field: .launcherVersion) }, ["info", "launcher_version"]),
+            ({ @Sendable in $0.initialize() }, ["init"]),
+            ({ @Sendable in $0.docsSearch("compose performance") }, ["docs", "search", "compose performance"]),
+            ({ @Sendable in $0.docsFetch("kb://android/topic") }, ["docs", "fetch", "kb://android/topic"]),
+            ({ @Sendable in $0.install(apks: ["app.apk"]) }, ["install", "--apks=app.apk"]),
+            (
+                { @Sendable in
+                    $0.install(
+                        apks: ["base.apk", "split.apk"], device: "emulator-5554", installOptions: ["-g", "-d"], useDeltaInstall: true)
+                },
+                ["install", "--apks=base.apk,split.apk", "--device=emulator-5554", "--install-options=-g,-d", "--use-delta-install"]
+            ),
+            ({ @Sendable in $0.runApp(apks: ["app.apk"]) }, ["run", "--apks=app.apk"]),
+            (
+                { @Sendable in
+                    $0.runApp(
+                        apks: ["base.apk", "split.apk"], device: "emulator-5554", activity: ".MainActivity", type: .activity,
+                        installOptions: ["-g"], useDeltaInstall: true, debug: true)
+                },
+                [
+                    "run", "--apks=base.apk,split.apk", "--device=emulator-5554", "--activity=.MainActivity", "--type=ACTIVITY",
+                    "--install-options=-g", "--use-delta-install", "--debug",
+                ]
+            ),
+            ({ @Sendable in $0.layout() }, ["layout"]),
+            (
+                { @Sendable in $0.layout(device: "emulator-5554", output: "ui.json", pretty: true, flat: true, full: true, noIdle: true) },
+                ["layout", "--pretty", "--flat", "--full", "--no-idle", "--device=emulator-5554", "--output=ui.json"]
+            ),
+            ({ @Sendable in $0.screenCapture() }, ["screen", "capture"]),
+            (
+                { @Sendable in $0.screenCapture(device: "emulator-5554", output: "screen.png", annotate: true) },
+                ["screen", "capture", "--annotate", "--device=emulator-5554", "--output=screen.png"]
+            ),
+            (
+                { @Sendable in $0.screenResolve(screenshot: "screen.png", string: "input tap #3") },
+                ["screen", "resolve", "--screenshot=screen.png", "--string=input tap #3"]
+            ),
+            ({ @Sendable in $0.emulatorCreate() }, ["emulator", "create"]),
+            ({ @Sendable in $0.emulatorCreate(profile: "pixel_8") }, ["emulator", "create", "pixel_8"]),
+            ({ @Sendable in $0.emulatorListProfiles() }, ["emulator", "create", "--list-profiles"]),
+            ({ @Sendable in $0.emulatorStart(device: "Pixel_8") }, ["emulator", "start", "Pixel_8"]),
+            (
+                { @Sendable in $0.emulatorStart(device: "Pixel 8", cold: true, headless: true) },
+                ["emulator", "start", "--cold", "--headless", "Pixel 8"]
+            ),
+            ({ @Sendable in $0.emulatorStop() }, ["emulator", "stop"]),
+            ({ @Sendable in $0.emulatorStop(device: "Pixel_8") }, ["emulator", "stop", "Pixel_8"]),
+            ({ @Sendable in $0.emulatorList() }, ["emulator", "list"]),
+            ({ @Sendable in $0.emulatorList(long: true) }, ["emulator", "list", "--long"]),
+            ({ @Sendable in $0.emulatorRemove(device: "Pixel_8") }, ["emulator", "remove", "Pixel_8"]),
+            ({ @Sendable in $0.emulatorRemove(device: "-odd", force: true) }, ["emulator", "remove", "--force", "-odd"]),
+            ({ @Sendable in $0.sdkInstall(packages: ["platforms/android-35"]) }, ["sdk", "install", "platforms/android-35"]),
+            (
+                { @Sendable in
+                    $0.sdkInstall(
+                        packages: ["platforms/android-35", "build-tools@35.0.0"], beta: true, canary: true, force: true,
+                        noDowngrade: true, platform: "linux_x86_64", ignoreOutdatedXMLs: true)
+                },
+                [
+                    "sdk", "--ignore-outdated-xmls", "--platform=linux_x86_64", "install", "--beta", "--canary", "--force",
+                    "--no-downgrade", "platforms/android-35", "build-tools@35.0.0",
+                ]
+            ),
+            ({ @Sendable in $0.sdkUpdate() }, ["sdk", "update"]),
+            (
+                { @Sendable in $0.sdkUpdate(package: "emulator", noDowngrade: true, platform: "mac_arm64") },
+                ["sdk", "--platform=mac_arm64", "update", "--no-downgrade", "emulator"]
+            ),
+            ({ @Sendable in $0.sdkRemove(packages: ["platforms/android-34"]) }, ["sdk", "remove", "platforms/android-34"]),
+            ({ @Sendable in $0.sdkList() }, ["sdk", "list"]),
+            (
+                { @Sendable in $0.sdkList(pattern: "build-tools", all: true, allVersions: true, beta: true, canary: true) },
+                ["sdk", "list", "--all", "--all-versions", "--beta", "--canary", "build-tools"]
+            ),
+            ({ @Sendable in $0.skillsAdd(all: true) }, ["skills", "add", "--all"]),
+            (
+                { @Sendable in $0.skillsAdd(skill: "compose", agents: ["claude", "gemini"], project: "/tmp/app") },
+                ["skills", "add", "--agent=claude,gemini", "--project=/tmp/app", "compose"]
+            ),
+            ({ @Sendable in $0.skillsUpdate(all: true) }, ["skills", "update", "--all"]),
+            ({ @Sendable in $0.skillsUpdate(skill: "compose", agents: ["claude"]) }, ["skills", "update", "--agent=claude", "compose"]),
+            ({ @Sendable in $0.skillsRemove(skill: "compose") }, ["skills", "remove", "compose"]),
+            (
+                { @Sendable in $0.skillsRemove(skill: "compose", agents: ["claude"], project: "/tmp/app") },
+                ["skills", "remove", "--agent=claude", "--project=/tmp/app", "compose"]
+            ),
+            ({ @Sendable in $0.skillsList() }, ["skills", "list"]),
+            (
+                { @Sendable in $0.skillsList(long: true, agents: ["claude"], project: "/tmp/app") },
+                ["skills", "list", "--long", "--agent=claude", "--project=/tmp/app"]
+            ),
+            ({ @Sendable in $0.skillsFind("performance") }, ["skills", "find", "performance"]),
+            ({ @Sendable in $0.studioCheck() }, ["studio", "check"]),
+            ({ @Sendable in $0.studioAnalyzeFile(path: "Main.kt") }, ["studio", "analyze-file", "Main.kt"]),
+            (
+                { @Sendable in $0.studioAnalyzeFile(path: "Main.kt", pid: 42, project: "ExampleApp") },
+                ["studio", "analyze-file", "--pid=42", "--project=ExampleApp", "Main.kt"]
+            ),
+            (
+                { @Sendable in $0.studioFindDeclaration(symbol: "MainActivity", contextFile: "Main.kt", short: true, pid: 42) },
+                ["studio", "find-declaration", "--pid=42", "--short", "--context-file=Main.kt", "MainActivity"]
+            ),
+            ({ @Sendable in $0.studioFindUsages(symbol: "MainActivity") }, ["studio", "find-usages", "MainActivity"]),
+            (
+                { @Sendable in $0.studioFindUsages(symbol: "MainActivity", contextFile: "Main.kt", short: true, project: "ExampleApp") },
+                ["studio", "find-usages", "--project=ExampleApp", "--short", "--context-file=Main.kt", "MainActivity"]
+            ),
+            ({ @Sendable in $0.studioOpenFile(path: "Main.kt") }, ["studio", "open-file", "Main.kt"]),
+            (
+                { @Sendable in
+                    $0.studioRenderComposePreview(
+                        path: "Preview.kt", composable: "GreetingPreview", outputImageFile: "out.png", printSemantics: true)
+                },
+                [
+                    "studio", "render-compose-preview", "--print-semantics", "--output-image-file=out.png", "Preview.kt",
+                    "GreetingPreview",
+                ]
+            ),
+            (
+                { @Sendable in $0.studioVersionLookup(artifacts: ["androidx.compose.ui:ui", "androidx.core:core-ktx"]) },
+                ["studio", "version-lookup", "androidx.compose.ui:ui", "androidx.core:core-ktx"]
+            ),
+        ] as [(@Sendable (AndroidCLI) -> AndroidCLI, [String])]
+    )
+    func operations(build: @Sendable (AndroidCLI) -> AndroidCLI, expected: [String]) {
+        let command = build(Self.cli()).command()
+        #expect(command.executableName == "android")
+        #expect(command.arguments == expected)
+    }
+
+    @Test("Selecting another operation drops the previous one and its trailing arguments")
+    func operationsReplace() {
+        #expect(Self.cli().runApp(apks: ["a.apk"], debug: true).emulatorList().command().arguments == ["emulator", "list"])
+        #expect(Self.cli().layout().trailingArguments(["--diff"]).studioCheck().command().arguments == ["studio", "check"])
+    }
+
+    // MARK: - Escape hatches
+
+    @Test("custom selects an unmodelled operation and keeps global options")
+    func custom() {
+        #expect(Self.cli().sdk("/sdk").custom(["device", "list"]).command().arguments == ["--sdk=/sdk", "device", "list"])
+        #expect(Self.cli().custom([]).command().arguments.isEmpty)
+    }
+
+    @Test("trailingArguments follow the operation and replace earlier ones")
+    func trailingArguments() {
+        #expect(
+            Self.cli().screenCapture(annotate: true).trailingArguments(["--threshold=20"]).command().arguments == [
+                "screen", "capture", "--annotate", "--threshold=20",
+            ])
+        #expect(Self.cli().layout().trailingArguments(["-a"]).trailingArguments(["-b"]).command().arguments == ["layout", "-b"])
+        #expect(Self.cli().layout().trailingArguments([]).command().arguments == ["layout"])
+    }
+
+    // MARK: - Values and output
+
+    @Test("Info fields and component types carry the tool's values")
+    func values() {
+        #expect(AndroidCLIInfoField.allCases.map(\.rawValue) == ["sdk", "version", "launcher_version"])
+        #expect(
+            AndroidComponentType.allCases.map(\.rawValue) == [
+                "ACTIVITY", "WATCH_FACE", "TILE", "COMPLICATION", "DECLARATIVE_WATCH_FACE", "WEAR_WIDGET",
             ])
     }
 
-    @Test(
-        "all command families construct expected prefixes",
-        arguments: [
-            (AndroidCLI().listTemplates().command().arguments, ["create", "--list"]),
-            (AndroidCLI().docsSearch("performance").command().arguments, ["docs", "search", "performance"]),
-            (AndroidCLI().emulatorList(long: true).command().arguments, ["emulator", "list", "--long"]),
-            (
-                AndroidCLI().screenCapture(output: "screen.png", annotate: true).command().arguments,
-                ["screen", "capture", "--annotate", "--output=screen.png"]
-            ),
-            (AndroidCLI().sdkRemove(packages: ["platforms/android-34"]).command().arguments, ["sdk", "remove", "platforms/android-34"]),
-            (AndroidCLI().skillsFind("performance").command().arguments, ["skills", "find", "performance"]),
-            (AndroidCLI().studioCheck().command().arguments, ["studio", "check"]),
-            (AndroidCLI().update().command().arguments, ["update"]),
-        ])
-    func families(actual: [String], expected: [String]) {
-        #expect(actual == expected)
-    }
-
-    @Test("layout parser tolerates unknown fields")
+    @Test("The layout parser tolerates unknown fields")
     func layoutParser() throws {
         let elements = try AndroidCLIOutputParser.layoutElements(
             from: """
                 [{"text":"Run","resourceId":"run","center":"[1,2]","off-screen":false,"future":1}]
                 """)
-        #expect(elements == [.init(text: "Run", resourceId: "run", center: "[1,2]", offScreen: false)])
+        #expect(elements == [AndroidLayoutElement(text: "Run", resourceId: "run", center: "[1,2]", offScreen: false)])
     }
 
-    @Test("SDK path can be set and cleared after construction")
-    func settingAndClearingSDKPath() {
-        let cli = AndroidCLI(executablePath: "android")
-        #expect(cli.settingSDKPath("/sdk").version().command().arguments == ["--sdk=/sdk", "--version"])
-        #expect(cli.settingSDKPath("/sdk").settingSDKPath(nil).version().command().arguments == ["--version"])
-    }
-
-    @Test("Executable can be replaced and survives selecting operations")
-    func settingExecutable() {
-        let command = AndroidCLI().settingExecutablePath("/opt/android").help(command: ["run"]).command()
-        #expect(command.executableName == "/opt/android")
-        #expect(command.arguments == ["help", "run"])
-    }
-
-    @Test("Updating the base keeps the whole configuration")
-    func keepsConfiguration() {
-        let command = AndroidCLI()
-            .updatingConfiguration { $0.env("A", "1") }
-            .update(url: "https://example.com/feed")
-            .command()
-        #expect(command.environmentOverrides == ["A": "1"])
-        #expect(command.arguments == ["update", "--url=https://example.com/feed"])
+    @Test("The key-value parser splits on the first colon only")
+    func keyValueParser() {
+        let values = AndroidCLIOutputParser.keyValues(from: "sdk: /opt/sdk\nurl: https://api.example.test:8080\nnoise\n")
+        #expect(values == ["sdk": "/opt/sdk", "url": "https://api.example.test:8080"])
     }
 }

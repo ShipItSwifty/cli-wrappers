@@ -4,17 +4,30 @@ import Testing
 
 @testable import XcodeBuildKit
 
+@Suite("XcodeBuild")
 struct XcodeBuildTests {
-    @Test func buildsTypedCommandWithTrailingArgumentsAndSettings() {
-        let command = XcodeBuild()
-            .option(.project("App.xcodeproj"))
+    private func xcodebuild() -> XcodeBuild {
+        XcodeBuild(context: ShellContext(environment: [:]), executablePath: "xcodebuild")
+    }
+
+    @Test func defaultsToTheXcodebuildExecutableWithNoArguments() {
+        let command = XcodeBuild(context: ShellContext(environment: [:])).command()
+        #expect(command.executableName == "xcodebuild")
+        #expect(command.arguments.isEmpty)
+        #expect(
+            XcodeBuild(context: ShellContext(environment: [:]), executablePath: "/usr/bin/xcodebuild").command().executableName
+                == "/usr/bin/xcodebuild")
+    }
+
+    @Test func rendersContainerOptionsSettingsThenAction() {
+        let command = xcodebuild()
+            .project("App.xcodeproj")
             .option(.scheme("App"))
             .option(.sdk("iphonesimulator"))
             .buildSetting("SWIFT_VERSION", "6.1")
-            .trailingArgument("build")
+            .build()
             .command()
 
-        #expect(command.executableName == "xcodebuild")
         #expect(
             command.arguments == [
                 "-project", "App.xcodeproj",
@@ -25,49 +38,20 @@ struct XcodeBuildTests {
             ])
     }
 
-    @Test func testFiltersEmitSingleColonJoinedArguments() {
-        let command = XcodeBuild()
-            .option(.onlyTesting("AppTests/LoginTests/testSuccess"))
-            .option(.onlyTesting(responseFile: "/tmp/tests.txt"))
-            .option(.skipTesting("AppTests/FlakyTests"))
-            .command()
-
-        #expect(
-            command.arguments == [
-                "-only-testing:AppTests/LoginTests/testSuccess",
-                "-only-testing", "@/tmp/tests.txt",
-                "-skip-testing:AppTests/FlakyTests",
-            ])
-    }
-
-    @Test func supportsRecursiveCreateXCFrameworkOptions() {
-        let command = XcodeBuild()
-            .option(.createXCFramework)
-            .option(.framework("/tmp/Foo.framework"))
-            .option(.debugSymbols("/tmp/Foo.framework.dSYM"))
-            .option(.output("/tmp/Foo.xcframework"))
-            .option(.allowInternalDistribution)
-            .command()
-
-        #expect(
-            command.arguments == [
-                "-create-xcframework",
-                "-framework", "/tmp/Foo.framework",
-                "-debug-symbols", "/tmp/Foo.framework.dSYM",
-                "-output", "/tmp/Foo.xcframework",
-                "-allow-internal-distribution",
-            ])
+    @Test func containerRendersBeforeOptionsWhateverTheCallOrder() {
+        let arguments = xcodebuild().option(.scheme("App")).test().workspace("App.xcworkspace").command().arguments
+        #expect(arguments == ["-workspace", "App.xcworkspace", "-scheme", "App", "test"])
     }
 
     @Test func operationBuildersPlaceActionsAfterBuildSettings() {
-        let build = XcodeBuild()
+        let build = xcodebuild()
             .project("App.xcodeproj")
             .option(.scheme("App"))
             .buildSetting("SWIFT_VERSION", "6")
             .build(clean: true)
             .command()
-        let test = XcodeBuild().workspace("App.xcworkspace").option(.scheme("App")).test().command()
-        let archive = XcodeBuild()
+        let test = xcodebuild().workspace("App.xcworkspace").option(.scheme("App")).test().command()
+        let archive = xcodebuild()
             .option(.scheme("App"))
             .buildSetting("SKIP_INSTALL", "NO")
             .archive(path: "/tmp/App.xcarchive")
@@ -82,16 +66,17 @@ struct XcodeBuildTests {
             archive.arguments == [
                 "-scheme", "App", "-archivePath", "/tmp/App.xcarchive", "SKIP_INSTALL=NO", "archive",
             ])
+        #expect(xcodebuild().archive().command().arguments == ["archive"])
     }
 
     @Test func buildForTestingAndTestWithoutBuildingEmitTheirActions() {
-        let buildForTesting = XcodeBuild()
+        let buildForTesting = xcodebuild()
             .workspace("App.xcworkspace")
             .option(.scheme("App"))
             .option(.derivedDataPath("./build/DerivedData"))
             .buildForTesting()
             .command()
-        let testWithoutBuilding = XcodeBuild()
+        let testWithoutBuilding = xcodebuild()
             .option(.xctestrun("App.xctestrun"))
             .option(.destination(.simulator(name: "iPhone 16")))
             .testWithoutBuilding()
@@ -107,8 +92,8 @@ struct XcodeBuildTests {
             ])
     }
 
-    @Test func typedContainerSelectionIsExclusive() {
-        let command = XcodeBuild()
+    @Test func containerSelectionIsExclusiveAndCanBeCleared() {
+        let command = xcodebuild()
             .project("Old.xcodeproj")
             .workspace("App.xcworkspace")
             .project("App.xcodeproj")
@@ -116,12 +101,20 @@ struct XcodeBuildTests {
             .command()
 
         #expect(command.arguments == ["-project", "App.xcodeproj", "build"])
+        #expect(xcodebuild().project("A.xcodeproj").workspace("A.xcworkspace").command().arguments == ["-workspace", "A.xcworkspace"])
+        #expect(xcodebuild().container(.workspace("A.xcworkspace")).command().arguments == ["-workspace", "A.xcworkspace"])
+        #expect(xcodebuild().project("A.xcodeproj").container(nil).build().command().arguments == ["build"])
+    }
+
+    @Test func containerExposesItsArguments() {
+        #expect(XcodeBuildContainer.project("A.xcodeproj").arguments == ["-project", "A.xcodeproj"])
+        #expect(XcodeBuildContainer.workspace("A B.xcworkspace").arguments == ["-workspace", "A B.xcworkspace"])
     }
 
     @Test func buildsInspectionAndExportOperations() {
-        let settings = XcodeBuild().project("App.xcodeproj").showBuildSettings(json: true).command()
-        let destinations = XcodeBuild().option(.scheme("App")).showDestinations().command()
-        let export = XcodeBuild()
+        let settings = xcodebuild().project("App.xcodeproj").showBuildSettings(json: true).command()
+        let destinations = xcodebuild().option(.scheme("App")).showDestinations().command()
+        let export = xcodebuild()
             .option(.allowProvisioningUpdates)
             .exportArchive(
                 archivePath: "/tmp/App.xcarchive",
@@ -129,6 +122,7 @@ struct XcodeBuildTests {
                 exportOptionsPlist: "/tmp/ExportOptions.plist"
             )
             .command()
+        let exportWithoutPath = xcodebuild().exportArchive(archivePath: "A.xcarchive", exportOptionsPlist: "E.plist").command()
 
         #expect(settings.arguments == ["-project", "App.xcodeproj", "-showBuildSettings", "-json"])
         #expect(destinations.arguments == ["-scheme", "App", "-showdestinations"])
@@ -137,10 +131,11 @@ struct XcodeBuildTests {
                 "-exportArchive", "-archivePath", "/tmp/App.xcarchive", "-exportPath", "/tmp/export",
                 "-exportOptionsPlist", "/tmp/ExportOptions.plist", "-allowProvisioningUpdates",
             ])
+        #expect(exportWithoutPath.arguments == ["-exportArchive", "-archivePath", "A.xcarchive", "-exportOptionsPlist", "E.plist"])
     }
 
     @Test func groupsXCFrameworkInputArguments() {
-        let command = XcodeBuild()
+        let command = xcodebuild()
             .createXCFramework(
                 inputs: [
                     .framework(
@@ -168,12 +163,24 @@ struct XcodeBuildTests {
             ])
     }
 
+    @Test func xcframeworkInputsExposeTheirArguments() {
+        #expect(XcodeBuildXCFrameworkInput.framework(path: "Foo.framework").arguments == ["-framework", "Foo.framework"])
+        #expect(
+            XcodeBuildXCFrameworkInput.library(path: "libBar.a", archivePath: "B.xcarchive", debugSymbols: ["a.dSYM", "b.dSYM"]).arguments
+                == [
+                    "-archive", "B.xcarchive", "-library", "libBar.a", "-debug-symbols", "a.dSYM", "-debug-symbols", "b.dSYM",
+                ])
+    }
+
+    @Test func createXCFrameworkWithoutInputsDoesNotTrap() {
+        let arguments = xcodebuild().createXCFramework(inputs: [], output: "Out.xcframework").command().arguments
+        #expect(arguments == ["-create-xcframework", "-output", "Out.xcframework"])
+    }
+
     #if os(macOS)
     /// Runs the real tool, so it needs an Xcode toolchain.
     @Test func runsVersionCommand() async throws {
-        let output = try await XcodeBuild()
-            .option(.version)
-            .run()
+        let output = try await XcodeBuild().version().run()
 
         #expect(output.stdout.contains("Xcode "))
         #expect(output.stdout.contains("Build version "))
@@ -182,14 +189,18 @@ struct XcodeBuildTests {
     #endif
 
     @Test(
-        "New operations emit their full argv",
+        "Every remaining operation emits its full argv",
         arguments: [
             ({ @Sendable in $0.version() }, ["-version"]),
+            ({ @Sendable in $0.build() }, ["build"]),
             ({ @Sendable in $0.project("A.xcodeproj").list() }, ["-project", "A.xcodeproj", "-list"]),
             (
                 { @Sendable in $0.workspace("A.xcworkspace").list(json: true) },
                 ["-workspace", "A.xcworkspace", "-list", "-json"]
             ),
+            ({ @Sendable in $0.showBuildSettings() }, ["-showBuildSettings"]),
+            ({ @Sendable in $0.showSDKs() }, ["-showsdks"]),
+            ({ @Sendable in $0.showSDKs(json: true) }, ["-showsdks", "-json"]),
             ({ @Sendable in $0.option(.scheme("A")).clean() }, ["-scheme", "A", "clean"]),
             ({ @Sendable in $0.option(.scheme("A")).analyze() }, ["-scheme", "A", "analyze"]),
             ({ @Sendable in $0.option(.scheme("A")).docbuild() }, ["-scheme", "A", "docbuild"]),
@@ -199,55 +210,189 @@ struct XcodeBuildTests {
             ),
         ] as [(@Sendable (XcodeBuild) -> XcodeBuild, [String])]
     )
-    func newOperations(build: @Sendable (XcodeBuild) -> XcodeBuild, expected: [String]) {
-        #expect(build(XcodeBuild(context: .init(environment: [:]), executablePath: "xcodebuild")).command().arguments == expected)
+    func operations(build: @Sendable (XcodeBuild) -> XcodeBuild, expected: [String]) {
+        #expect(build(xcodebuild()).command().arguments == expected)
     }
 
-    @Test func booleanAndIntegerOverloadsRenderXcodebuildValues() {
-        let arguments = XcodeBuild(executablePath: "xcodebuild")
-            .options([
-                .parallelTestingEnabled(true),
-                .enableCodeCoverage(false),
-                .parallelTestingWorkerCount(4),
-                .jobs(8),
-                .parallelTestingEnabled("YES"),
-            ])
+    // MARK: - Options persist, operations replace
+
+    @Test func containerOptionsAndBuildSettingsPersistAcrossOperations() {
+        let base = xcodebuild()
+            .workspace("App.xcworkspace")
+            .option(.scheme("App"))
+            .buildSetting("CODE_SIGNING_ALLOWED", "NO")
+        let build = base.build()
+        let test = build.test()
+
+        #expect(build.command().arguments == ["-workspace", "App.xcworkspace", "-scheme", "App", "CODE_SIGNING_ALLOWED=NO", "build"])
+        #expect(test.command().arguments == ["-workspace", "App.xcworkspace", "-scheme", "App", "CODE_SIGNING_ALLOWED=NO", "test"])
+    }
+
+    @Test func configurationAppliesInEitherCallOrder() {
+        let before = xcodebuild().option(.scheme("App")).buildSetting("A", "1").test().command().arguments
+        let after = xcodebuild().test().option(.scheme("App")).buildSetting("A", "1").command().arguments
+        #expect(before == ["-scheme", "App", "A=1", "test"])
+        #expect(after == before)
+    }
+
+    @Test func selectingAnOperationReplacesThePreviousOneAndItsPositionals() {
+        let arguments = xcodebuild().option(.scheme("A")).test().analyze().command().arguments
+        #expect(arguments == ["-scheme", "A", "analyze"])
+
+        let replaced = xcodebuild()
+            .option(.scheme("A"))
+            .exportArchive(archivePath: "A.xcarchive", exportOptionsPlist: "E.plist")
+            .archive(path: "B.xcarchive")
+            .build()
+            .command()
+            .arguments
+        #expect(replaced == ["-scheme", "A", "build"])
+    }
+
+    // MARK: - Idempotent setters and list appenders
+
+    @Test func buildSettingSetTwiceRendersOnceWithTheLatestValueInItsFirstPosition() {
+        let arguments = xcodebuild()
+            .buildSetting("A", "1")
+            .buildSetting("B", "2")
+            .buildSetting("A", "3")
+            .build()
+            .command()
+            .arguments
+        #expect(arguments == ["A=3", "B=2", "build"])
+    }
+
+    @Test func buildSettingsMergeInOrder() {
+        let arguments = xcodebuild()
+            .buildSetting("A", "1")
+            .buildSettings(["B": "2", "A": "9", "C": "two words"])
+            .command()
+            .arguments
+        #expect(arguments == ["A=9", "B=2", "C=two words"])
+        #expect(xcodebuild().buildSettings([:]).command().arguments.isEmpty)
+    }
+
+    @Test func optionsAppendInOrderAndMayRepeat() {
+        let arguments = xcodebuild()
+            .option(.destination(.simulator(name: "iPhone 16")))
+            .options([.destination(.simulator(name: "iPad Air")), .quiet])
+            .options([])
             .command()
             .arguments
         #expect(
             arguments == [
-                "-parallel-testing-enabled", "YES",
-                "-enableCodeCoverage", "NO",
-                "-parallel-testing-worker-count", "4",
-                "-jobs", "8",
-                "-parallel-testing-enabled", "YES",
+                "-destination", "platform=iOS Simulator,name=iPhone 16",
+                "-destination", "platform=iOS Simulator,name=iPad Air",
+                "-quiet",
             ])
     }
 
-    @Test func createXCFrameworkWithoutInputsDoesNotTrap() {
-        let arguments = XcodeBuild(executablePath: "xcodebuild")
-            .createXCFramework(inputs: [], output: "Out.xcframework")
+    // MARK: - Escape hatches
+
+    @Test func customSelectsAnUnmodelledOperationAndKeepsConfiguration() {
+        let arguments = xcodebuild()
+            .project("App.xcodeproj")
+            .option(.scheme("App"))
+            .buildSetting("A", "1")
+            .test()
+            .custom(["-showTestPlans"])
             .command()
             .arguments
-        #expect(arguments == ["-create-xcframework", "-output", "Out.xcframework"])
+        #expect(arguments == ["-project", "App.xcodeproj", "-scheme", "App", "A=1", "-showTestPlans"])
+        #expect(xcodebuild().custom([]).command().arguments.isEmpty)
+        #expect(xcodebuild().custom(["install", "two words", "-dash"]).command().arguments == ["install", "two words", "-dash"])
     }
 
-    @Test func selectingAnOperationReplacesThePreviousOne() {
-        let arguments = XcodeBuild(executablePath: "xcodebuild").option(.scheme("A")).test().analyze().command().arguments
-        #expect(arguments == ["-scheme", "A", "analyze"])
+    @Test func trailingArgumentsFollowEverythingAndAreReplacedNotAppended() {
+        let arguments = xcodebuild()
+            .option(.scheme("App"))
+            .buildSetting("A", "1")
+            .build()
+            .trailingArguments(["-first"])
+            .trailingArguments(["-second", "two words"])
+            .command()
+            .arguments
+        #expect(arguments == ["-scheme", "App", "A=1", "build", "-second", "two words"])
     }
 
-    @Test func containerReplacesThePreviousContainer() {
-        let arguments = XcodeBuild(executablePath: "xcodebuild").project("A.xcodeproj").workspace("A.xcworkspace").command().arguments
-        #expect(arguments == ["-workspace", "A.xcworkspace"])
+    @Test func selectingAnotherOperationDropsTrailingArguments() {
+        let arguments = xcodebuild().build().trailingArguments(["-raw"]).test().command().arguments
+        #expect(arguments == ["test"])
+        #expect(xcodebuild().build().trailingArguments(["-raw"]).trailingArguments([]).command().arguments == ["build"])
     }
+
+    // MARK: - Configuration
 
     @Test func updatingConfigurationAndOutputRedirectionSurviveFurtherBuilding() {
-        let command = XcodeBuild(executablePath: "xcodebuild")
+        let command = xcodebuild()
             .updatingConfiguration { $0.env("A", "1") }
             .settingStdoutDestination(.discard)
+            .settingStderrDestination(.discard)
             .test()
             .command()
         #expect(command.environmentOverrides == ["A": "1"])
+        #expect(command.arguments == ["test"])
+    }
+}
+
+@Suite("XcodeBuildOption")
+struct XcodeBuildOptionTests {
+    @Test func initializerTakesAFlagAndItsValuesWithoutTrapping() {
+        #expect(XcodeBuildOption("-json").arguments == ["-json"])
+        #expect(XcodeBuildOption("-flag", "a", "b c").arguments == ["-flag", "a", "b c"])
+        #expect(XcodeBuildOption("").arguments == [""])
+        #expect(XcodeBuildOption("-flag", "-dash") == XcodeBuildOption("-flag", "-dash"))
+        #expect(Set([XcodeBuildOption.quiet, .quiet, .verbose]).count == 2)
+    }
+
+    @Test func testFiltersEmitSingleColonJoinedArguments() {
+        #expect(
+            XcodeBuildOption.onlyTesting("AppTests/LoginTests/testSuccess").arguments == ["-only-testing:AppTests/LoginTests/testSuccess"])
+        #expect(XcodeBuildOption.onlyTesting(responseFile: "/tmp/tests.txt").arguments == ["-only-testing", "@/tmp/tests.txt"])
+        #expect(XcodeBuildOption.skipTesting("AppTests/FlakyTests").arguments == ["-skip-testing:AppTests/FlakyTests"])
+    }
+
+    @Test(
+        "Boolean options render YES or NO",
+        arguments: [
+            (XcodeBuildOption.parallelTestingEnabled(true), ["-parallel-testing-enabled", "YES"]),
+            (.parallelTestingEnabled(false), ["-parallel-testing-enabled", "NO"]),
+            (.enableCodeCoverage(false), ["-enableCodeCoverage", "NO"]),
+            (.enableAddressSanitizer(true), ["-enableAddressSanitizer", "YES"]),
+            (.enableThreadSanitizer(false), ["-enableThreadSanitizer", "NO"]),
+            (.enableUndefinedBehaviorSanitizer(true), ["-enableUndefinedBehaviorSanitizer", "YES"]),
+            (.enablePerformanceTestsDiagnostics(true), ["-enablePerformanceTestsDiagnostics", "YES"]),
+            (.testTimeoutsEnabled(true), ["-test-timeouts-enabled", "YES"]),
+            (.testRepetitionRelaunchEnabled(false), ["-test-repetition-relaunch-enabled", "NO"]),
+        ] as [(XcodeBuildOption, [String])]
+    )
+    func booleans(option: XcodeBuildOption, expected: [String]) {
+        #expect(option.arguments == expected)
+    }
+
+    @Test(
+        "Integer options render decimal values",
+        arguments: [
+            (XcodeBuildOption.jobs(8), ["-jobs", "8"]),
+            (.destinationTimeout(30), ["-destination-timeout", "30"]),
+            (.parallelTestingWorkerCount(4), ["-parallel-testing-worker-count", "4"]),
+            (.maximumParallelTestingWorkers(6), ["-maximum-parallel-testing-workers", "6"]),
+            (.maximumConcurrentTestDeviceDestinations(2), ["-maximum-concurrent-test-device-destinations", "2"]),
+            (.maximumConcurrentTestSimulatorDestinations(3), ["-maximum-concurrent-test-simulator-destinations", "3"]),
+            (.defaultTestExecutionTimeAllowance(60), ["-default-test-execution-time-allowance", "60"]),
+            (.maximumTestExecutionTimeAllowance(600), ["-maximum-test-execution-time-allowance", "600"]),
+            (.testIterations(5), ["-test-iterations", "5"]),
+        ] as [(XcodeBuildOption, [String])]
+    )
+    func integers(option: XcodeBuildOption, expected: [String]) {
+        #expect(option.arguments == expected)
+    }
+
+    @Test func valueOptionsKeepSpacesAndLeadingDashesInOneArgument() {
+        #expect(XcodeBuildOption.scheme("My App").arguments == ["-scheme", "My App"])
+        #expect(XcodeBuildOption.configuration("-Odd").arguments == ["-configuration", "-Odd"])
+        #expect(XcodeBuildOption.sdk().arguments == ["-sdk"])
+        #expect(XcodeBuildOption.sdk("iphonesimulator").arguments == ["-sdk", "iphonesimulator"])
+        #expect(XcodeBuildOption.destination(.generic(platform: "iOS")).arguments == ["-destination", "generic/platform=iOS"])
     }
 }

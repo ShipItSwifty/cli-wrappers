@@ -6,24 +6,26 @@ extension DeviceCtl {
     // MARK: - list
 
     /// `list devices`. Xcode 27 also lists simulators; each row's `reality` says which it is.
-    public func listDevices(filter: DeviceCtlFilterOptions = .init()) -> Self {
-        operation(["list", "devices"] + filter.arguments)
+    public func listDevices(filter: DeviceCtlFilterOptions = DeviceCtlFilterOptions()) -> Self {
+        select(["list", "devices"] + filter.arguments)
     }
 
-    /// `list audioDevices`: the host's audio inputs and outputs, for ``audio(output:input:volume:device:)``.
+    /// `list audioDevices`: the host's audio inputs and outputs, for ``audio(device:output:input:volume:)``.
     public func listAudioDevices() -> Self {
-        operation(["list", "audioDevices"])
+        select(["list", "audioDevices"])
     }
 
     /// `list plugins`: the plugins devicectl and CoreDeviceService loaded.
     public func listPlugins() -> Self {
-        operation(["list", "plugins"])
+        select(["list", "plugins"])
     }
 
-    /// `list preferredDDI`: the developer disk image CoreDevice would use for `platform`, or for
-    /// every platform when `nil`.
+    /// `list preferredDDI`: the developer disk image CoreDevice would use for `platform` (devicectl's
+    /// examples are `iOS` and `watchOS`), or for every platform when `nil`.
     public func listPreferredDDI(platform: String? = nil) -> Self {
-        operation(["list", "preferredDDI"] + optionalOption("--platform", platform))
+        var values = ArgumentList(["list", "preferredDDI"])
+        values.option("--platform", platform)
+        return select(values.arguments)
     }
 
     // MARK: - manage
@@ -32,7 +34,7 @@ extension DeviceCtl {
     ///
     /// **Mutating**: removes every developer disk image in `/Library/Developer/DeveloperDiskImages`.
     public func manageDDIsClean() -> Self {
-        operation(["manage", "ddis", "clean"])
+        select(["manage", "ddis", "clean"])
     }
 
     /// `manage ddis update`.
@@ -40,53 +42,59 @@ extension DeviceCtl {
     /// **Mutating**: changes the developer disk images installed on the host.
     ///
     /// - Parameters:
-    ///   - sourceDirectories: Absolute paths of directories of DDIs to install instead of Xcode's.
-    ///   - clean: Empty `/Library/Developer/DeveloperDiskImages` first.
-    ///   - includeCoreDevice: Consider `/Library/Developer/CoreDevice/CandidateDDIs`.
-    ///   - includeXcode: Consider the selected Xcode's DDIs.
+    ///   - sourceDirectories: Absolute paths of directories of DDIs to install, one `--source-dir` each.
+    ///   - clean: Empty `/Library/Developer/DeveloperDiskImages` first (`--clean` / `--no-clean`).
+    ///   - includeCoreDevice: Consider `/Library/Developer/CoreDevice/CandidateDDIs`
+    ///     (`--include-coredevice` / `--no-include-coredevice`).
+    ///   - includeXcode: Consider the selected Xcode's DDIs (`--include-xcode` / `--no-include-xcode`).
     public func manageDDIsUpdate(
         sourceDirectories: [String] = [],
         clean: Bool? = nil,
         includeCoreDevice: Bool? = nil,
         includeXcode: Bool? = nil
     ) -> Self {
-        operation(
-            ["manage", "ddis", "update"] + repeated("--source-dir", sourceDirectories) + toggle("clean", clean)
-                + toggle("include-coredevice", includeCoreDevice) + toggle("include-xcode", includeXcode))
+        var values = ArgumentList(["manage", "ddis", "update"])
+        values.repeated("--source-dir", sourceDirectories)
+        values.toggle("clean", clean)
+        values.toggle("include-coredevice", includeCoreDevice)
+        values.toggle("include-xcode", includeXcode)
+        return select(values.arguments)
     }
 
     /// `manage loggingProfile register`.
     ///
     /// **Mutating**: registers a logging profile on the host that the user then activates in System Settings.
     public func registerLoggingProfile() -> Self {
-        operation(["manage", "loggingProfile", "register"])
+        select(["manage", "loggingProfile", "register"])
     }
 
     /// `manage pair`: pairs the host with a device CoreDevice discovered.
     ///
     /// **Mutating**: may prompt on the device.
-    public func pairDevice(device: String, columns: DeviceCtlColumnOptions = .init()) -> Self {
+    public func pairDevice(device: String, columns: DeviceCtlColumnOptions = DeviceCtlColumnOptions()) -> Self {
         deviceOperation(["manage", "pair"], device: device, columns.arguments)
     }
 
     /// `manage unpair`: unpairs a manually paired device.
     ///
     /// **Mutating**.
-    public func unpairDevice(device: String, columns: DeviceCtlColumnOptions = .init()) -> Self {
+    public func unpairDevice(device: String, columns: DeviceCtlColumnOptions = DeviceCtlColumnOptions()) -> Self {
         deviceOperation(["manage", "unpair"], device: device, columns.arguments)
     }
 
     // MARK: - diagnose
 
-    /// `diagnose`: gathers host and device diagnostics into a ZIP archive. devicectl waits up to 3600
-    /// seconds by default, and rejects `--json-output -`.
+    /// `diagnose`: gathers host and device diagnostics into a ZIP archive. devicectl rejects
+    /// `--json-output -` here.
     ///
     /// - Parameters:
-    ///   - finder: Reveal the archive in Finder; pass `false` for headless runs.
-    ///   - keepTempDirectory: Keep the working directory after archiving.
-    ///   - archiveDestination: Where to write the ZIP; defaults to `/tmp/devicectl_diagnose_<timestamp>.zip`.
-    ///   - archive: Pass `false` to leave the collected files uncompressed.
-    ///   - includeHostSysdiagnose: Include the slower host sysdiagnose.
+    ///   - finder: Reveal the archive in Finder (`--finder` / `--no-finder`); pass `false` for headless runs.
+    ///   - keepTempDirectory: Keep the working directory after archiving (`--keep-temp-dir`).
+    ///   - archiveDestination: Where to write the ZIP (`--archive-destination`); devicectl defaults to
+    ///     `devicectl_diagnose_<timestamp>.zip` in the user's temporary directory.
+    ///   - archive: Pass `false` to leave the collected files uncompressed (`--archive` / `--no-archive`).
+    ///   - includeHostSysdiagnose: Include the slower host sysdiagnose (`--include-host-sysdiagnose` /
+    ///     `--no-include-host-sysdiagnose`).
     public func diagnose(
         finder: Bool? = nil,
         keepTempDirectory: Bool = false,
@@ -94,9 +102,12 @@ extension DeviceCtl {
         archive: Bool? = nil,
         includeHostSysdiagnose: Bool? = nil
     ) -> Self {
-        operation(
-            ["diagnose"] + toggle("finder", finder) + flag("--keep-temp-dir", keepTempDirectory)
-                + optionalOption("--archive-destination", archiveDestination) + toggle("archive", archive)
-                + toggle("include-host-sysdiagnose", includeHostSysdiagnose))
+        var values = ArgumentList(["diagnose"])
+        values.toggle("finder", finder)
+        values.flag("--keep-temp-dir", keepTempDirectory)
+        values.option("--archive-destination", archiveDestination)
+        values.toggle("archive", archive)
+        values.toggle("include-host-sysdiagnose", includeHostSysdiagnose)
+        return select(values.arguments)
     }
 }

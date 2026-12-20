@@ -1,18 +1,25 @@
 import Foundation
 
-/// The kind of component `android run` launches (``AndroidCLI/run(apks:device:activity:type:installOptions:useDeltaInstall:debug:verbose:)``).
-public enum AndroidComponentType: String, Codable, Sendable, CaseIterable {
+/// The kind of component `android run --type` launches
+/// (``AndroidCLI/runApp(apks:device:activity:type:installOptions:useDeltaInstall:debug:)``).
+public enum AndroidComponentType: String, Codable, Sendable, Equatable, Hashable, CaseIterable {
+    /// `ACTIVITY`.
     case activity = "ACTIVITY"
+    /// `WATCH_FACE`.
     case watchFace = "WATCH_FACE"
+    /// `TILE`.
     case tile = "TILE"
+    /// `COMPLICATION`.
     case complication = "COMPLICATION"
+    /// `DECLARATIVE_WATCH_FACE`.
     case declarativeWatchFace = "DECLARATIVE_WATCH_FACE"
+    /// `WEAR_WIDGET`.
     case wearWidget = "WEAR_WIDGET"
 }
 
 /// A UI element returned by `android layout`. Unknown fields are intentionally ignored so newer
 /// AndroidCLI releases that add fields keep decoding.
-public struct AndroidLayoutElement: Codable, Sendable, Equatable {
+public struct AndroidLayoutElement: Codable, Sendable, Equatable, Hashable {
     /// Visible text, if any.
     public let text: String?
     /// The view's resource ID (e.g. `"com.example:id/login"`).
@@ -30,6 +37,7 @@ public struct AndroidLayoutElement: Codable, Sendable, Equatable {
     /// Whether the element is outside the visible viewport (JSON key `off-screen`).
     public let offScreen: Bool?
 
+    /// Creates an element, for example as a test fixture.
     public init(
         text: String? = nil, resourceId: String? = nil, contentDesc: String? = nil, interactions: [String]? = nil, state: [String]? = nil,
         bounds: String? = nil, center: String? = nil, offScreen: Bool? = nil

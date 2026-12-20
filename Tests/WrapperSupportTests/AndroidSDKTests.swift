@@ -20,4 +20,22 @@ struct AndroidSDKTests {
             AndroidSDK.executable(paths, fallback: "avdmanager", environment: ["ANDROID_HOME": ""], fileExists: existing.contains)
                 == "avdmanager")
     }
+
+    @Test("Only the bare tool name is looked up in the SDK")
+    func resolveExecutablePath() {
+        let environment = ["ANDROID_HOME": "/sdk"]
+        let exists: (String) -> Bool = { $0 == "/sdk/platform-tools/adb" }
+        #expect(
+            AndroidSDK.resolve("adb", tool: "adb", relativePaths: ["platform-tools/adb"], environment: environment, fileExists: exists)
+                == "/sdk/platform-tools/adb")
+        #expect(
+            AndroidSDK.resolve("/opt/adb", tool: "adb", relativePaths: ["platform-tools/adb"], environment: environment, fileExists: exists)
+                == "/opt/adb")
+        #expect(
+            AndroidSDK.resolve(
+                "adb-wrapper", tool: "adb", relativePaths: ["platform-tools/adb"], environment: environment, fileExists: exists)
+                == "adb-wrapper")
+        #expect(
+            AndroidSDK.resolve("adb", tool: "adb", relativePaths: ["platform-tools/adb"], environment: [:], fileExists: exists) == "adb")
+    }
 }

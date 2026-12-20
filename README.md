@@ -30,7 +30,7 @@ Import only the tools you drive. Each one is its own library product:
 | | `BundletoolKit` | `bundletool` |
 | | `AndroidCLIKit` | Google's `android` CLI |
 | Cross-platform | `FlutterKit` | `flutter` |
-| | `ReactNativeKit` | `react-native`, `expo` (via npx, yarn, pnpm, or bunx) |
+| | `ReactNativeKit` | `react-native`, `expo` (via npx, yarn, pnpm, bunx, another runner, or directly) |
 | | `SwiftPMKit` | `swift` package build, test, coverage, format, and manifest inspection |
 | | `BazelKit` | `bazel` / `bazelisk` |
 
@@ -61,7 +61,7 @@ import XcrunKit
 
 let shell = ShellContext()
 
-try await Simctl(context: shell).boot("A1B2-…").run()
+try await Simctl(context: shell).boot(device: "A1B2-…").run()
 
 let summary = try await XCResultTool(context: shell)
     .testResultsSummary(path: "build/tests.xcresult")
@@ -85,23 +85,25 @@ Every wrapper conforms to SwiftyShell's `RunnableCommandFamily`, so they all wor
 | `run()` / `spawn()` | Executes the command and returns captured output, or starts it as a long-lived process. |
 | `settingStdoutDestination(_:)` / `settingStderrDestination(_:)` | Captures, discards, tees, or redirects a stream to a file. |
 | `updatingConfiguration(_:)` | Applies a timeout, environment variables, working directory, or output limit. |
-| `init(context:executablePath:)` | Selects the executable. Android tools also look under `ANDROID_HOME` / `ANDROID_SDK_ROOT` in the context's environment before falling back to `PATH`. |
+| `init(context:executablePath:)` | Selects the executable. Android tools also look under `ANDROID_HOME` / `ANDROID_SDK_ROOT` in the context's environment before falling back to `PATH`. Tools that ship inside Xcode take `init(context:launcher:)` instead: `xcrun <tool>` by default, or the tool's own executable with `.direct(path:)`. |
 
 Selecting an operation replaces the previous one. A wrapper builds the command and may include typed
 decoders for the tool's own structured output. It adds no retries, workflow defaults, error mapping,
 or logging: those belong to the caller.
 
-An Android example, running one instrumentation test with extras:
+An Android example, launching an activity with typed extras:
 
 ```swift
 import AdbKit
 
 let launch = Adb(context: shell)
-    .serial("emulator-5554")
+    .device("emulator-5554")
     .amStartActivity(
-        component: "com.example/.MainActivity",
-        wait: true,
-        typedExtras: [.string("mode", "test"), .bool("debug", true)]
+        AdbIntent(
+            component: "com.example.app/.MainActivity",
+            extras: [.string("mode", "test"), .bool("debug", true)]
+        ),
+        wait: true
     )
     .updatingConfiguration { $0.timeout(30) }
 
@@ -136,8 +138,8 @@ import Testing
 import XcrunKit
 
 @Test func launchesWithEnvironment() {
-    let command = Simctl(executablePath: "xcrun")
-        .launch("booted", bundleIdentifier: "com.example.app", environment: ["MODE": "test"])
+    let command = Simctl(context: ShellContext(environment: [:]))
+        .launch(device: "booted", bundleID: "com.example.app", environment: ["MODE": "test"])
         .command()
 
     #expect(command.arguments == ["simctl", "launch", "booted", "com.example.app"])
@@ -145,8 +147,8 @@ import XcrunKit
 }
 ```
 
-Pass `executablePath:` in tests so the assertion does not depend on which SDK is installed on the
-machine running them.
+Pass a context with an empty environment in tests so the assertion does not depend on the machine
+running them.
 
 Build mechanisms, device lifecycle, and test execution built on these wrappers live in
 [`ShipItSwifty/mobile-kits`](https://github.com/ShipItSwifty/mobile-kits).

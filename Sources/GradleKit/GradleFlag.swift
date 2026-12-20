@@ -1,111 +1,130 @@
 import Foundation
 
-/// A typed flag for `gradlew` invocations.
+/// A global Gradle command-line flag, rendered before the tasks.
 ///
-/// Flags control Gradle daemon, caching, parallelism, and output verbosity.
+/// Task options such as `--tests` bind to the task before them, so they belong on the task:
+/// ``GradleTask/filteringTests(_:)`` or ``GradleTask/appendingOptions(_:)``.
 ///
 /// ## Usage
 /// ```swift
-/// let output = try await Gradle(context: context.shell)
+/// let output = try await Gradle(context: shell)
+///     .flags([.noDaemon, .buildCache, .warningMode(.all)])
 ///     .task(.assembleRelease)
-///     .flag(.noDaemon)
-///     .flag(.buildCache)
 ///     .run()
 /// ```
 public struct GradleFlag: Sendable, Equatable, Hashable {
-
-    /// The arguments emitted for this flag.
+    /// The arguments this flag renders.
     public let arguments: [String]
+
+    /// Creates a flag the factories below do not model, e.g. `GradleFlag("--dry-run")`.
+    public init(_ flag: String, _ values: String...) {
+        self.arguments = [flag] + values
+    }
 
     // MARK: - Daemon
 
-    /// `--no-daemon` — Do not use the Gradle daemon. Recommended for CI environments.
-    public static let noDaemon = GradleFlag(arguments: ["--no-daemon"])
+    /// `--no-daemon`: run the build without the Gradle daemon.
+    public static let noDaemon = Self("--no-daemon")
 
-    /// `--daemon` — Use the Gradle daemon (default for local development).
-    public static let daemon = GradleFlag(arguments: ["--daemon"])
+    /// `--daemon`: use the Gradle daemon, starting it if needed.
+    public static let daemon = Self("--daemon")
 
     // MARK: - Caching
 
-    /// `--build-cache` — Enable the Gradle build cache to reuse task outputs.
-    public static let buildCache = GradleFlag(arguments: ["--build-cache"])
+    /// `--build-cache`: reuse task outputs from the Gradle build cache.
+    public static let buildCache = Self("--build-cache")
 
-    /// `--no-build-cache` — Disable the Gradle build cache.
-    public static let noBuildCache = GradleFlag(arguments: ["--no-build-cache"])
+    /// `--no-build-cache`: disable the Gradle build cache.
+    public static let noBuildCache = Self("--no-build-cache")
 
-    /// `--configuration-cache` — Enable the configuration cache (AGP 8+).
-    public static let configurationCache = GradleFlag(arguments: ["--configuration-cache"])
+    /// `--configuration-cache`: reuse the build configuration from previous builds.
+    public static let configurationCache = Self("--configuration-cache")
 
-    /// `--no-configuration-cache` — Disable the configuration cache for this invocation.
-    public static let noConfigurationCache = GradleFlag(arguments: ["--no-configuration-cache"])
+    /// `--no-configuration-cache`: disable the configuration cache for this invocation.
+    public static let noConfigurationCache = Self("--no-configuration-cache")
 
-    /// `--rerun-tasks` — Ignore up-to-date checks and re-execute every task in the graph.
-    public static let rerunTasks = GradleFlag(arguments: ["--rerun-tasks"])
+    /// `--rerun-tasks`: ignore previously cached task results.
+    public static let rerunTasks = Self("--rerun-tasks")
 
-    /// `--refresh-dependencies` — Ignore cached dependency resolution state.
-    public static let refreshDependencies = GradleFlag(arguments: ["--refresh-dependencies"])
+    /// `--refresh-dependencies`: refresh the state of dependencies.
+    public static let refreshDependencies = Self("--refresh-dependencies")
 
     // MARK: - Parallelism
 
-    /// `--parallel` — Build projects in parallel.
-    public static let parallel = GradleFlag(arguments: ["--parallel"])
+    /// `--parallel`: build projects in parallel.
+    public static let parallel = Self("--parallel")
 
-    /// `--max-workers=<count>` — Cap the number of concurrent Gradle workers (useful on
-    /// memory-constrained CI runners).
-    public static func maxWorkers(_ count: Int) -> GradleFlag {
-        GradleFlag(arguments: ["--max-workers=\(count)"])
+    /// `--max-workers=<count>`: cap the number of concurrent workers.
+    public static func maxWorkers(_ count: Int) -> Self {
+        Self("--max-workers=\(count)")
     }
 
     // MARK: - Execution
 
-    /// `--continue` — Keep executing independent tasks after a failure, so every module's
-    /// test report is produced in one invocation.
-    public static let continueAfterFailure = GradleFlag(arguments: ["--continue"])
+    /// `--continue`: keep executing independent tasks after a task fails.
+    public static let continueAfterFailure = Self("--continue")
 
-    /// `-x <task>` — Exclude a task (and its exclusive dependencies) from execution.
-    public static func excludeTask(_ task: GradleTask) -> GradleFlag {
-        GradleFlag(arguments: ["-x", task.name])
+    /// `--dry-run`: run the build with every task action disabled.
+    public static let dryRun = Self("--dry-run")
+
+    /// `-x <task>`: exclude a task (and its exclusive dependencies) from execution.
+    public static func excludeTask(_ task: GradleTask) -> Self {
+        Self("-x", task.name)
     }
 
-    // MARK: - Offline
+    /// `--offline`: run without accessing network resources.
+    public static let offline = Self("--offline")
 
-    /// `--offline` — Run in offline mode using only cached dependencies.
-    public static let offline = GradleFlag(arguments: ["--offline"])
+    // MARK: - Output and diagnostics
 
-    // MARK: - Output / Diagnostics
+    /// `--quiet`: log errors only.
+    public static let quiet = Self("--quiet")
 
-    /// `--quiet` — Log errors only.
-    public static let quiet = GradleFlag(arguments: ["--quiet"])
+    /// `--info`: set the log level to info.
+    public static let info = Self("--info")
 
-    /// `--info` — Enable info-level Gradle logging.
-    public static let info = GradleFlag(arguments: ["--info"])
+    /// `--debug`: set the log level to debug.
+    public static let debug = Self("--debug")
 
-    /// `--debug` — Enable debug-level Gradle logging.
-    public static let debug = GradleFlag(arguments: ["--debug"])
+    /// `--stacktrace`: print the stack trace of every exception.
+    public static let stacktrace = Self("--stacktrace")
 
-    /// `--stacktrace` — Print full stacktraces on errors.
-    public static let stacktrace = GradleFlag(arguments: ["--stacktrace"])
+    /// `--scan`: generate a Build Scan. Publishing one uploads build data to the scan server.
+    public static let scan = Self("--scan")
 
-    /// `--scan` — Publish a build scan to scans.gradle.com.
-    public static let scan = GradleFlag(arguments: ["--scan"])
-
-    /// `--warning-mode all` — Show all deprecation warnings.
-    public static let warningModeAll = GradleFlag(arguments: ["--warning-mode", "all"])
-
-    // MARK: - Custom
-
-    /// An arbitrary global flag, e.g. `GradleFlag.custom("--dry-run")`.
-    ///
-    /// Global flags are emitted *before* task names. For task-level options such as `--tests`,
-    /// use ``GradleTask/filteringTests(_:)`` or ``GradleTask/appendingOptions(_:)`` instead.
-    public static func custom(_ flag: String) -> GradleFlag {
-        GradleFlag(arguments: [flag])
+    /// `--warning-mode <mode>`: which deprecation warnings to report.
+    public static func warningMode(_ mode: GradleWarningMode) -> Self {
+        Self("--warning-mode", mode.rawValue)
     }
 
-    // MARK: - Init
-
-    /// Creates a `GradleFlag` with explicit arguments.
-    public init(arguments: [String]) {
-        self.arguments = arguments
+    /// `--console <mode>`: which kind of console output to generate.
+    public static func console(_ mode: GradleConsole) -> Self {
+        Self("--console", mode.rawValue)
     }
+}
+
+/// A value for ``GradleFlag/warningMode(_:)``, as listed by `gradle --help`.
+public enum GradleWarningMode: String, Sendable, Equatable, Hashable, CaseIterable {
+    /// Report every warning.
+    case all
+    /// Report every warning and fail the build if there are any.
+    case fail
+    /// Print a summary (Gradle's default).
+    case summary
+    /// Report none.
+    case none
+}
+
+/// A value for ``GradleFlag/console(_:)``, as listed by `gradle --help`.
+public enum GradleConsole: String, Sendable, Equatable, Hashable, CaseIterable {
+    /// Plain text, no color or rich output; suited to log files.
+    case plain
+    /// Colored output without rich features.
+    case colored
+    /// Detect from the terminal (Gradle's default).
+    case auto
+    /// Color and rich features such as progress bars.
+    case rich
+    /// Rich output that also lists every task as it runs.
+    case verbose
 }
