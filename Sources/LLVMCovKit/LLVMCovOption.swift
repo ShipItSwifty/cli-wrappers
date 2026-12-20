@@ -6,7 +6,7 @@ internal import WrapperSupport
 /// Configure these on ``LLVMCov`` with ``LLVMCov/option(_:)`` or ``LLVMCov/options(_:)``. They stay
 /// configured when another of those three subcommands is selected and never reach `gcov`,
 /// `--version`, or ``LLVMCov/custom(_:)``. Options a single subcommand takes are parameters of its
-/// method.
+/// method, or a ``LLVMCovShowOption`` for `show`.
 ///
 /// A boolean option whose `llvm-cov` default is `true`, or depends on the environment, takes the
 /// value to set and renders `-name=true` or `-name=false`; one that defaults to `false` is a

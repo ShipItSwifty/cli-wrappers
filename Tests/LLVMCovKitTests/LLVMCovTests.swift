@@ -36,6 +36,32 @@ struct LLVMCovTests {
             ({ @Sendable in $0.show(binary: "App", sources: ["main.c"]) }, ["show", "App", "main.c"]),
             ({ @Sendable in $0.export(binary: "App", sources: ["main.c"]) }, ["export", "App", "main.c"]),
             ({ @Sendable in $0.report(binary: "App", sources: []) }, ["report", "App"]),
+            (
+                { @Sendable in $0.report(binary: "App", instrumentProfile: "c.profdata", sources: ["main.c"], showFunctions: true) },
+                ["report", "-instr-profile=c.profdata", "-show-functions", "App", "main.c"]
+            ),
+            ({ @Sendable in $0.show(binary: "App", format: .text) }, ["show", "-format=text", "App"]),
+            ({ @Sendable in $0.show(binary: "App", outputDir: "out") }, ["show", "-output-dir=out", "App"]),
+            ({ @Sendable in $0.show(binary: "App", options: []) }, ["show", "App"]),
+            (
+                { @Sendable in $0.show(binary: "App", options: [.showLineCounts, .showRegions]) },
+                ["show", "-show-line-counts", "-show-regions", "App"]
+            ),
+            (
+                {
+                    @Sendable in
+                    $0.export(
+                        binary: "App",
+                        format: .lcov,
+                        skipBranches: true,
+                        skipExpansions: true,
+                        skipFunctions: true,
+                        unifyInstantiations: true
+                    )
+                },
+                ["export", "-format=lcov", "-skip-branches", "-skip-expansions", "-skip-functions", "-unify-instantiations", "App"]
+            ),
+            ({ @Sendable in $0.export(binary: "App", skipExpansions: true) }, ["export", "-skip-expansions", "App"]),
         ] as [(@Sendable (LLVMCov) -> LLVMCov, [String])]
     )
     func operations(build: @Sendable (LLVMCov) -> LLVMCov, expected: [String]) {

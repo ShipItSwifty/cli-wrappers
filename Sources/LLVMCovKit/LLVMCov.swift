@@ -7,10 +7,11 @@ import XcrunKit
 /// binary and its `.profdata`.
 ///
 /// Configure ``LLVMCovOption`` values with ``option(_:)`` or ``options(_:)`` and select
-/// ``report(binary:instrumentProfile:sources:)``, ``show(binary:instrumentProfile:sources:)``, or
-/// ``export(binary:instrumentProfile:sources:format:summaryOnly:)``. Options stay configured when
-/// another of those subcommands is selected, in either call order, and render after the
-/// subcommand's own flags and before the binary.
+/// ``report(binary:instrumentProfile:sources:showFunctions:)``,
+/// ``show(binary:instrumentProfile:sources:format:outputDir:options:)``, or
+/// ``export(binary:instrumentProfile:sources:format:summaryOnly:skipBranches:skipExpansions:skipFunctions:unifyInstantiations:)``.
+/// Options stay configured when another of those subcommands is selected, in either call order,
+/// and render after the subcommand's own flags and before the binary.
 ///
 /// ```swift
 /// let lcov = try await LLVMCov(context: shell)
@@ -65,30 +66,59 @@ public struct LLVMCov: RunnableCommandFamily {
 
     // MARK: - Operations
 
-    /// `llvm-cov report [-instr-profile=<path>] [<options>] <binary> [<sources>…]`: a coverage
-    /// summary per file.
+    /// `llvm-cov report [-instr-profile=<path>] [-show-functions] [<options>] <binary> [<sources>…]`:
+    /// a coverage summary per file.
+    ///
+    /// `report` writes text only: it rejects `-format=html` and `-format=lcov`.
     ///
     /// - Parameters:
     ///   - binary: The instrumented executable or object file.
     ///   - instrumentProfile: The `.profdata` file from an instrumented run.
     ///   - sources: Source files or directories to limit the report to; every file when empty.
-    public func report(binary: String, instrumentProfile: String? = nil, sources: [String] = []) -> Self {
-        coverage("report", flags: equalsOption("-instr-profile", instrumentProfile), binary: binary, sources: sources)
+    ///   - showFunctions: Pass `-show-functions` to summarize each function instead of each file.
+    ///     `llvm-cov` requires `sources` with it.
+    public func report(
+        binary: String,
+        instrumentProfile: String? = nil,
+        sources: [String] = [],
+        showFunctions: Bool = false
+    ) -> Self {
+        var flags = ArgumentList()
+        flags.equalsOption("-instr-profile", instrumentProfile)
+        flags.flag("-show-functions", showFunctions)
+        return coverage("report", flags: flags.arguments, binary: binary, sources: sources)
     }
 
-    /// `llvm-cov show [-instr-profile=<path>] [<options>] <binary> [<sources>…]`: annotated source
-    /// with line coverage.
+    /// `llvm-cov show [-instr-profile=<path>] [-format=<format>] [-output-dir=<path>]
+    /// [<view options>] [<options>] <binary> [<sources>…]`: annotated source with line coverage.
     ///
     /// - Parameters:
     ///   - binary: The instrumented executable or object file.
     ///   - instrumentProfile: The `.profdata` file from an instrumented run.
     ///   - sources: Source files or directories to show; every file when empty.
-    public func show(binary: String, instrumentProfile: String? = nil, sources: [String] = []) -> Self {
-        coverage("show", flags: equalsOption("-instr-profile", instrumentProfile), binary: binary, sources: sources)
+    ///   - format: The output format; `nil` uses llvm-cov's default, `text`.
+    ///   - outputDir: The directory to write one file per source file and an index to
+    ///     (`-output-dir=`); standard output when `nil`.
+    ///   - options: View options for this call, rendered in order.
+    public func show(
+        binary: String,
+        instrumentProfile: String? = nil,
+        sources: [String] = [],
+        format: LLVMCovShowFormat? = nil,
+        outputDir: String? = nil,
+        options: [LLVMCovShowOption] = []
+    ) -> Self {
+        var flags = ArgumentList()
+        flags.equalsOption("-instr-profile", instrumentProfile)
+        flags.equalsOption("-format", format?.rawValue)
+        flags.equalsOption("-output-dir", outputDir)
+        flags.append(contentsOf: options.flatMap(\.arguments))
+        return coverage("show", flags: flags.arguments, binary: binary, sources: sources)
     }
 
-    /// `llvm-cov export [-instr-profile=<path>] [-format=<format>] [-summary-only] [<options>]
-    /// <binary> [<sources>…]`: coverage data in a structured format.
+    /// `llvm-cov export [-instr-profile=<path>] [-format=<format>] [-summary-only] [-skip-…]
+    /// [-unify-instantiations] [<options>] <binary> [<sources>…]`: coverage data in a structured
+    /// format.
     ///
     /// - Parameters:
     ///   - binary: The instrumented executable or object file.
@@ -96,17 +126,30 @@ public struct LLVMCov: RunnableCommandFamily {
     ///   - sources: Source files or directories to export; every file when empty.
     ///   - format: The output format; `nil` uses llvm-cov's default, JSON (`text`).
     ///   - summaryOnly: Pass `-summary-only` to export only each file's summary.
+    ///   - skipBranches: Pass `-skip-branches` to leave branch data out of an lcov tracefile.
+    ///   - skipExpansions: Pass `-skip-expansions` to leave expanded source regions out.
+    ///   - skipFunctions: Pass `-skip-functions` to leave per-function data out.
+    ///   - unifyInstantiations: Pass `-unify-instantiations` to merge the coverage of every
+    ///     instantiation of a function.
     public func export(
         binary: String,
         instrumentProfile: String? = nil,
         sources: [String] = [],
         format: LLVMCovExportFormat? = nil,
-        summaryOnly: Bool = false
+        summaryOnly: Bool = false,
+        skipBranches: Bool = false,
+        skipExpansions: Bool = false,
+        skipFunctions: Bool = false,
+        unifyInstantiations: Bool = false
     ) -> Self {
         var flags = ArgumentList()
         flags.equalsOption("-instr-profile", instrumentProfile)
         flags.equalsOption("-format", format?.rawValue)
         flags.flag("-summary-only", summaryOnly)
+        flags.flag("-skip-branches", skipBranches)
+        flags.flag("-skip-expansions", skipExpansions)
+        flags.flag("-skip-functions", skipFunctions)
+        flags.flag("-unify-instantiations", unifyInstantiations)
         return coverage("export", flags: flags.arguments, binary: binary, sources: sources)
     }
 
@@ -162,7 +205,8 @@ extension LLVMCov {
     }
 }
 
-/// An output format of `llvm-cov export -format`.
+/// An output format of `llvm-cov export -format`. `export` rejects `html`, which only `show`
+/// writes.
 public enum LLVMCovExportFormat: String, Sendable, Equatable, Hashable, CaseIterable {
     /// `text`: JSON (llvm-cov's default).
     case text
