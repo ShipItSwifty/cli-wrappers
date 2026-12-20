@@ -681,66 +681,6 @@ public struct Adb: RunnableCommandFamily {
         operation(["detach"])
     }
 
-    // MARK: - Activity manager
-
-    /// **Mutating**: `adb shell am force-stop <package>` — Terminate the given app on the device.
-    public func amForceStop(package: String) -> Self {
-        shellOperation(["am", "force-stop", package])
-    }
-
-    /// **Mutating**: `adb shell am start [-W] [-S] [--user <id>] <intent>` — Start an activity.
-    ///
-    /// ```swift
-    /// // Launch a component with extras and wait for it to draw
-    /// adb.amStartActivity(AdbIntent(component: "com.example.app/.MainActivity", extras: [.bool("debug", true)]), wait: true)
-    ///
-    /// // Open a URL or deep link
-    /// adb.amStartActivity(.view(url: "https://example.com/item/1"))
-    /// ```
-    ///
-    /// - Parameters:
-    ///   - intent: The component, action, data, categories, flags, and extras to start.
-    ///   - wait: Pass `-W` to block until the launch completes.
-    ///   - forceStop: Pass `-S` to force-stop the target app before launching.
-    ///   - user: Pass `--user <id>` to launch for a specific user id, or `current`.
-    public func amStartActivity(
-        _ intent: AdbIntent,
-        wait: Bool = false,
-        forceStop: Bool = false,
-        user: String? = nil
-    ) -> Self {
-        var args = ArgumentList(["am", "start"])
-        args.flag("-W", wait)
-        args.flag("-S", forceStop)
-        args.option("--user", user)
-        args.append(contentsOf: intent.arguments)
-        return shellOperation(args.arguments)
-    }
-
-    /// **Mutating**: `adb shell am instrument [-w] [-r] [-e <key> <value>]... <runner>` — Run instrumentation tests.
-    ///
-    /// - Parameters:
-    ///   - runner: The `package/runner` instrumentation component.
-    ///   - wait: Pass `-w` to wait for the run to finish. Test runners need it: without it `am`
-    ///     returns as soon as the instrumentation starts.
-    ///   - raw: Pass `-r` for raw, machine-readable output.
-    ///   - arguments: Instrumentation arguments passed as `-e key value`, sorted by key.
-    public func amInstrument(
-        runner: String,
-        wait: Bool = false,
-        raw: Bool = false,
-        arguments: [String: String] = [:]
-    ) -> Self {
-        var args = ArgumentList(["am", "instrument"])
-        args.flag("-w", wait)
-        args.flag("-r", raw)
-        for (key, value) in sortedByKey(arguments) {
-            args.append(contentsOf: ["-e", key, value])
-        }
-        args.append(runner)
-        return shellOperation(args.arguments)
-    }
-
     // MARK: - Package manager
 
     /// `adb shell getprop <property>` — Read a system property, e.g. `sys.boot_completed`
