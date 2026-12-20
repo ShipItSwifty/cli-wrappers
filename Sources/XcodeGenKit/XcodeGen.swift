@@ -24,11 +24,11 @@ public enum XcodeGenDumpType: String, Sendable, Equatable, Hashable, CaseIterabl
 ///
 /// The spec options (``spec(_:)``, ``projectRoot(_:)``, ``quiet(_:)``, ``noEnv(_:)``) stay
 /// configured when another subcommand is selected, in either call order, and render after the
-/// subcommand for every subcommand that takes them. Options that belong to one subcommand are
-/// parameters of its method.
+/// subcommand for every subcommand that takes them (not ``version()`` or ``help(_:)``). Options that
+/// belong to one subcommand are parameters of its method.
 ///
 /// ```swift
-/// try await XcodeGen(context: shell)
+/// let generated = try await XcodeGen(context: shell)
 ///     .spec("project.yml")
 ///     .quiet()
 ///     .generate(project: "./ExampleApp", useCache: true)
@@ -49,7 +49,9 @@ public struct XcodeGen: RunnableCommandFamily {
 
     /// Creates an `xcodegen` command family bound to a shell context.
     ///
-    /// - Parameter executablePath: The executable to run, resolved through `PATH` when it has no slash.
+    /// - Parameters:
+    ///   - context: The shell context that runs the command.
+    ///   - executablePath: The executable to run, resolved through `PATH` when it has no slash.
     public init(context: ShellContext = ShellContext(), executablePath: String = "xcodegen") {
         self.commandSpec = CommandSpec(executable: executablePath, context: context)
     }
@@ -72,24 +74,26 @@ public struct XcodeGen: RunnableCommandFamily {
     // MARK: - Options
 
     /// `--spec <path>`: the project spec file (the tool defaults to `project.yml`). Several specs
-    /// may be given comma-separated. `nil` removes it. Not rendered for ``version()``.
+    /// may be given comma-separated. `nil` removes it. Not rendered for ``version()`` or
+    /// ``help(_:)``.
     public func spec(_ path: String?) -> Self {
         modified(self) { $0.specPath = path }
     }
 
     /// `--project-root <path>`: the project root directory (the tool defaults to the directory
-    /// containing the spec). `nil` removes it. Not rendered for ``version()``.
+    /// containing the spec). `nil` removes it. Not rendered for ``version()`` or ``help(_:)``.
     public func projectRoot(_ path: String?) -> Self {
         modified(self) { $0.projectRootPath = path }
     }
 
-    /// `--quiet`: suppress all informational and success output. Not rendered for ``version()``.
+    /// `--quiet`: suppress all informational and success output. Not rendered for ``version()`` or
+    /// ``help(_:)``.
     public func quiet(_ enabled: Bool = true) -> Self {
         modified(self) { $0.isQuiet = enabled }
     }
 
     /// `--no-env`: disable environment variable expansion in the spec. Not rendered for
-    /// ``version()``.
+    /// ``version()`` or ``help(_:)``.
     public func noEnv(_ enabled: Bool = true) -> Self {
         modified(self) { $0.disablesEnvironmentExpansion = enabled }
     }
@@ -135,6 +139,15 @@ public struct XcodeGen: RunnableCommandFamily {
     /// `xcodegen version`: prints the installed XcodeGen version. Takes none of the spec options.
     public func version() -> Self {
         select(.version)
+    }
+
+    /// `xcodegen help [<command>]`: prints the command list, or the usage and options of one
+    /// subcommand. Takes none of the spec options.
+    ///
+    /// - Parameter command: The subcommand to describe, such as `generate`; the command list when
+    ///   `nil`.
+    public func help(_ command: String? = nil) -> Self {
+        select(.help(command))
     }
 
     // MARK: - Escape hatches
@@ -183,6 +196,7 @@ extension XcodeGen {
         case dump(type: XcodeGenDumpType?, file: String?)
         case cache(cachePath: String?)
         case version
+        case help(String?)
         case custom([String])
 
         /// The subcommand, or the caller's own arguments for ``custom``.
@@ -196,6 +210,8 @@ extension XcodeGen {
                 ["cache"]
             case .version:
                 ["version"]
+            case .help(let command):
+                ["help"] + (command.map { [$0] } ?? [])
             case .custom(let arguments):
                 arguments
             }
@@ -204,7 +220,7 @@ extension XcodeGen {
         /// Whether the subcommand accepts `--spec`, `--project-root`, `--quiet`, and `--no-env`.
         var takesSpecOptions: Bool {
             switch self {
-            case .version:
+            case .version, .help:
                 false
             case .generate, .dump, .cache, .custom:
                 true
@@ -225,7 +241,7 @@ extension XcodeGen {
                 args.option("--file", file)
             case .cache(let cachePath):
                 args.option("--cache-path", cachePath)
-            case .version, .custom:
+            case .version, .help, .custom:
                 break
             }
             return args.arguments

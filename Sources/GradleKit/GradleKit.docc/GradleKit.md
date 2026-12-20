@@ -4,10 +4,11 @@ Typed argv builders for Gradle Wrapper invocations.
 
 ## Overview
 
-``Gradle`` renders global flags first, then the JVM-args property and `-P` properties, then the tasks,
-each task followed by its own options. Flags, properties, JVM arguments, and the project directory
-persist when tasks change; ``Gradle/version()``, ``Gradle/status()``, ``Gradle/stop()``, and
-``Gradle/custom(_:)`` replace the tasks.
+``Gradle`` renders global flags first, then the JVM-args property and `-P` properties, then `--`
+when ``Gradle/endOfBuiltInOptions(_:)`` is set, then the tasks, each task followed by its own
+options. Flags, properties, JVM arguments, and the project directory persist when tasks change;
+``Gradle/help()``, ``Gradle/version()``, ``Gradle/status()``, ``Gradle/stop()``,
+``Gradle/foreground()``, and ``Gradle/custom(_:)`` replace the tasks.
 
 Resolution of the executable is explicit and testable: any `executablePath` other than the bare
 default `gradlew` is used unchanged; otherwise `gradlew` is looked up under the project directory
@@ -32,10 +33,28 @@ Gradle tasks write build outputs and can publish or install, so treat running a 
 
 - ``Gradle``
 
-### Tasks, flags, and properties
+### Tasks and properties
 
 - ``GradleTask``
+- ``GradleTaskOption``
+- ``GradleProperty``
+
+### Built-in task values
+
+- ``GradleDistributionType``
+- ``GradleDSL``
+- ``GradleInsecureProtocol``
+- ``GradleInitType``
+- ``GradleTestFramework``
+- ``GradleJVMVendor``
+
+### Flag values
+
 - ``GradleFlag``
 - ``GradleWarningMode``
 - ``GradleConsole``
-- ``GradleProperty``
+- ``GradleConsoleUnicode``
+- ``GradlePriority``
+- ``GradleDependencyVerificationMode``
+- ``GradleConfigurationCacheProblems``
+- ``GradleVerificationChecksum``

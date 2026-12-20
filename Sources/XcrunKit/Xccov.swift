@@ -5,7 +5,9 @@ internal import WrapperSupport
 /// A typed wrapper for `xccov`, which reads, compares, and merges Xcode code coverage data.
 ///
 /// ```swift
-/// let report = try await Xccov(context: shell).viewReport(path: "build/tests.xcresult", json: true).run()
+/// let report = try await Xccov(context: shell).viewReport(.resultBundle("build/tests.xcresult"), json: true).run()
+///
+/// let merged = Xccov(context: shell).viewReport(.file("merged.xccovreport"), scope: .onlyTargets)
 /// ```
 public struct Xccov: RunnableCommandFamily {
     private var spec: CommandSpec
@@ -15,7 +17,9 @@ public struct Xccov: RunnableCommandFamily {
 
     /// Creates an `xccov` command family bound to a shell context.
     ///
-    /// - Parameter launcher: How `xccov` is started; by default `xcrun xccov`.
+    /// - Parameters:
+    ///   - context: The shell context that runs the command.
+    ///   - launcher: How `xccov` is started; by default `xcrun xccov`.
     public init(context: ShellContext = ShellContext(), launcher: XcrunLauncher = .xcrun()) {
         self.spec = CommandSpec(executable: launcher.executable, prefix: launcher.prefix(tool: "xccov"), context: context)
     }
@@ -37,33 +41,43 @@ public struct Xccov: RunnableCommandFamily {
 
     // MARK: - Operations
 
-    /// `xccov view --report [scope] [--json] <path>`: line coverage per target, file, and function
-    /// from the report in an `.xcresult` bundle.
+    /// `xccov view [--report] [scope] [--json] <path>`: line coverage per target, file, and function.
     ///
     /// - Parameters:
-    ///   - path: An `.xcresult` bundle.
+    ///   - source: An `.xcresult` bundle, which renders `--report` so xccov reads the report inside
+    ///     it, or a standalone `.xccovreport`, such as ``merge(_:outReport:outArchive:)`` writes.
     ///   - scope: Narrows the report to targets, one target's files, or one file's functions.
     ///   - json: Pass `--json` for machine-readable output.
-    public func viewReport(path: String, scope: XccovReportScope? = nil, json: Bool = false) -> Self {
-        var args = ArgumentList(["view", "--report"])
+    public func viewReport(_ source: XccovSource, scope: XccovReportScope? = nil, json: Bool = false) -> Self {
+        var args = ArgumentList(["view"])
+        args.flag("--report", source.isResultBundle)
         args.append(contentsOf: scope?.arguments ?? [])
         args.flag("--json", json)
-        args.append(path)
+        args.append(source.path)
         return operation(args.arguments)
     }
 
-    /// `xccov view --archive [--file-list | --file <path>] [--json] <path>`: raw execution counts
-    /// from the archive in an `.xcresult` bundle.
+    /// `xccov view [--archive] [--file-list | --file <path>] [--json] [--debugDescription] <path>`:
+    /// raw execution counts.
     ///
     /// - Parameters:
-    ///   - path: An `.xcresult` bundle.
+    ///   - source: An `.xcresult` bundle, which renders `--archive` so xccov reads the archive inside
+    ///     it, or a standalone `.xccovarchive`, such as ``merge(_:outReport:outArchive:)`` writes.
     ///   - scope: Lists the files with coverage data, or reads one file's counts.
     ///   - json: Pass `--json` for machine-readable output.
-    public func viewArchive(path: String, scope: XccovArchiveScope? = nil, json: Bool = false) -> Self {
-        var args = ArgumentList(["view", "--archive"])
+    ///   - debugDescription: Pass `--debugDescription` to dump a debug description of the archive.
+    public func viewArchive(
+        _ source: XccovSource,
+        scope: XccovArchiveScope? = nil,
+        json: Bool = false,
+        debugDescription: Bool = false
+    ) -> Self {
+        var args = ArgumentList(["view"])
+        args.flag("--archive", source.isResultBundle)
         args.append(contentsOf: scope?.arguments ?? [])
         args.flag("--json", json)
-        args.append(path)
+        args.flag("--debugDescription", debugDescription)
+        args.append(source.path)
         return operation(args.arguments)
     }
 
@@ -71,6 +85,8 @@ public struct Xccov: RunnableCommandFamily {
     /// reports (`.xccovreport`) or two `.xcresult` bundles.
     ///
     /// - Parameters:
+    ///   - before: The baseline coverage report or `.xcresult` bundle.
+    ///   - after: The coverage report or `.xcresult` bundle to compare with `before`.
     ///   - pathEquivalence: Maps source paths in `before` onto `after`, as `from,to`.
     ///   - json: Pass `--json` for machine-readable output. `xccov help diff` lists `--json` in
     ///     every form of the command.
@@ -88,7 +104,10 @@ public struct Xccov: RunnableCommandFamily {
     /// Writes `merged.xccovreport` and `merged.xccovarchive` into the working directory when the
     /// output paths are `nil`.
     ///
-    /// - Parameter paths: Alternating reports and archives, in the order `xccov merge` expects.
+    /// - Parameters:
+    ///   - paths: Alternating reports and archives, in the order `xccov merge` expects.
+    ///   - outReport: Where to write the merged report (`--outReport`).
+    ///   - outArchive: Where to write the merged archive (`--outArchive`).
     public func merge(_ paths: [String], outReport: String? = nil, outArchive: String? = nil) -> Self {
         var args = ArgumentList(["merge"])
         args.option("--outReport", outReport)
@@ -117,6 +136,28 @@ public struct Xccov: RunnableCommandFamily {
 
     private func operation(_ values: [String]) -> Self {
         modified(self) { $0.spec.select(values) }
+    }
+}
+
+/// The coverage data `xccov view` reads.
+public enum XccovSource: Sendable, Equatable, Hashable {
+    /// An `.xcresult` bundle. `xccov view` needs `--report` or `--archive` to pick the data inside it,
+    /// so ``Xccov/viewReport(_:scope:json:)`` and ``Xccov/viewArchive(_:scope:json:debugDescription:)``
+    /// render that flag.
+    case resultBundle(String)
+    /// A standalone `.xccovreport` or `.xccovarchive`, viewed without `--report` or `--archive`.
+    case file(String)
+
+    /// The path xccov reads.
+    public var path: String {
+        switch self {
+        case .resultBundle(let path), .file(let path): path
+        }
+    }
+
+    var isResultBundle: Bool {
+        if case .resultBundle = self { return true }
+        return false
     }
 }
 

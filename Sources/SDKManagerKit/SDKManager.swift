@@ -5,14 +5,19 @@ internal import WrapperSupport
 /// A typed wrapper for the Android SDK's `sdkmanager`, which installs and updates SDK packages
 /// (platforms, build tools, system images, the emulator).
 ///
-/// Common options (``sdkRoot(_:)``, ``channel(_:)``) persist when an
-/// operation is selected and render before it; `sdkmanager` reads its arguments in any order, and
-/// rendering the options first keeps the package list last. ``version()`` takes no options, so they
-/// are left out of it. Installing and accepting licenses mutate the machine; callers decide when
-/// that is allowed.
+/// Common options (``sdkRoot(_:)``, ``channel(_:)``, ``verbose(_:)``, ``noHTTPS(_:)``,
+/// ``proxy(_:)``) persist when an operation is selected and render before it; `sdkmanager` reads
+/// its arguments in any order, and rendering the options first keeps the package list last.
+/// ``version()`` takes no options, so they are left out of it. Installing and accepting licenses
+/// mutate the machine; callers decide when that is allowed.
+///
+/// Command-line Tools 24 ships `sdkmanager` as a deprecated front end to the Android CLI's
+/// `android sdk` (see `AndroidCLIKit`), and its `--help` lists only `--sdk_root` and `--channel`
+/// among the common options. The other options follow the `sdkmanager` documentation on
+/// developer.android.com.
 ///
 /// ```swift
-/// try await SDKManager(context: shell)
+/// let output = try await SDKManager(context: shell)
 ///     .channel(.stable)
 ///     .install(["platform-tools", "system-images;android-35;google_apis;arm64-v8a"])
 ///     .run()
@@ -21,6 +26,9 @@ public struct SDKManager: RunnableCommandFamily {
     private var spec: CommandSpec
     private var sdkRootPath: String?
     private var channelID: SDKManagerChannel?
+    private var isVerbose = false
+    private var forcesHTTP = false
+    private var proxySettings: SDKManagerProxy?
     private var acceptsOptions = true
 
     /// Candidate locations under the SDK root, newest layout first.
@@ -88,16 +96,39 @@ public struct SDKManager: RunnableCommandFamily {
         modified(self) { $0.channelID = channel }
     }
 
+    /// `--verbose`: print errors, warnings, and informational messages.
+    public func verbose(_ enabled: Bool = true) -> Self {
+        modified(self) { $0.isVerbose = enabled }
+    }
+
+    /// `--no_https`: force every connection to use HTTP instead of HTTPS.
+    public func noHTTPS(_ enabled: Bool = true) -> Self {
+        modified(self) { $0.forcesHTTP = enabled }
+    }
+
+    /// `--proxy=<type> --proxy_host=<host> --proxy_port=<port>`: connect through a proxy; `nil`
+    /// removes it.
+    public func proxy(_ proxy: SDKManagerProxy?) -> Self {
+        modified(self) { $0.proxySettings = proxy }
+    }
+
     // MARK: - Operations
 
-    /// `sdkmanager --list [--include_obsolete]` or `--list_installed` — List packages.
+    /// `sdkmanager --list [--include_obsolete] [--newer]` — List installed and available packages.
     ///
     /// - Parameters:
-    ///   - installedOnly: Pass `--list_installed` to list only installed packages instead of
-    ///     installed and available ones.
     ///   - includeObsolete: Pass `--include_obsolete` to list obsolete packages too.
-    public func list(installedOnly: Bool = false, includeObsolete: Bool = false) -> Self {
-        operation([installedOnly ? "--list_installed" : "--list"] + flag("--include_obsolete", includeObsolete))
+    ///   - newer: Pass `--newer` to list only new or updatable packages.
+    public func list(includeObsolete: Bool = false, newer: Bool = false) -> Self {
+        var args = ArgumentList(["--list"])
+        args.flag("--include_obsolete", includeObsolete)
+        args.flag("--newer", newer)
+        return operation(args.arguments)
+    }
+
+    /// `sdkmanager --list_installed` — List the installed packages.
+    public func listInstalled() -> Self {
+        operation(["--list_installed"])
     }
 
     /// **Mutating**: `sdkmanager [--package_file=<file>]... <package>...` — Install or update
@@ -157,6 +188,9 @@ public struct SDKManager: RunnableCommandFamily {
         var options = ArgumentList()
         options.equalsOption("--sdk_root", sdkRootPath)
         options.equalsOption("--channel", channelID?.rawValue)
+        options.flag("--verbose", isVerbose)
+        options.flag("--no_https", forcesHTTP)
+        options.append(contentsOf: proxySettings?.arguments ?? [])
         return modified(spec) { $0.globalArguments = options.arguments }.command()
     }
 
@@ -187,4 +221,34 @@ public struct SDKManagerChannel: Sendable, Equatable, Hashable {
     public static let dev = Self(2)
     /// `3`: canary.
     public static let canary = Self(3)
+}
+
+/// A proxy for ``SDKManager/proxy(_:)``.
+public struct SDKManagerProxy: Sendable, Equatable, Hashable {
+    /// The proxy protocol (`--proxy`).
+    public var type: SDKManagerProxyType
+    /// The proxy's IP or DNS address (`--proxy_host`).
+    public var host: String
+    /// The proxy port (`--proxy_port`).
+    public var port: Int
+
+    /// Creates a proxy configuration.
+    public init(type: SDKManagerProxyType, host: String, port: Int) {
+        self.type = type
+        self.host = host
+        self.port = port
+    }
+
+    /// The `--proxy`, `--proxy_host`, and `--proxy_port` arguments this proxy renders.
+    public var arguments: [String] {
+        ["--proxy=\(type.rawValue)", "--proxy_host=\(host)", "--proxy_port=\(port)"]
+    }
+}
+
+/// A proxy protocol for ``SDKManagerProxy``.
+public enum SDKManagerProxyType: String, Sendable, Equatable, Hashable, CaseIterable {
+    /// `http`: a proxy for high-level protocols such as HTTP or FTP.
+    case http
+    /// `socks`: a SOCKS (v4 or v5) proxy.
+    case socks
 }

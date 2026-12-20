@@ -11,7 +11,9 @@ public struct XcodeSelect: RunnableCommandFamily {
 
     /// Creates a `xcode-select` command family bound to a shell context.
     ///
-    /// - Parameter executablePath: The executable to run, resolved through `PATH` when it has no slash.
+    /// - Parameters:
+    ///   - context: The shell context that runs the command.
+    ///   - executablePath: The executable to run, resolved through `PATH` when it has no slash.
     public init(context: ShellContext = ShellContext(), executablePath: String = "xcode-select") {
         self.spec = CommandSpec(executable: executablePath, context: context)
     }
@@ -54,6 +56,11 @@ public struct XcodeSelect: RunnableCommandFamily {
     /// **Mutating**: Uses `xcode-select --reset` to return to the default developer directory.
     public func reset() -> Self {
         operation(["--reset"])
+    }
+
+    /// Uses `xcode-select --help` to print the usage message.
+    public func help() -> Self {
+        operation(["--help"])
     }
 
     /// Selects an operation this wrapper does not model. `arguments` replace the current operation.

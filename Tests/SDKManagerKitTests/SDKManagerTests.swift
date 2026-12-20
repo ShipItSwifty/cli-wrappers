@@ -43,8 +43,10 @@ struct SDKManagerTests {
         "Every operation emits its full argv",
         arguments: [
             ({ @Sendable in $0.list() }, ["--list"]),
-            ({ @Sendable in $0.list(installedOnly: true) }, ["--list_installed"]),
+            ({ @Sendable in $0.listInstalled() }, ["--list_installed"]),
             ({ @Sendable in $0.list(includeObsolete: true) }, ["--list", "--include_obsolete"]),
+            ({ @Sendable in $0.list(newer: true) }, ["--list", "--newer"]),
+            ({ @Sendable in $0.list(includeObsolete: true, newer: true) }, ["--list", "--include_obsolete", "--newer"]),
             ({ @Sendable in $0.install(["platform-tools", "emulator"]) }, ["platform-tools", "emulator"]),
             (
                 { @Sendable in $0.install(["system-images;android-35;google_apis;arm64-v8a"], packageFiles: ["a.txt", "my list.txt"]) },
@@ -88,6 +90,16 @@ struct SDKManagerTests {
             ])
         #expect(Self.manager().channel(.beta).list().licenses().command().arguments == ["--channel=1", "--licenses"])
         #expect(Self.manager().sdkRoot("/sdk").custom(["--list"]).command().arguments == ["--sdk_root=/sdk", "--list"])
+        #expect(
+            Self.manager().verbose().noHTTPS().proxy(SDKManagerProxy(type: .socks, host: "proxy.example.test", port: 1080))
+                .sdkRoot("/sdk").channel(.stable).listInstalled().command().arguments == [
+                    "--sdk_root=/sdk", "--channel=0", "--verbose", "--no_https", "--proxy=socks",
+                    "--proxy_host=proxy.example.test", "--proxy_port=1080", "--list_installed",
+                ])
+        #expect(
+            Self.manager().updateAll().proxy(SDKManagerProxy(type: .http, host: "10.0.0.1", port: 8080)).command().arguments
+                == ["--proxy=http", "--proxy_host=10.0.0.1", "--proxy_port=8080", "--update"])
+        #expect(Self.manager().verbose().noHTTPS().version().command().arguments == ["--version"])
     }
 
     @Test("version takes no common options; a later operation gets them back")
@@ -103,6 +115,17 @@ struct SDKManagerTests {
         #expect(Self.manager().sdkRoot("/a").sdkRoot(nil).list().command().arguments == ["--list"])
         #expect(Self.manager().channel(.dev).channel(.dev).list().command().arguments == ["--channel=2", "--list"])
         #expect(Self.manager().channel(.dev).channel(nil).list().command().arguments == ["--list"])
+        #expect(Self.manager().verbose().verbose().list().command().arguments == ["--verbose", "--list"])
+        #expect(Self.manager().verbose().verbose(false).list().command().arguments == ["--list"])
+        #expect(Self.manager().noHTTPS().noHTTPS().list().command().arguments == ["--no_https", "--list"])
+        #expect(Self.manager().noHTTPS().noHTTPS(false).list().command().arguments == ["--list"])
+        let proxy = SDKManagerProxy(type: .http, host: "h", port: 1)
+        #expect(
+            Self.manager().proxy(proxy).proxy(proxy).list().command().arguments == [
+                "--proxy=http", "--proxy_host=h", "--proxy_port=1", "--list",
+            ])
+        #expect(Self.manager().proxy(proxy).proxy(nil).list().command().arguments == ["--list"])
+        #expect(SDKManagerProxyType.allCases.map(\.rawValue) == ["http", "socks"])
     }
 
     @Test("Channels carry the ids sdkmanager documents")
