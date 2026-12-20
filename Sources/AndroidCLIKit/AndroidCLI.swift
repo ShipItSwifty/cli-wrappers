@@ -10,14 +10,23 @@ internal import WrapperSupport
 /// operation is selected; selecting an operation replaces the previous one.
 ///
 /// Operations are grouped by family in extensions:
-/// - Project: ``create(name:output:template:package:namespace:minSDK:force:)``,
-///   ``describe(projectDir:)``, ``info(field:)``, ``initialize()``, ``docsSearch(_:)``
-/// - Deployment and UI: ``install(apks:device:installOptions:useDeltaInstall:)``,
-///   ``runApp(apks:device:activity:type:installOptions:useDeltaInstall:debug:)``,
-///   ``layout(device:output:pretty:flat:full:noIdle:)``, ``screenCapture(device:output:annotate:)``
+/// - Project and environment: ``create(name:output:template:package:namespace:minSDK:force:)``,
+///   ``describe(projectDir:)``, ``info(field:)``, ``initialize()``, ``docsSearch(_:)``,
+///   ``authStatus()``, ``completion(shell:)``
+/// - Build and inspection: ``build(reference:buildArguments:)``,
+///   ``analyze(paths:analysis:format:)``, ``previewList(reference:buildArguments:all:format:)``,
+///   ``previewRender(reference:buildArguments:fqns:artifacts:output:daemon:format:)``
+/// - Deployment and UI: ``install(_:device:installOptions:useDeltaInstall:)``,
+///   ``runApp(_:device:activity:type:installOptions:useDeltaInstall:debug:)``,
+///   ``layout(device:output:pretty:flat:full:noIdle:)``,
+///   ``screenCapture(device:output:annotate:debug:)``, ``inputTap(target:device:match:wait:)``, …
+/// - Devices: ``deviceHub(device:codec:)``, ``deviceRemoteCreate(model:connect:project:)``, …
 /// - Emulators: ``emulatorList(long:)``, ``emulatorStart(device:cold:headless:)``, …
-/// - SDK packages: ``sdkList(pattern:all:allVersions:beta:canary:)``,
+/// - SDK packages: ``sdkList(pattern:all:allVersions:beta:canary:platform:)``,
 ///   ``sdkInstall(packages:beta:canary:force:noDowngrade:platform:ignoreOutdatedXMLs:)``, …
+/// - Profiling: ``profilerSystemtraceStart(package:activity:launch:preset:enable:disable:duration:wait:keepSession:output:device:session:)``,
+///   ``profilerHeapdumpCapture(process:type:output:session:timeout:device:)``, …
+/// - Crashlytics signals: ``signalsCrashesList(firebaseApp:filter:type:sortBy:minEventCount:minUserCount:limit:timeframe:format:)``, …
 /// - Agent skills: ``skillsList(long:agents:project:)``, ``skillsAdd(skill:all:agents:project:)``, …
 /// - Android Studio: ``studioCheck()``, ``studioFindUsages(symbol:contextFile:short:pid:project:)``, …
 ///
@@ -125,7 +134,45 @@ public struct AndroidCLI: RunnableCommandFamily {
 
     // MARK: - Internal
 
-    func operation(_ values: [String]) -> Self {
-        modified(self) { $0.spec.select(values) }
+    /// Selects `values` as the operation, with `passthrough` rendered after a `--` separator when
+    /// it is not empty.
+    func operation(_ values: [String], passthrough: [String] = []) -> Self {
+        modified(self) {
+            $0.spec.select(values)
+            $0.spec.passthroughArguments = passthrough
+        }
+    }
+}
+
+extension ArgumentList {
+    /// Appends `name` for `true` and `name=false` for `false`, for a flag whose tool default is
+    /// `true`; `nil` appends nothing.
+    mutating func explicitBool(_ name: String, _ value: Bool?) {
+        switch value {
+        case .some(true): append(name)
+        case .some(false): append("\(name)=false")
+        case .none: break
+        }
+    }
+
+    /// Appends `name=value` once per value.
+    mutating func repeatedEquals(_ name: String, _ values: [String]) {
+        for value in values {
+            append("\(name)=\(value)")
+        }
+    }
+
+    /// Appends `name=value1,value2,…` when `values` is not empty.
+    mutating func commaSeparated(_ name: String, _ values: [String]) {
+        if !values.isEmpty {
+            append("\(name)=\(values.joined(separator: ","))")
+        }
+    }
+
+    /// Appends `name=value` in fixed notation when `value` is present.
+    mutating func equalsOption(_ name: String, _ value: Double?) {
+        if let value {
+            append("\(name)=\(fixedNotation(value))")
+        }
     }
 }
