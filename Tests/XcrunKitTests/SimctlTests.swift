@@ -26,6 +26,12 @@ struct SimctlTests {
                 { @Sendable in $0.list(.runtimes, searchTerm: "available", json: true, verbose: true) },
                 ["list", "--json", "-v", "runtimes", "available"]
             ),
+            (
+                { @Sendable in $0.list(.devices, json: true, jsonOutput: .file(path: "/out/devices.json"), noEscapeSlashes: true) },
+                ["list", "--json", "--json-output=/out/devices.json", "-e", "devices"]
+            ),
+            ({ @Sendable in $0.list(jsonOutput: .fileDescriptor(3)) }, ["list", "--json", "--json-fd=3"]),
+            ({ @Sendable in $0.list(noEscapeSlashes: true) }, ["list", "-e"]),
             ({ @Sendable in $0.create(name: "N", deviceType: "T") }, ["create", "N", "T"]),
             ({ @Sendable in $0.create(name: "N", deviceType: "T", runtime: "R") }, ["create", "N", "T", "R"]),
             ({ @Sendable in $0.clone(device: "U", to: "N") }, ["clone", "U", "N"]),
@@ -139,16 +145,24 @@ struct SimctlTests {
             ({ @Sendable in $0.logVerbose(enabled: true) }, ["logverbose", "enable"]),
             ({ @Sendable in $0.logVerbose(device: "U", enabled: false) }, ["logverbose", "U", "disable"]),
             ({ @Sendable in $0.runtime(.list(json: true)) }, ["runtime", "list", "-j"]),
+            ({ @Sendable in $0.personalization(.scanAndPersonalize) }, ["personalization", "scan-and-personalize"]),
+            ({ @Sendable in $0.personalization(.personalize(identifier: "ID")) }, ["personalization", "personalize", "ID"]),
             ({ @Sendable in $0.diagnose() }, ["diagnose"]),
             (
                 { @Sendable in
                     $0.diagnose(
                         devices: ["U", "V"], output: "/diag", timeout: 120, noTimeout: true, noArchive: true, allLogs: true,
-                        revealInFinder: false)
+                        dataContainer: true, revealInFinder: false)
                 },
                 [
-                    "diagnose", "-b", "-X", "--timeout=120", "--output=/diag", "--no-archive", "--all-logs", "--udid=U", "--udid=V",
+                    "diagnose", "-b", "-X", "--timeout=120", "--output=/diag", "--no-archive", "--all-logs", "--data-container",
+                    "--udid=U", "--udid=V",
                 ]
+            ),
+            ({ @Sendable in $0.diagnose(dataContainer: true) }, ["diagnose", "--data-container"]),
+            (
+                { @Sendable in $0.io(device: "U", .screenConfig(.power(false), display: "external")) },
+                ["io", "U", "screenConfig", "--display=external", "power", "off"]
             ),
         ] as [(@Sendable (Simctl) -> Simctl, [String])]
     )
@@ -197,8 +211,8 @@ struct SimctlTests {
     @Test("custom selects an unmodelled operation and an empty list selects none")
     func custom() {
         #expect(
-            Self.argv(Self.simctl().custom(["io", "U", "screenConfig", "power", "on"])) == [
-                "simctl", "io", "U", "screenConfig", "power", "on",
+            Self.argv(Self.simctl().custom(["example_subcommand", "U", "--flag"])) == [
+                "simctl", "example_subcommand", "U", "--flag",
             ])
         #expect(Self.argv(Self.simctl().custom([])) == ["simctl"])
         #expect(Self.argv(Self.simctl()) == ["simctl"])
@@ -245,6 +259,12 @@ struct SimctlTests {
             Self.argv(Self.simctl().command(.launch(device: "U", bundleID: "b", arguments: ["-x"])))
                 == Self.argv(Self.simctl().launch(device: "U", bundleID: "b", arguments: ["-x"])))
         #expect(SimctlCommand("personalization", "scan-and-personalize").arguments == ["personalization", "scan-and-personalize"])
+        #expect(SimctlCommand.personalization(.scanAndPersonalize) == SimctlCommand("personalization", "scan-and-personalize"))
+        #expect(
+            Self.argv(Self.simctl().command(.diagnose(dataContainer: true))) == Self.argv(Self.simctl().diagnose(dataContainer: true)))
+        #expect(
+            Self.argv(Self.simctl().command(.list(jsonOutput: .fileDescriptor(4))))
+                == Self.argv(Self.simctl().list(jsonOutput: .fileDescriptor(4))))
         #expect(SimctlCommand.erase(devices: ["all"]) == SimctlCommand("erase", "all"))
         #expect(Set([SimctlCommand.list(), .list(), .help()]).count == 2)
     }
@@ -379,6 +399,8 @@ struct SimctlValueTests {
                 ["start", "--speed=260.0", "--distance=1000.0", "1.0,2.0", "3.0,4.0"]
             ),
             (.start(waypoints: [], pacing: .interval(seconds: 0.5)), ["start", "--interval=0.5"]),
+            (.startFromStdin(), ["start", "-"]),
+            (.startFromStdin(speed: 12.5, pacing: .interval(seconds: 2)), ["start", "--speed=12.5", "--interval=2.0", "-"]),
         ] as [(SimctlLocationAction, [String])]
     )
     func locationActions(action: SimctlLocationAction, expected: [String]) {
@@ -446,9 +468,12 @@ struct SimctlValueTests {
             (.verify(identifier: "ID", strict: true), ["verify", "--strict", "ID"]),
             (.list(), ["list"]),
             (.list(verbose: true, json: true), ["list", "-v", "-j"]),
+            (.list(json: true, jsonOutput: .file(path: "/out/My Runtimes.json")), ["list", "-j", "--json-output=/out/My Runtimes.json"]),
+            (.list(jsonOutput: .fileDescriptor(3)), ["list", "-j", "--json-fd=3"]),
             (.scanAndMount, ["scan-and-mount"]),
             (.matchList(), ["match", "list"]),
             (.matchList(verbose: true, json: true), ["match", "list", "-v", "-j"]),
+            (.matchList(verbose: true, jsonOutput: .file(path: "/m.json")), ["match", "list", "-v", "-j", "--json-output=/m.json"]),
             (.matchSet(sdk: "iphoneos27.3", runtimeBuild: "24D1"), ["match", "set", "iphoneos27.3", "24D1"]),
             (
                 .matchSet(sdk: "iphoneos27.3", runtimeBuild: nil, sdkBuild: "24D2"),
@@ -479,10 +504,39 @@ struct SimctlValueTests {
                 .screenshot(path: "s.jpg", type: .jpeg, display: "1", mask: .alpha),
                 ["screenshot", "--type=jpeg", "--display=1", "--mask=alpha", "s.jpg"]
             ),
+            (.screenConfig(.power(true)), ["screenConfig", "power", "on"]),
+            (.screenConfig(.power(false), display: "Internal-1"), ["screenConfig", "--display=Internal-1", "power", "off"]),
+            (.screenConfig(.geometry(width: 1179, height: 2556)), ["screenConfig", "geometry", "1179x2556"]),
+            (
+                .screenConfig(.geometry(width: 393, height: 852, scale: 3), display: "1"),
+                ["screenConfig", "--display=1", "geometry", "393x852@3.0"]
+            ),
+            (.screenConfig(.geometry(width: 800, height: 600, scale: 1.5)), ["screenConfig", "geometry", "800x600@1.5"]),
         ] as [(SimctlIOOperation, [String])]
     )
     func ioOperations(operation: SimctlIOOperation, expected: [String]) {
         #expect(operation.arguments == expected)
+    }
+
+    @Test(
+        "Personalization actions render their arguments",
+        arguments: [
+            (SimctlPersonalizationAction.personalize(identifier: "ID"), ["personalize", "ID"]),
+            (.removeManifest(identifier: "ID"), ["remove-manifest", "ID"]),
+            (.removeAllManifests, ["remove-all-manifests"]),
+            (.removePersonalization(identifier: "-ID with space"), ["remove-personalization", "-ID with space"]),
+            (.revokeManifests, ["revoke-manifests"]),
+            (.scanAndPersonalize, ["scan-and-personalize"]),
+        ] as [(SimctlPersonalizationAction, [String])]
+    )
+    func personalizationActions(action: SimctlPersonalizationAction, expected: [String]) {
+        #expect(action.arguments == expected)
+    }
+
+    @Test("JSON destinations render one equals-form flag")
+    func jsonDestinations() {
+        #expect(SimctlJSONDestination.fileDescriptor(5).arguments == ["--json-fd=5"])
+        #expect(SimctlJSONDestination.file(path: "/My Dir/out.json").arguments == ["--json-output=/My Dir/out.json"])
     }
 
     @Test("Launch outputs render their flags")

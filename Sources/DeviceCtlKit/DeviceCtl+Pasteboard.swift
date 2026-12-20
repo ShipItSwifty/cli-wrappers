@@ -43,8 +43,10 @@ extension DeviceCtl {
 
     /// `device pasteboard info`: every item and flavor with its type and size, transferring no data.
     ///
-    /// - Parameter devicePasteboard: The device pasteboard's name (`--device-pasteboard`); devicectl
-    ///   defaults to `general`.
+    /// - Parameters:
+    ///   - device: The device's identifier, ECID, serial number, UDID, name, or DNS name.
+    ///   - devicePasteboard: The device pasteboard's name (`--device-pasteboard`); devicectl
+    ///     defaults to `general`.
     public func pasteboardInfo(device: String, devicePasteboard: String? = nil) -> Self {
         var values = ArgumentList()
         values.option("--device-pasteboard", devicePasteboard)
@@ -54,6 +56,7 @@ extension DeviceCtl {
     /// `device pasteboard monitor`: reports pasteboard changes until the session times out.
     ///
     /// - Parameters:
+    ///   - device: The device's identifier, ECID, serial number, UDID, name, or DNS name.
     ///   - sessionTimeout: Seconds to monitor (`--session-timeout`); devicectl defaults to 300 and
     ///     requires it to be under ``deviceTimeout(seconds:)``.
     ///   - devicePasteboard: The device pasteboard's name (`--device-pasteboard`); devicectl
@@ -101,8 +104,11 @@ extension DeviceCtl {
     /// `device notification observe`: waits for Darwin notifications, one `--name` each, until the
     /// session times out.
     ///
-    /// - Parameter sessionTimeout: Seconds to wait (`--session-timeout`); devicectl defaults to 300
-    ///   and requires it to be under ``deviceTimeout(seconds:)``.
+    /// - Parameters:
+    ///   - names: The notification names to observe, one `--name` each.
+    ///   - device: The device's identifier, ECID, serial number, UDID, name, or DNS name.
+    ///   - sessionTimeout: Seconds to wait (`--session-timeout`); devicectl defaults to 300
+    ///     and requires it to be under ``deviceTimeout(seconds:)``.
     public func observeNotifications(_ names: [String], device: String, sessionTimeout: Int? = nil) -> Self {
         var values = ArgumentList()
         values.repeated("--name", names)

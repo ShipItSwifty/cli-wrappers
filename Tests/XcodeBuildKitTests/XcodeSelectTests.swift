@@ -26,7 +26,8 @@ struct XcodeSelectTests {
                 ["--switch", "/Applications/Xcode.app/Contents/Developer"]
             ),
             ({ @Sendable in $0.switchPath("/Applications/Xcode beta.app") }, ["--switch", "/Applications/Xcode beta.app"]),
-            ({ @Sendable in $0.custom(["--help"]) }, ["--help"]),
+            ({ @Sendable in $0.help() }, ["--help"]),
+            ({ @Sendable in $0.custom(["--print-path"]) }, ["--print-path"]),
             ({ @Sendable in $0.custom([]) }, []),
         ] as [(@Sendable (XcodeSelect) -> XcodeSelect, [String])]
     )

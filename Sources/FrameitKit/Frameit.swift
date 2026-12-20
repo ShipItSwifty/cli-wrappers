@@ -11,7 +11,9 @@ public struct Frameit: RunnableCommandFamily {
 
     /// Creates a `frameit` command family bound to a shell context.
     ///
-    /// - Parameter executablePath: The executable to run, resolved through `PATH` when it has no slash.
+    /// - Parameters:
+    ///   - context: The shell context that runs the command.
+    ///   - executablePath: The executable to run, resolved through `PATH` when it has no slash.
     public init(context: ShellContext = ShellContext(), executablePath: String = "frameit") {
         self.spec = CommandSpec(executable: executablePath, context: context)
     }

@@ -108,9 +108,11 @@ struct GradleTests {
     @Test(
         "Operations replace the tasks and keep the options",
         arguments: [
+            ({ @Sendable in $0.help() }, ["--no-daemon", "--help"]),
             ({ @Sendable in $0.version() }, ["--no-daemon", "--version"]),
             ({ @Sendable in $0.status() }, ["--no-daemon", "--status"]),
             ({ @Sendable in $0.stop() }, ["--no-daemon", "--stop"]),
+            ({ @Sendable in $0.foreground() }, ["--no-daemon", "--foreground"]),
             ({ @Sendable in $0.custom(["help", "--task", "assemble"]) }, ["--no-daemon", "help", "--task", "assemble"]),
             ({ @Sendable in $0.custom([]) }, ["--no-daemon"]),
         ] as [(@Sendable (Gradle) -> Gradle, [String])]
@@ -124,7 +126,49 @@ struct GradleTests {
     @Test("Appending a task after another operation replaces that operation")
     func taskReplacesOperation() {
         #expect(Self.gradle().version().task(.clean).command().arguments == ["clean"])
+        #expect(Self.gradle().foreground().task(.clean).command().arguments == ["clean"])
+        #expect(Self.gradle().help().task(.clean).command().arguments == ["clean"])
         #expect(Self.gradle().custom(["help"]).trailingArguments(["--x"]).tasks([.build]).command().arguments == ["build"])
+    }
+
+    // MARK: - End of built-in options
+
+    @Test("endOfBuiltInOptions puts -- after the global options and before the tasks, in either call order")
+    func endOfBuiltInOptions() {
+        let command = Self.gradle()
+            .task(GradleTask("profileReport").appendingOptions([GradleTaskOption("--profile", "fast")]))
+            .endOfBuiltInOptions()
+            .flag(.offline)
+            .property(.versionCode(7))
+            .jvmArgs("-Xmx1g")
+            .command()
+        #expect(
+            command.arguments == [
+                "--offline", "-Dorg.gradle.jvmargs=-Xmx1g", "-PversionCode=7", "--", "profileReport", "--profile", "fast",
+            ])
+    }
+
+    @Test("endOfBuiltInOptions is idempotent, false removes it, and it persists across appended tasks")
+    func endOfBuiltInOptionsTwice() {
+        #expect(Self.gradle().endOfBuiltInOptions().endOfBuiltInOptions().task(.clean).command().arguments == ["--", "clean"])
+        #expect(Self.gradle().endOfBuiltInOptions().endOfBuiltInOptions(false).task(.clean).command().arguments == ["clean"])
+        #expect(Self.gradle().endOfBuiltInOptions().task(.clean).task(.build).command().arguments == ["--", "clean", "build"])
+    }
+
+    @Test(
+        "endOfBuiltInOptions renders before tasks only, never before another operation",
+        arguments: [
+            ({ @Sendable in $0.help() }, ["--help"]),
+            ({ @Sendable in $0.version() }, ["--version"]),
+            ({ @Sendable in $0.status() }, ["--status"]),
+            ({ @Sendable in $0.stop() }, ["--stop"]),
+            ({ @Sendable in $0.foreground() }, ["--foreground"]),
+            ({ @Sendable in $0.custom(["clean"]) }, ["clean"]),
+            ({ @Sendable in $0 }, ["--", "clean"]),
+        ] as [(@Sendable (Gradle) -> Gradle, [String])]
+    )
+    func endOfBuiltInOptionsSkipsOperations(build: @Sendable (Gradle) -> Gradle, expected: [String]) {
+        #expect(build(Self.gradle().endOfBuiltInOptions().task(.clean)).command().arguments == expected)
     }
 
     // MARK: - Escape hatches
@@ -153,19 +197,57 @@ struct GradleTests {
             (.rerunTasks, ["--rerun-tasks"]),
             (.refreshDependencies, ["--refresh-dependencies"]),
             (.parallel, ["--parallel"]),
+            (.noParallel, ["--no-parallel"]),
             (.maxWorkers(2), ["--max-workers=2"]),
+            (.configureOnDemand, ["--configure-on-demand"]),
+            (.noConfigureOnDemand, ["--no-configure-on-demand"]),
+            (.isolatedProjects, ["--isolated-projects"]),
+            (.noIsolatedProjects, ["--no-isolated-projects"]),
+            (.priority(.low), ["--priority", "low"]),
+            (.watchFS, ["--watch-fs"]),
+            (.noWatchFS, ["--no-watch-fs"]),
             (.continueAfterFailure, ["--continue"]),
+            (.noContinue, ["--no-continue"]),
+            (.continuous, ["--continuous"]),
+            (.noRebuild, ["--no-rebuild"]),
             (.dryRun, ["--dry-run"]),
             (.excludeTask(.lint), ["-x", "lint"]),
             (.excludeTask(GradleTask.lint.qualified(module: "app")), ["-x", ":app:lint"]),
             (.offline, ["--offline"]),
+            (.gradleUserHome("/tmp/gradle home"), ["--gradle-user-home", "/tmp/gradle home"]),
+            (.includeBuild("../build-logic"), ["--include-build", "../build-logic"]),
+            (.initScript("-init.gradle"), ["--init-script", "-init.gradle"]),
+            (.projectCacheDir("/tmp/cache dir"), ["--project-cache-dir", "/tmp/cache dir"]),
+            (.projectDir("./android"), ["--project-dir", "./android"]),
+            (.systemProperty(key: "org.gradle.caching", value: "two words"), ["-Dorg.gradle.caching=two words"]),
             (.quiet, ["--quiet"]),
+            (.warn, ["--warn"]),
             (.info, ["--info"]),
             (.debug, ["--debug"]),
             (.stacktrace, ["--stacktrace"]),
-            (.scan, ["--scan"]),
-            (.warningMode(.fail), ["--warning-mode", "fail"]),
+            (.fullStacktrace, ["--full-stacktrace"]),
+            (.showVersion, ["--show-version"]),
             (.console(.plain), ["--console", "plain"]),
+            (.consoleUnicode(.disable), ["--console-unicode", "disable"]),
+            (.nonInteractive, ["--non-interactive"]),
+            (.dependencyVerification(.lenient), ["--dependency-verification", "lenient"]),
+            (.exportKeys, ["--export-keys"]),
+            (.refreshKeys, ["--refresh-keys"]),
+            (.updateLocks(["com.example:library", "com.example:other"]), ["--update-locks", "com.example:library,com.example:other"]),
+            (.updateLocks([]), ["--update-locks", ""]),
+            (.writeLocks, ["--write-locks"]),
+            (.writeVerificationMetadata([.sha256, .pgp]), ["--write-verification-metadata", "sha256,pgp"]),
+            (.warningMode(.fail), ["--warning-mode", "fail"]),
+            (.configurationCacheProblems(.warn), ["--configuration-cache-problems", "warn"]),
+            (.problemsReport, ["--problems-report"]),
+            (.noProblemsReport, ["--no-problems-report"]),
+            (.profile, ["--profile"]),
+            (.propertyUpgradeReport, ["--property-upgrade-report"]),
+            (.taskGraph, ["--task-graph"]),
+            (.scan, ["--scan"]),
+            (.noScan, ["--no-scan"]),
+            (.develocityURL("https://develocity.example.test"), ["--develocity-url", "https://develocity.example.test"]),
+            (.develocityPluginVersion("4.4.0"), ["--develocity-plugin-version", "4.4.0"]),
             (GradleFlag("--project-cache-dir", "/tmp/cache dir"), ["--project-cache-dir", "/tmp/cache dir"]),
         ] as [(GradleFlag, [String])]
     )
@@ -173,10 +255,15 @@ struct GradleTests {
         #expect(flag.arguments == expected)
     }
 
-    @Test("Warning and console modes list the values gradle --help documents")
+    @Test("Flag value sets list the values gradle --help documents")
     func modes() {
         #expect(GradleWarningMode.allCases.map(\.rawValue) == ["all", "fail", "summary", "none"])
         #expect(GradleConsole.allCases.map(\.rawValue) == ["plain", "colored", "auto", "rich", "verbose"])
+        #expect(GradleConsoleUnicode.allCases.map(\.rawValue) == ["auto", "disable", "enable"])
+        #expect(GradlePriority.allCases.map(\.rawValue) == ["normal", "low"])
+        #expect(GradleDependencyVerificationMode.allCases.map(\.rawValue) == ["strict", "lenient", "off"])
+        #expect(GradleConfigurationCacheProblems.allCases.map(\.rawValue) == ["warn", "fail"])
+        #expect(GradleVerificationChecksum.allCases.map(\.rawValue) == ["md5", "sha1", "sha256", "sha512", "pgp"])
     }
 
     @Test("Properties render one -P argument")

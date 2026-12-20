@@ -48,6 +48,11 @@ struct AVDManagerTests {
             ({ @Sendable in $0.listDeviceProfiles(compact: true) }, ["list", "device", "--compact"]),
             ({ @Sendable in $0.listTargets() }, ["list", "target"]),
             ({ @Sendable in $0.listTargets(compact: true) }, ["list", "target", "--compact"]),
+            ({ @Sendable in $0.list() }, ["list"]),
+            ({ @Sendable in $0.listAVDs(compact: true, null: true) }, ["list", "avd", "--compact", "--null"]),
+            ({ @Sendable in $0.listDeviceProfiles(compact: true, null: true) }, ["list", "device", "--compact", "--null"]),
+            ({ @Sendable in $0.listTargets(compact: true, null: true) }, ["list", "target", "--compact", "--null"]),
+            ({ @Sendable in $0.listTargets(null: true) }, ["list", "target", "--null"]),
             (
                 { @Sendable in $0.createAVD(name: "P", package: "system-images;android-35;google_apis;arm64-v8a") },
                 ["create", "avd", "--name", "P", "--package", "system-images;android-35;google_apis;arm64-v8a"]
