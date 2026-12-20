@@ -33,6 +33,7 @@ Import only the tools you drive. Each one is its own library product:
 | | `ReactNativeKit` | `react-native`, `expo` (via npx, yarn, pnpm, bunx, another runner, or directly) |
 | | `SwiftPMKit` | `swift` package build, test, coverage, format, and manifest inspection |
 | | `BazelKit` | `bazel` / `bazelisk` |
+| | `FastlaneKit` | `fastlane` lanes, actions, and plugins (optionally `bundle exec fastlane`) |
 
 ## Install
 
