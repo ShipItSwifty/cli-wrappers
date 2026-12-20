@@ -1,6 +1,6 @@
 ---
 name: tool-wrapper
-description: Add a new command-line tool wrapper to cli-wrappers, or extend an existing one (XcodeBuildKit, XcrunKit, LLVMCovKit, DeviceCtlKit, XcodeMCPKit, GradleKit, AdbKit, EmulatorKit, AVDManagerKit, SDKManagerKit, BundletoolKit, AndroidCLIKit, ApkAnalyzerKit, ApkSignerKit, ZipalignKit, AAPT2Kit, FlutterKit, ReactNativeKit, SwiftPMKit, BazelKit, TuistCLIKit, CocoaPodsKit, CodesignKit, SecurityKit, PlutilKit, IProxyKit, FrameitKit, XcodeGenKit, SwiftLintKit). Use when a consumer needs a flag, subcommand, or tool the wrappers do not model yet, or when a wrapper's argv looks wrong.
+description: Add a new command-line tool wrapper to cli-wrappers, or extend an existing one (XcodeBuildKit, XcrunKit, LLVMCovKit, DeviceCtlKit, XcodeMCPKit, IProxyKit, XcodeGenKit, TuistCLIKit, SwiftLintKit, CocoaPodsKit, CodesignKit, SecurityKit, NotaryToolKit, StaplerKit, XCSigningToolKit, PlutilKit, FrameitKit, GradleKit, AdbKit, EmulatorKit, AVDManagerKit, SDKManagerKit, BundletoolKit, AndroidCLIKit, ApkAnalyzerKit, ApkSignerKit, ZipalignKit, AAPT2Kit, FlutterKit, ReactNativeKit, SwiftPMKit, BazelKit). Use when a consumer needs a flag, subcommand, or tool the wrappers do not model yet, or when a wrapper's argv looks wrong.
 ---
 
 # Add or extend a tool wrapper
