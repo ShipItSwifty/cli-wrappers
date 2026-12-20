@@ -40,7 +40,7 @@ Import only the tools you drive. Each one is its own library product:
 | Cross-platform | `FlutterKit` | `flutter` |
 | | `ReactNativeKit` | `react-native`, `expo` (via npx, yarn, pnpm, bunx, another runner, a package fetched by name, or directly) |
 | | `SwiftPMKit` | `swift build`, `test`, `run`, the `swift package` subcommands, and `swift format` |
-| | `BazelKit` | `bazel` / `bazelisk` |
+| | `BazelKit` | `bazel` / `bazelisk` (Bazel 8 and 9) |
 
 ## Install
 
