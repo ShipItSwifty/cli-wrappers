@@ -36,6 +36,7 @@ Gradle tasks write build outputs and can publish or install, so treat running a 
 ### Tasks and properties
 
 - ``GradleTask``
+- ``GradleTaskOption``
 - ``GradleProperty``
 
 ### Flag values

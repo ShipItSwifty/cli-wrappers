@@ -3,8 +3,8 @@ import Foundation
 /// A typed Gradle task name.
 ///
 /// Tasks are passed as positional arguments to `gradlew` (e.g. `./gradlew assembleRelease`), each
-/// followed by its own task options. The factories below follow the Android Gradle Plugin and
-/// Kotlin Multiplatform task names; create any other task with ``init(_:options:)``, e.g.
+/// followed by its own ``GradleTaskOption``s. The factories below follow the Android Gradle Plugin
+/// and Kotlin Multiplatform task names; create any other task with ``init(_:options:)``, e.g.
 /// `GradleTask("detekt")`.
 ///
 /// ## Usage
@@ -18,7 +18,8 @@ public struct GradleTask: Sendable, Equatable, Hashable {
     /// The task name argument (e.g. `"assembleRelease"`).
     public let name: String
 
-    /// Task-level options emitted immediately after ``name`` (e.g. `["--tests", "com.example.FooTest"]`).
+    /// The rendered task options emitted immediately after ``name`` (e.g.
+    /// `["--tests", "com.example.FooTest"]`).
     ///
     /// Gradle binds task options such as `--tests` to the task that *precedes* them on the command
     /// line, so they cannot be passed as global ``GradleFlag``s (which are emitted before every task
@@ -237,11 +238,12 @@ public struct GradleTask: Sendable, Equatable, Hashable {
 
         let normalizedModule = trimmedModule.hasPrefix(":") ? trimmedModule : ":\(trimmedModule)"
         let separator = normalizedModule.hasSuffix(":") ? "" : ":"
-        return GradleTask("\(normalizedModule)\(separator)\(name)", options: options)
+        return GradleTask(name: "\(normalizedModule)\(separator)\(name)", renderedOptions: options)
     }
 
-    /// Returns this task with `--tests <pattern>` appended for each pattern, restricting a JVM
-    /// test task (e.g. `testDebugUnitTest`) to matching test classes or methods.
+    /// Returns this task with ``GradleTaskOption/tests(_:)`` (`--tests <pattern>`) appended for each
+    /// pattern, restricting a JVM test task (e.g. `testDebugUnitTest`) to matching test classes or
+    /// methods.
     ///
     /// ```swift
     /// GradleTask.unitTest(variant: "debug")
@@ -252,22 +254,30 @@ public struct GradleTask: Sendable, Equatable, Hashable {
     ///
     /// - Parameter patterns: Gradle test filter patterns. An empty array returns the task unchanged.
     public func filteringTests(_ patterns: [String]) -> GradleTask {
-        guard !patterns.isEmpty else { return self }
-        return appendingOptions(patterns.flatMap { ["--tests", $0] })
+        appendingOptions(patterns.map(GradleTaskOption.tests))
     }
 
-    /// Returns this task with additional task-level options appended after its name.
-    public func appendingOptions(_ values: [String]) -> GradleTask {
-        GradleTask(name, options: options + values)
+    /// Returns this task with additional task options appended after its existing ones.
+    ///
+    /// ```swift
+    /// GradleTask.test.appendingOptions([.failFast, .rerun])
+    /// // → test --fail-fast --rerun
+    /// ```
+    public func appendingOptions(_ values: [GradleTaskOption]) -> GradleTask {
+        GradleTask(name: name, renderedOptions: options + values.flatMap(\.arguments))
     }
 
     // MARK: - Init
 
     /// Creates a task with the given name (optionally module-qualified, e.g. `:app:detekt`) and
     /// task options.
-    public init(_ name: String, options: [String] = []) {
+    public init(_ name: String, options: [GradleTaskOption] = []) {
+        self.init(name: name, renderedOptions: options.flatMap(\.arguments))
+    }
+
+    init(name: String, renderedOptions: [String]) {
         self.name = name
-        self.options = options
+        self.options = renderedOptions
     }
 
     // MARK: - Private

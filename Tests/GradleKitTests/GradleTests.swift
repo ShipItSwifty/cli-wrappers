@@ -136,7 +136,7 @@ struct GradleTests {
     @Test("endOfBuiltInOptions puts -- after the global options and before the tasks, in either call order")
     func endOfBuiltInOptions() {
         let command = Self.gradle()
-            .task(GradleTask("profileReport").appendingOptions(["--profile", "fast"]))
+            .task(GradleTask("profileReport").appendingOptions([GradleTaskOption("--profile", "fast")]))
             .endOfBuiltInOptions()
             .flag(.offline)
             .property(.versionCode(7))
