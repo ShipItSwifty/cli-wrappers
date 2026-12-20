@@ -30,6 +30,10 @@ let wrappers: [(name: String, dependencies: [Target.Dependency])] = [
     ("SDKManagerKit", []),
     ("BundletoolKit", []),
     ("AndroidCLIKit", []),
+    ("ApkAnalyzerKit", []),
+    ("ApkSignerKit", []),
+    ("ZipalignKit", []),
+    ("AAPT2Kit", []),
     // Cross-platform
     ("FlutterKit", []),
     ("ReactNativeKit", []),
