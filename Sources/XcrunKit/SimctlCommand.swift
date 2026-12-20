@@ -354,16 +354,10 @@ public struct SimctlCommand: Sendable, Equatable, Hashable {
     ///
     /// - Parameters:
     ///   - device: A device UDID, a device name, or `booted`.
-    ///   - action: Whether to grant, revoke, or reset the permission.
+    ///   - action: Whether to grant, revoke, or reset the permission, and the app it applies to.
     ///   - service: The protected service.
-    ///   - bundleID: Required by simctl for `grant` and `revoke`; optional for `reset`.
-    public static func privacy(
-        device: String,
-        action: SimctlPrivacyAction,
-        service: SimctlPrivacyService,
-        bundleID: String? = nil
-    ) -> Self {
-        Self(arguments: ["privacy", device, action.rawValue, service.rawValue] + (bundleID.map { [$0] } ?? []))
+    public static func privacy(device: String, action: SimctlPrivacyAction, service: SimctlPrivacyService) -> Self {
+        Self(arguments: ["privacy", device, action.name, service.rawValue] + (action.bundleID.map { [$0] } ?? []))
     }
 
     /// `status_bar <device> <action>`. **Mutating** unless the action is ``SimctlStatusBarAction/list``.

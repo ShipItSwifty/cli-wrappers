@@ -181,7 +181,7 @@ public struct SimctlLogStreamOptions: Sendable, Equatable, Hashable {
 ///
 /// Every field is optional and unknown fields are ignored, so the tool can add or omit fields
 /// without breaking decoding.
-public struct SimctlLogEntry: Sendable, Equatable, Decodable {
+public struct SimctlLogEntry: Sendable, Equatable, Hashable, Decodable {
     /// The event time as `log` prints it, e.g. `2026-12-19 10:15:30.123456+0000`.
     public let timestamp: String?
     /// The formatted log message.
@@ -226,7 +226,7 @@ public struct SimctlLogEntry: Sendable, Equatable, Decodable {
 }
 
 /// Why ``SimctlLogResult/entries()`` could not produce entries.
-public enum SimctlLogParseError: Error, Sendable, Equatable {
+public enum SimctlLogParseError: Error, Sendable, Equatable, Hashable {
     /// The output was not requested as `json` or `ndjson`, so it holds no structured events.
     case unstructuredStyle(SimctlLogStyle?)
     /// A `json` document was not an array of events.
@@ -236,7 +236,7 @@ public enum SimctlLogParseError: Error, Sendable, Equatable {
 }
 
 /// The output of `log show` run inside a simulator.
-public struct SimctlLogResult: Sendable, Equatable {
+public struct SimctlLogResult: Sendable, Equatable, Hashable {
     /// The style the output was requested in; `nil` when `--style` was not passed.
     public let style: SimctlLogStyle?
     /// Raw standard output.

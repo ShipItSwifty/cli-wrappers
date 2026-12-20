@@ -133,10 +133,18 @@ struct SimctlTests {
             ({ @Sendable in $0.push(device: "U", bundleID: "b", path: "-") }, ["push", "U", "b", "-"]),
             ({ @Sendable in $0.notifyPost(device: "U", notification: "n") }, ["notify_post", "U", "n"]),
             (
-                { @Sendable in $0.privacy(device: "U", action: .grant, service: .photos, bundleID: "b") },
+                { @Sendable in $0.privacy(device: "U", action: .grant(bundleID: "b"), service: .photos) },
                 ["privacy", "U", "grant", "photos", "b"]
             ),
-            ({ @Sendable in $0.privacy(device: "U", action: .reset, service: .all) }, ["privacy", "U", "reset", "all"]),
+            (
+                { @Sendable in $0.privacy(device: "U", action: .revoke(bundleID: "b"), service: .location) },
+                ["privacy", "U", "revoke", "location", "b"]
+            ),
+            (
+                { @Sendable in $0.privacy(device: "U", action: .reset(bundleID: "b"), service: .contacts) },
+                ["privacy", "U", "reset", "contacts", "b"]
+            ),
+            ({ @Sendable in $0.privacy(device: "U", action: .reset(), service: .all) }, ["privacy", "U", "reset", "all"]),
             ({ @Sendable in $0.statusBar(device: "U", .clear) }, ["status_bar", "U", "clear"]),
             ({ @Sendable in $0.ui(device: "U", .appearance(.dark)) }, ["ui", "U", "appearance", "dark"]),
             ({ @Sendable in $0.location(device: "U", .list) }, ["location", "U", "list"]),
@@ -378,7 +386,12 @@ struct SimctlValueTests {
     func rawValues() {
         #expect(SimctlListTarget.allCases.map(\.rawValue) == ["devices", "devicetypes", "runtimes", "pairs"])
         #expect(SimctlArchitecture.allCases.map(\.rawValue) == ["arm64", "x86_64"])
-        #expect(SimctlPrivacyAction.allCases.map(\.rawValue) == ["grant", "revoke", "reset"])
+        #expect(
+            [SimctlPrivacyAction.grant(bundleID: "b"), .revoke(bundleID: "b"), .reset()].map(\.name) == ["grant", "revoke", "reset"])
+        #expect(
+            [SimctlPrivacyAction.grant(bundleID: "a"), .revoke(bundleID: "b"), .reset(bundleID: "c"), .reset()].map(\.bundleID) == [
+                "a", "b", "c", nil,
+            ])
         #expect(
             [
                 SimctlPrivacyService.all, .calendar, .contactsLimited, .contacts, .location, .locationAlways, .photosAdd, .photos,

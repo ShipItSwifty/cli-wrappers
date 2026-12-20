@@ -74,14 +74,35 @@ public enum SimctlLaunchOutput: Sendable, Equatable, Hashable {
 
 // MARK: - Privacy
 
-/// What `simctl privacy` does to a permission.
-public enum SimctlPrivacyAction: String, Sendable, Equatable, Hashable, CaseIterable {
-    /// `grant`: grant access without prompting. Requires a bundle identifier.
-    case grant
-    /// `revoke`: deny all use of the service. Requires a bundle identifier.
-    case revoke
-    /// `reset`: prompt again on next use. The bundle identifier is optional.
-    case reset
+/// What `simctl privacy` does to a permission, and for which app.
+///
+/// simctl requires a bundle identifier for `grant` and `revoke`, so those actions carry one;
+/// `reset` takes one only to limit the reset to a single app.
+public enum SimctlPrivacyAction: Sendable, Equatable, Hashable {
+    /// `grant <service> <bundle id>`: grant access without prompting.
+    case grant(bundleID: String)
+    /// `revoke <service> <bundle id>`: deny all use of the service.
+    case revoke(bundleID: String)
+    /// `reset <service> [bundle id]`: prompt again on next use, for one app or, when `bundleID`
+    /// is `nil`, for every app.
+    case reset(bundleID: String? = nil)
+
+    /// The action name simctl expects: `grant`, `revoke`, or `reset`.
+    public var name: String {
+        switch self {
+        case .grant: "grant"
+        case .revoke: "revoke"
+        case .reset: "reset"
+        }
+    }
+
+    /// The bundle identifier the action applies to, or `nil` for a reset of every app.
+    public var bundleID: String? {
+        switch self {
+        case .grant(let bundleID), .revoke(let bundleID): bundleID
+        case .reset(let bundleID): bundleID
+        }
+    }
 }
 
 /// A service `simctl privacy` controls access to.

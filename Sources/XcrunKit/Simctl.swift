@@ -311,14 +311,9 @@ public struct Simctl: RunnableCommandFamily {
         command(.notifyPost(device: device, notification: notification))
     }
 
-    /// **Mutating**: see ``SimctlCommand/privacy(device:action:service:bundleID:)``.
-    public func privacy(
-        device: String,
-        action: SimctlPrivacyAction,
-        service: SimctlPrivacyService,
-        bundleID: String? = nil
-    ) -> Self {
-        command(.privacy(device: device, action: action, service: service, bundleID: bundleID))
+    /// **Mutating**: see ``SimctlCommand/privacy(device:action:service:)``.
+    public func privacy(device: String, action: SimctlPrivacyAction, service: SimctlPrivacyService) -> Self {
+        command(.privacy(device: device, action: action, service: service))
     }
 
     /// See ``SimctlCommand/statusBar(device:_:)``.
