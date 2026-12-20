@@ -13,8 +13,12 @@ import XcrunKit
 /// parameters and receives only ``verbose(_:)``; ``version()`` receives none of them.
 ///
 /// `command()` renders the subcommand, the configured options, the operation's own flags, the
-/// ``trailingArguments(_:)``, and then the operation's positionals (the file to submit, a submission
-/// identifier, a profile name), as `notarytool help <subcommand>` lists them.
+/// ``trailingArguments(_:)``, and then a `--` and the operation's positionals (the file to submit, a
+/// submission identifier, a profile name), as `notarytool help <subcommand>` lists them.
+///
+/// notarytool reads a separate value that starts with `-` as another flag, so every option with a
+/// value renders as one `--name=value` argument, and the `--` keeps a positional that starts with a
+/// dash a positional.
 ///
 /// Every operation but ``version()`` and ``storeCredentials(_:source:storage:validate:)`` with
 /// `validate: false` contacts Apple's notary service.
@@ -87,7 +91,7 @@ public struct NotaryTool: RunnableCommandFamily {
         modified(self) { $0.credentialsValue = credentials }
     }
 
-    /// `--output-format <format>`; `nil` removes it and leaves notarytool's default, `normal`.
+    /// `--output-format=<format>`; `nil` removes it and leaves notarytool's default, `normal`.
     ///
     /// `json` and `plist` print a single update when the operation ends. `log` always prints JSON,
     /// whatever this is set to.
@@ -108,9 +112,9 @@ public struct NotaryTool: RunnableCommandFamily {
 
     // MARK: - Operations
 
-    /// **Mutating**: `notarytool submit <options> [--wait [--timeout <duration>]] [--webhook <url>]
-    /// [--s3-acceleration|--no-s3-acceleration] [--force] <path>`: uploads an archive to the notary
-    /// service.
+    /// **Mutating**: `notarytool submit <options> [--wait [--timeout=<duration>]] [--webhook=<url>]
+    /// [--s3-acceleration|--no-s3-acceleration] [--force] -- <path>`: uploads an archive to the
+    /// notary service.
     ///
     /// - Parameters:
     ///   - path: The archive to submit: a zip, a disk image, or a flat installer package.
@@ -130,28 +134,28 @@ public struct NotaryTool: RunnableCommandFamily {
     ) -> Self {
         var values = ArgumentList()
         values.append(contentsOf: wait?.arguments ?? [])
-        values.option("--webhook", webhook)
+        values.equalsOption("--webhook", webhook)
         values.toggle("s3-acceleration", s3Acceleration)
         values.flag("--force", force)
         return select(["submit"], values.arguments, positionals: [path])
     }
 
-    /// `notarytool info <options> <submission-id>`: the status of one submission.
+    /// `notarytool info <options> -- <submission-id>`: the status of one submission.
     ///
     /// - Parameter submissionID: The submission identifier (a UUID) that `submit` or `history` reports.
     public func info(_ submissionID: String) -> Self {
         select(["info"], positionals: [submissionID])
     }
 
-    /// `notarytool wait <options> [--timeout <duration>] <submission-id>`: polls until a submission
-    /// finishes processing.
+    /// `notarytool wait <options> [--timeout=<duration>] -- <submission-id>`: polls until a
+    /// submission finishes processing.
     ///
     /// - Parameters:
     ///   - submissionID: The submission identifier (a UUID) that `submit` or `history` reports.
     ///   - timeout: Stop polling after this long (`--timeout`); the service keeps processing.
     public func wait(_ submissionID: String, timeout: NotaryDuration? = nil) -> Self {
         var values = ArgumentList()
-        values.option("--timeout", timeout?.argumentValue)
+        values.equalsOption("--timeout", timeout?.argumentValue)
         return select(["wait"], values.arguments, positionals: [submissionID])
     }
 
@@ -160,7 +164,7 @@ public struct NotaryTool: RunnableCommandFamily {
         select(["history"])
     }
 
-    /// `notarytool log <options> <submission-id> [<output-path>]`: the notarization log of a
+    /// `notarytool log <options> -- <submission-id> [<output-path>]`: the notarization log of a
     /// completed submission, always as pretty-printed JSON.
     ///
     /// - Parameters:
@@ -170,9 +174,9 @@ public struct NotaryTool: RunnableCommandFamily {
         select(["log"], positionals: [submissionID] + (outputPath.map { [$0] } ?? []))
     }
 
-    /// **Mutating**: `notarytool store-credentials [<source flags>] [--sync|--keychain <path>]
-    /// [--validate|--no-validate] [<profile-name>]`: saves notary credentials to a keychain under a
-    /// profile name, for ``NotaryCredentials/keychainProfile(_:keychain:)``.
+    /// **Mutating**: `notarytool store-credentials [<source flags>] [--sync|--keychain=<path>]
+    /// [--validate|--no-validate] [-- <profile-name>]`: saves notary credentials to a keychain under
+    /// a profile name, for ``NotaryCredentials/keychainProfile(_:keychain:)``.
     ///
     /// notarytool prompts on the terminal for anything left out (the profile name, the credential
     /// source, the password), so pass every value when there is no terminal. The service options
@@ -205,14 +209,15 @@ public struct NotaryTool: RunnableCommandFamily {
     // MARK: - Escape hatches
 
     /// Selects an operation this wrapper does not model. `arguments` replace the current operation;
-    /// the configured service options follow them.
+    /// the configured service options follow them, and no `--` is added.
     public func custom(_ arguments: [String]) -> Self {
         select(arguments)
     }
 
-    /// Sets raw arguments placed after the selected operation's own flags and before its
-    /// positionals, replacing earlier ones, for a flag this wrapper does not model. Selecting another
-    /// operation drops them.
+    /// Sets raw arguments placed after the selected operation's own flags and before the `--` that
+    /// precedes its positionals, replacing earlier ones, for a flag this wrapper does not model.
+    /// Selecting another operation drops them. Pass a value that may start with a dash in the same
+    /// argument, as `--name=value`.
     public func trailingArguments(_ arguments: [String]) -> Self {
         modified(self) { $0.spec.trailingArguments = arguments }
     }
@@ -225,7 +230,7 @@ public struct NotaryTool: RunnableCommandFamily {
             case .service:
                 arguments.flag("--verbose", verboseEnabled)
                 arguments.append(contentsOf: credentialsValue?.arguments ?? [])
-                arguments.option("--output-format", outputFormatValue?.rawValue)
+                arguments.equalsOption("--output-format", outputFormatValue?.rawValue)
                 arguments.toggle("progress", progressValue)
             case .storeCredentials:
                 arguments.flag("--verbose", verboseEnabled)
@@ -234,7 +239,10 @@ public struct NotaryTool: RunnableCommandFamily {
             }
             arguments.append(contentsOf: built.arguments)
             arguments.append(contentsOf: built.trailingArguments)
-            arguments.append(contentsOf: positionals)
+            if !positionals.isEmpty {
+                arguments.append("--")
+                arguments.append(contentsOf: positionals)
+            }
             built.arguments = arguments.arguments
             built.trailingArguments = []
         }.command()

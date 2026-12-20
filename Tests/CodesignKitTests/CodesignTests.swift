@@ -38,10 +38,17 @@ struct CodesignTests {
             ),
             ({ @Sendable in $0.display("A.app") }, ["--display", "--", "A.app"]),
             ({ @Sendable in $0.display("A.app", verbose: 4) }, ["--display", "--verbose=4", "--", "A.app"]),
-            ({ @Sendable in $0.entitlements("A.app") }, ["--display", "--entitlements", "-", "--", "A.app"]),
-            ({ @Sendable in $0.entitlements("A.app", format: .xml) }, ["--display", "--entitlements", "-", "--xml", "--", "A.app"]),
+            ({ @Sendable in $0.display("A.app", entitlements: .standardOutput()) }, ["--display", "--entitlements", "-", "--", "A.app"]),
             (
-                { @Sendable in $0.entitlements("A.app", output: "/tmp/e.der", format: .der) },
+                { @Sendable in $0.display("A.app", entitlements: .standardOutput(format: .xml)) },
+                ["--display", "--entitlements", "-", "--xml", "--", "A.app"]
+            ),
+            (
+                { @Sendable in $0.display("A.app", verbose: 4, entitlements: .standardOutput(format: .xml)) },
+                ["--display", "--verbose=4", "--entitlements", "-", "--xml", "--", "A.app"]
+            ),
+            (
+                { @Sendable in $0.display("A.app", entitlements: .file("/tmp/e.der", format: .der)) },
                 ["--display", "--entitlements", "/tmp/e.der", "--der", "--", "A.app"]
             ),
             ({ @Sendable in $0.removeSignature("A.app") }, ["--remove-signature", "--", "A.app"]),
@@ -123,11 +130,12 @@ struct CodesignTests {
                     @Sendable in
                     $0.display(
                         "A.app", verbose: 4, architecture: "x86_64", bundleVersion: "A", deep: true, requirements: "-",
-                        extractCertificates: "/tmp/cert", fileList: "files.txt", signatureSlot: 1)
+                        entitlements: .file("e.plist"), extractCertificates: "/tmp/cert", fileList: "files.txt", signatureSlot: 1)
                 },
                 [
                     "--display", "--verbose=4", "--architecture", "x86_64", "--bundle-version", "A", "--deep", "--requirements", "-",
-                    "--extract-certificates=/tmp/cert", "--file-list", "files.txt", "--signature-slot", "1", "--", "A.app",
+                    "--entitlements", "e.plist", "--extract-certificates=/tmp/cert", "--file-list", "files.txt", "--signature-slot", "1",
+                    "--", "A.app",
                 ]
             ),
             ({ @Sendable in $0.hosting([666, 1337]) }, ["--hosting", "--", "666", "1337"]),
@@ -171,6 +179,8 @@ struct CodesignTests {
         #expect(CodesignArchitecture.named("arm64").arguments == ["--architecture", "arm64"])
         #expect(Set([CodesignTimestamp.disabled, .disabled, .defaultServer]).count == 2)
         #expect(Set([CodesignRequirement.standardInput, .standardInput, .file("-")]).count == 2)
+        #expect(Set([CodesignEntitlementsOutput.standardOutput(), .standardOutput(format: nil), .file("-")]).count == 2)
+        #expect(CodesignEntitlementsOutput.file("-e.plist", format: .xml).arguments == ["--entitlements", "-e.plist", "--xml"])
     }
 
     @Test("Closed value sets match the names man codesign lists")

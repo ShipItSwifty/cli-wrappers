@@ -19,9 +19,13 @@ import XcrunKit
 ///
 /// Every operation except those two contacts App Store Connect.
 ///
+/// altool reads a value that starts with `-` as a flag, and has neither a `--` to end its options
+/// nor a `--name=value` form that escapes one. Pass a file whose name starts with a dash as
+/// `./-name`.
+///
 /// ```swift
 /// let upload = try await Altool(context: shell)
-///     .authentication(.apiKey("KEY1234567", issuer: "issuer-uuid", privateKey: .p8File("AuthKey.p8")))
+///     .authentication(.apiKey("KEY1234567", apiIssuer: "issuer-uuid", privateKey: .p8File("AuthKey.p8")))
 ///     .outputFormat(.json)
 ///     .uploadPackage("build/ExampleApp.ipa", wait: true)
 ///     .run()

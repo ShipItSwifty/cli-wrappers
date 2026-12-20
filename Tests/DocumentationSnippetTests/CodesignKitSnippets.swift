@@ -21,4 +21,12 @@ enum CodesignKitSnippets {
         _ = sign
         _ = verify
     }
+
+    /// A sample in `Sources/CodesignKit/CodesignKit.docc/CodesignKit.md`.
+    static func codesignKitCatalogSample2(shell: ShellContext) async throws {
+        let details = try await Codesign(context: shell)
+            .display("Build/ExampleApp.app", verbose: 4, entitlements: .standardOutput(format: .xml))
+            .run()
+        _ = details
+    }
 }

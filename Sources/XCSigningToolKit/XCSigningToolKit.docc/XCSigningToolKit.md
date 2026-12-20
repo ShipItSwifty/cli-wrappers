@@ -11,12 +11,20 @@ authenticate with is an ``XCSigningToolAuthenticationKey``, which renders its ke
 `XCSigningTool(context:launcher:)` runs `xcrun xcsigningtool` by default; `launcher: .direct(path:)`
 runs the `xcsigningtool` executable itself.
 
+`xcsigningtool` rejects relative paths, so pass the code to sign, an entitlements file, and an
+authentication key as absolute paths; the wrapper passes them unchanged. Every option renders as
+one `--name=value` argument, because the tool reads a separate value that starts with `-` as
+another flag.
+
 ```swift
 let sign = XCSigningTool(context: shell)
-    .cloudSign("build/ExampleApp.app", certificateSerialNumber: "0123456789ABCDEF", team: "ABCDE12345")
-// sign.command().arguments == ["xcsigningtool", "cloud-sign", "--path", "build/ExampleApp.app",
-//     "--certificate-serial-number", "0123456789ABCDEF", "--team", "ABCDE12345"]
+    .cloudSign("/tmp/build/ExampleApp.app", certificateSerialNumber: "0123456789ABCDEF", team: "ABCDE12345")
+// sign.command().arguments == ["xcsigningtool", "cloud-sign", "--path=/tmp/build/ExampleApp.app",
+//     "--certificate-serial-number=0123456789ABCDEF", "--team=ABCDE12345"]
 ```
+
+``XCSigningTool/cloudSign(_:certificateSerialNumber:team:entitlementsFilePath:authenticationKey:)``
+re-signs the code in place and contacts Apple, so it is marked **Mutating**.
 
 ## Topics
 

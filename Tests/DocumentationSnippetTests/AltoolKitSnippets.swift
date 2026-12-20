@@ -7,7 +7,7 @@ enum AltoolKitSnippets {
     /// A sample in `Sources/AltoolKit/Altool.swift`.
     static func altoolSample1(shell: ShellContext) async throws {
         let upload = try await Altool(context: shell)
-            .authentication(.apiKey("KEY1234567", issuer: "issuer-uuid", privateKey: .p8File("AuthKey.p8")))
+            .authentication(.apiKey("KEY1234567", apiIssuer: "issuer-uuid", privateKey: .p8File("AuthKey.p8")))
             .outputFormat(.json)
             .uploadPackage("build/ExampleApp.ipa", wait: true)
             .run()

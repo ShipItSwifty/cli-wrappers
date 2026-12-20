@@ -24,10 +24,18 @@ struct PlutilTests {
                 { @Sendable in $0.convert("Info.plist", to: .xml, output: .file("Out.plist")) },
                 ["-convert", "xml1", "-o", "Out.plist", "--", "Info.plist"]
             ),
-            ({ @Sendable in $0.extract("Metadata", as: .json, path: "Info.plist") }, ["-extract", "Metadata", "json", "--", "Info.plist"]),
             (
-                { @Sendable in $0.extract("Metadata", as: .xml, expectedType: .dictionary, path: "Info.plist") },
-                ["-extract", "Metadata", "xml1", "-expect", "dictionary", "--", "Info.plist"]
+                { @Sendable in $0.extract("Metadata", as: .json, path: "Info.plist", output: .standardOutput) },
+                ["-extract", "Metadata", "json", "-o", "-", "--", "Info.plist"]
+            ),
+            (
+                { @Sendable in $0.extract("Metadata", as: .xml, expectedType: .dictionary, path: "Info.plist", output: .file("Out.plist"))
+                },
+                ["-extract", "Metadata", "xml1", "-expect", "dictionary", "-o", "Out.plist", "--", "Info.plist"]
+            ),
+            (
+                { @Sendable in $0.extract("Metadata", as: .binary, path: "Info.plist", output: .replaceInput) },
+                ["-extract", "Metadata", "binary1", "--", "Info.plist"]
             ),
             (
                 { @Sendable in $0.extractRaw("CFBundleVersion", path: "Info.plist") },
@@ -42,20 +50,28 @@ struct PlutilTests {
                 ["-insert", "Build", "-integer", "42", "--", "Info.plist"]
             ),
             (
-                { @Sendable in $0.append(.string("beta"), toArrayAt: "Tags", path: "Info.plist") },
+                { @Sendable in $0.insert(.string("beta"), at: "Tags", path: "Info.plist", append: true) },
                 ["-insert", "Tags", "-string", "beta", "-append", "--", "Info.plist"]
             ),
             (
-                { @Sendable in $0.insertEmpty(.dictionary, at: "Metadata", path: "Info.plist") },
+                { @Sendable in $0.insert(.emptyDictionary, at: "Metadata", path: "Info.plist") },
                 ["-insert", "Metadata", "-dictionary", "--", "Info.plist"]
             ),
             (
-                { @Sendable in $0.insertEmpty(.array, at: "Tags", path: "Info.plist") },
-                ["-insert", "Tags", "-array", "--", "Info.plist"]
+                { @Sendable in $0.insert(.emptyArray, at: "Tags", path: "Info.plist", append: true, output: .standardOutput) },
+                ["-insert", "Tags", "-array", "-append", "-o", "-", "--", "Info.plist"]
             ),
             (
                 { @Sendable in $0.replace(.string("42"), at: "CFBundleVersion", path: "Info.plist") },
                 ["-replace", "CFBundleVersion", "-string", "42", "--", "Info.plist"]
+            ),
+            (
+                { @Sendable in $0.replace(.emptyArray, at: "Tags", path: "Info.plist", output: .file("Out.plist")) },
+                ["-replace", "Tags", "-array", "-o", "Out.plist", "--", "Info.plist"]
+            ),
+            (
+                { @Sendable in $0.remove("Obsolete", path: "Info.plist", output: .standardOutput) },
+                ["-remove", "Obsolete", "-o", "-", "--", "Info.plist"]
             ),
             ({ @Sendable in $0.remove("Obsolete", path: "Info.plist") }, ["-remove", "Obsolete", "--", "Info.plist"]),
         ] as [(@Sendable (Plutil) -> Plutil, [String])]
@@ -78,6 +94,8 @@ struct PlutilTests {
             (.data(Data([0, 1, 2])), ["-data", "AAEC"]),
             (.xml("<array/>"), ["-xml", "<array/>"]),
             (.json("[1,2]"), ["-json", "[1,2]"]),
+            (.emptyArray, ["-array"]),
+            (.emptyDictionary, ["-dictionary"]),
         ] as [(PlutilValue, [String])]
     )
     func values(value: PlutilValue, expected: [String]) {
@@ -87,11 +105,12 @@ struct PlutilTests {
                 == ["-replace", "Value"] + expected + ["--", "Info.plist"])
     }
 
-    @Test("Conversion outputs render -o only when the result goes elsewhere")
-    func conversionOutputs() {
-        #expect(PlutilConversionOutput.replaceInput.arguments.isEmpty)
-        #expect(PlutilConversionOutput.file("Out.plist").arguments == ["-o", "Out.plist"])
-        #expect(PlutilConversionOutput.standardOutput.arguments == ["-o", "-"])
+    @Test("Outputs render -o only when the result goes elsewhere")
+    func outputs() {
+        #expect(PlutilOutput.replaceInput.arguments.isEmpty)
+        #expect(PlutilOutput.file("Out.plist").arguments == ["-o", "Out.plist"])
+        #expect(PlutilOutput.file("-out.plist").arguments == ["-o", "-out.plist"])
+        #expect(PlutilOutput.standardOutput.arguments == ["-o", "-"])
     }
 
     @Test("Raw values match the names plutil documents")
@@ -100,7 +119,6 @@ struct PlutilTests {
         #expect(PlutilExtractionFormat.allCases.map(\.rawValue) == ["xml1", "binary1", "json"])
         #expect(
             PlutilValueType.allCases.map(\.rawValue) == ["bool", "integer", "float", "string", "date", "data", "dictionary", "array"])
-        #expect(PlutilEmptyCollection.allCases.map(\.rawValue) == ["array", "dictionary"])
     }
 
     @Test("Value types are equatable and hashable")
@@ -108,7 +126,7 @@ struct PlutilTests {
         #expect(PlutilValue.string("a") == .string("a"))
         #expect(PlutilValue.string("a") != .xml("a"))
         #expect(Set([PlutilValue.integer(1), .integer(1), .float(1)]).count == 2)
-        #expect(Set([PlutilConversionOutput.file("a"), .file("a"), .standardOutput]).count == 2)
+        #expect(Set([PlutilOutput.file("a"), .file("a"), .standardOutput]).count == 2)
     }
 
     @Test("An empty lint list still ends the options, so plutil reports the missing file")

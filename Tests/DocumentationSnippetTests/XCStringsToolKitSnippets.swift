@@ -17,8 +17,8 @@ enum XCStringsToolKitSnippets {
     static func xcstringsToolKitCatalogSample1(shell: ShellContext) {
         let extract = XCStringsTool(context: shell)
             .extract(["Sources/ExampleApp/View.swift"], outputDirectory: "build/strings", options: [.swiftUI, .table("Main")])
-        // extract.command().arguments == ["xcstringstool", "extract", "--SwiftUI", "--table", "Main",
-        //     "Sources/ExampleApp/View.swift", "--output-directory", "build/strings"]
+        // extract.command().arguments == ["xcstringstool", "extract", "--SwiftUI", "--table=Main",
+        //     "--output-directory=build/strings", "--", "Sources/ExampleApp/View.swift"]
         _ = extract
     }
 }

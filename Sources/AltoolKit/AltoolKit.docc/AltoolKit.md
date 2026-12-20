@@ -28,6 +28,11 @@ let upload = Altool(context: shell)
 The wrapper does not decode altool's XML or JSON output. Flags it does not model, such as
 `--use-old-altool`, go in ``Altool/trailingArguments(_:)``.
 
+altool reads a value that starts with `-` as a flag, and has neither a `--` to end its options nor
+a `--name=value` form that escapes one, so the wrapper passes values unchanged. Pass a file whose
+name starts with a dash as `./-name` (`./-ExampleApp.ipa`), and avoid other values that start with
+one.
+
 ## Topics
 
 ### Command family

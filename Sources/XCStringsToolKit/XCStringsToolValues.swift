@@ -40,11 +40,18 @@ public struct XCStringsExtractOption: Sendable, Equatable, Hashable {
 
     /// Creates an option the factories below do not model.
     ///
+    /// xcstringstool reads a separate value that starts with `-` as another flag; for such a value,
+    /// pass the flag and value as one `--name=value` argument.
+    ///
     /// - Parameters:
     ///   - flag: The option's flag.
     ///   - values: The values that follow the flag, each its own argument.
     public init(_ flag: String, _ values: String...) {
         self.arguments = [flag] + values
+    }
+
+    private init(_ flag: String, equals value: String) {
+        self.arguments = ["\(flag)=\(value)"]
     }
 
     /// `--all-potential-swift-keys`: every Swift string literal that could be a localization key,
@@ -83,35 +90,35 @@ public struct XCStringsExtractOption: Sendable, Equatable, Hashable {
     /// in the output directory instead of overwriting them.
     public static let append = Self("--append")
 
-    /// `-s <name>`: also extracts calls to a custom localization function or C macro with the
+    /// `-s=<name>`: also extracts calls to a custom localization function or C macro with the
     /// signature of `NSLocalizedString`. Repeat the option for several.
     ///
     /// - Parameter name: The function's base name.
     public static func function(_ name: String) -> Self {
-        Self("-s", name)
+        Self("-s", equals: name)
     }
 
-    /// `--skipTable <table>`: skips strings from a localization table. Repeat the option for
+    /// `--skipTable=<table>`: skips strings from a localization table. Repeat the option for
     /// several.
     ///
     /// - Parameter table: The table name.
     public static func skipTable(_ table: String) -> Self {
-        Self("--skipTable", table)
+        Self("--skipTable", equals: table)
     }
 
-    /// `--table <table>`: extracts only strings from a localization table. Repeat the option for
+    /// `--table=<table>`: extracts only strings from a localization table. Repeat the option for
     /// several.
     ///
     /// - Parameter table: The table name.
     public static func table(_ table: String) -> Self {
-        Self("--table", table)
+        Self("--table", equals: table)
     }
 
-    /// `--output-format <format>`: the file format to write; xcstringstool's default is
+    /// `--output-format=<format>`: the file format to write; xcstringstool's default is
     /// `stringsdata`.
     ///
     /// - Parameter format: The format to write.
     public static func outputFormat(_ format: XCStringsExtractOutputFormat) -> Self {
-        Self("--output-format", format.rawValue)
+        Self("--output-format", equals: format.rawValue)
     }
 }

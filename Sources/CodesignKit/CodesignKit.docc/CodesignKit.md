@@ -22,6 +22,16 @@ leaves `--timestamp` to codesign's own default unless `timestamp` is set, and em
 runtime only when ``CodesignOptionFlag/runtime`` is passed. Signing and removing a signature are
 marked **Mutating**.
 
+Every option defaults to codesign's own default and renders nothing then, so pass the verbosity
+and representation a parser needs. One `--display` reads the signing details (on stderr) and the
+entitlements together:
+
+```swift
+let details = try await Codesign(context: shell)
+    .display("Build/ExampleApp.app", verbose: 4, entitlements: .standardOutput(format: .xml))
+    .run()
+```
+
 ## Topics
 
 ### Command family
@@ -32,7 +42,15 @@ marked **Mutating**.
 
 - ``CodesignOptionFlag``
 - ``CodesignPreservedMetadata``
+- ``CodesignTimestamp``
+- ``CodesignRequirement``
+
+### Verification
+
+- ``CodesignStrictCheck``
+- ``CodesignArchitecture``
 
 ### Inspection
 
+- ``CodesignEntitlementsOutput``
 - ``CodesignEntitlementsFormat``
