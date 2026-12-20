@@ -6,20 +6,32 @@ internal import WrapperSupport
 ///
 /// Uses the Xcode 16+ `get test-results` / `get build-results` grammar. ``legacyObject(path:id:format:)``
 /// covers the older object graph, which recent Xcode versions only expose behind `--legacy`. Output is
-/// JSON; `compact:` selects compact formatting.
+/// JSON; `compact:` selects compact formatting. The subcommands xcresulttool marks deprecated
+/// (`graph`, `formatDescription`, `export object`) are not modelled; reach them with ``custom(_:)``.
+///
+/// ``schemaVersion(_:)`` persists across operations and pins the JSON schema of every operation that
+/// accepts `--schema-version`; ``schema(for:)`` prints that schema instead of reading a bundle.
 ///
 /// ```swift
 /// let summary = try await XCResultTool(context: shell).testResultsSummary(path: "build/tests.xcresult").run()
+///
+/// let pinned = XCResultTool(context: shell)
+///     .schemaVersion("0.5.0")
+///     .testResultsTests(path: "build/tests.xcresult", compact: true)
 /// ```
 public struct XCResultTool: RunnableCommandFamily {
     private var spec: CommandSpec
+    private var pinnedSchemaVersion: String?
+    private var acceptsSchemaVersion = false
 
     /// The shell context used when running this command family.
     public var context: ShellContext { spec.config.context }
 
     /// Creates an `xcresulttool` command family bound to a shell context.
     ///
-    /// - Parameter launcher: How `xcresulttool` is started; by default `xcrun xcresulttool`.
+    /// - Parameters:
+    ///   - context: The shell context that runs the command.
+    ///   - launcher: How `xcresulttool` is started; by default `xcrun xcresulttool`.
     public init(context: ShellContext = ShellContext(), launcher: XcrunLauncher = .xcrun()) {
         self.spec = CommandSpec(executable: launcher.executable, prefix: launcher.prefix(tool: "xcresulttool"), context: context)
     }
@@ -39,6 +51,20 @@ public struct XCResultTool: RunnableCommandFamily {
         modified(self) { $0.spec.stderr = destination }
     }
 
+    // MARK: - Options
+
+    /// `--schema-version <version>`: the JSON schema version, in `major.minor.patch` form, of the
+    /// output; `nil` removes it and xcresulttool uses its default.
+    ///
+    /// Persists across operations and renders only for the operations that accept it: the
+    /// `get test-results` reads, ``buildResults(path:compact:)``, ``log(path:type:compact:)``,
+    /// ``contentAvailability(path:compact:)``, ``compare(_:baselinePath:categories:)``,
+    /// ``schema(for:)``, and the `attachments`, `evaluations`, and `metrics` exports.
+    /// xcresulttool rejects a version it does not know.
+    public func schemaVersion(_ version: String?) -> Self {
+        modified(self) { $0.pinnedSchemaVersion = version }
+    }
+
     // MARK: - Test results
 
     /// `get test-results summary --path <path> [--compact]`: the test report summary.
@@ -53,7 +79,10 @@ public struct XCResultTool: RunnableCommandFamily {
 
     /// `get test-results test-details --test-id <id> --path <path> [--compact]`: one test in detail.
     ///
-    /// - Parameter testID: A test identifier URL or identifier string.
+    /// - Parameters:
+    ///   - testID: A test identifier URL or identifier string.
+    ///   - path: The `.xcresult` bundle.
+    ///   - compact: Pass `--compact` for compact JSON formatting.
     public func testDetails(testID: String, path: String, compact: Bool = false) -> Self {
         get(["test-results", "test-details", "--test-id", testID], path: path, compact: compact)
     }
@@ -71,7 +100,10 @@ public struct XCResultTool: RunnableCommandFamily {
 
     /// `get test-results metrics [--test-id <id>] --path <path> [--compact]`: performance metrics.
     ///
-    /// - Parameter testID: Limits the metrics to one test; `nil` reads every test's.
+    /// - Parameters:
+    ///   - path: The `.xcresult` bundle.
+    ///   - testID: Limits the metrics to one test; `nil` reads every test's.
+    ///   - compact: Pass `--compact` for compact JSON formatting.
     public func testMetrics(path: String, testID: String? = nil, compact: Bool = false) -> Self {
         get(["test-results", "metrics"] + option("--test-id", testID), path: path, compact: compact)
     }
@@ -85,7 +117,10 @@ public struct XCResultTool: RunnableCommandFamily {
 
     /// `get log [--type <type>] --path <path> [--compact]`.
     ///
-    /// - Parameter type: The log to read; `nil` reads xcresulttool's default, the build log.
+    /// - Parameters:
+    ///   - path: The `.xcresult` bundle.
+    ///   - type: The log to read; `nil` reads xcresulttool's default, the build log.
+    ///   - compact: Pass `--compact` for compact JSON formatting.
     public func log(path: String, type: XCResultLogType? = nil, compact: Bool = false) -> Self {
         get(["log"] + option("--type", type?.rawValue), path: path, compact: compact)
     }
@@ -99,6 +134,7 @@ public struct XCResultTool: RunnableCommandFamily {
     /// object graph.
     ///
     /// - Parameters:
+    ///   - path: The `.xcresult` bundle.
     ///   - id: The object to read; `nil` reads the root object.
     ///   - format: The output format; `nil` uses xcresulttool's default, `raw`.
     public func legacyObject(path: String, id: String? = nil, format: XCResultObjectFormat? = nil) -> Self {
@@ -113,7 +149,10 @@ public struct XCResultTool: RunnableCommandFamily {
     /// **Mutating**: `export <content> [content options] --path <path> --output-path <outputPath>`:
     /// writes bundle content into a directory.
     public func export(_ content: XCResultExport, path: String, outputPath: String) -> Self {
-        operation(["export"] + content.arguments + ["--path", path, "--output-path", outputPath])
+        operation(
+            ["export"] + content.arguments + ["--path", path, "--output-path", outputPath],
+            acceptsSchemaVersion: content.acceptsSchemaVersion
+        )
     }
 
     /// **Mutating**: `merge --output-path <outputPath> <paths>`: merges two or more result bundles.
@@ -121,9 +160,58 @@ public struct XCResultTool: RunnableCommandFamily {
         operation(["merge", "--output-path", outputPath] + paths)
     }
 
-    /// `version`.
+    // MARK: - Compare
+
+    /// `compare <paths> --baseline-path <baselinePath> [category flags]`: the differences between
+    /// result bundles and a baseline bundle.
+    ///
+    /// - Parameters:
+    ///   - paths: The result bundles to compare against the baseline.
+    ///   - baselinePath: The baseline result bundle.
+    ///   - categories: Limits the output to these categories, rendered in declaration order; empty
+    ///     reports every difference, xcresulttool's default.
+    public func compare(_ paths: [String], baselinePath: String, categories: Set<XCResultComparisonCategory> = []) -> Self {
+        var args = ArgumentList(["compare"])
+        args.append(contentsOf: paths)
+        args.append(contentsOf: ["--baseline-path", baselinePath])
+        args.append(contentsOf: XCResultComparisonCategory.allCases.filter(categories.contains).map(\.rawValue))
+        return operation(args.arguments, acceptsSchemaVersion: true)
+    }
+
+    // MARK: - Metadata
+
+    /// `metadata get --path <path>`: the bundle's metadata.
+    public func metadata(path: String) -> Self {
+        operation(["metadata", "get", "--path", path])
+    }
+
+    /// **Mutating**: `metadata addExternalLocation --path <path> --identifier <identifier> --link <link>
+    /// [--description <description>]`: records an external location in the bundle's metadata.
+    ///
+    /// - Parameters:
+    ///   - path: The bundle whose metadata is updated.
+    ///   - identifier: The external location's identifier.
+    ///   - link: The external location's link.
+    ///   - description: A description of the external location; `nil` omits it.
+    public func addExternalLocation(path: String, identifier: String, link: String, description: String? = nil) -> Self {
+        var args = ArgumentList(["metadata", "addExternalLocation", "--path", path])
+        args.option("--identifier", identifier)
+        args.option("--link", link)
+        args.option("--description", description)
+        return operation(args.arguments)
+    }
+
+    // MARK: - Schemas and version
+
+    /// `<command> --schema`: prints the JSON Schema of a command's output instead of reading a
+    /// bundle. ``schemaVersion(_:)`` selects which schema version is printed.
+    public func schema(for command: XCResultSchemaCommand) -> Self {
+        operation(command.arguments + ["--schema"], acceptsSchemaVersion: true)
+    }
+
+    /// `--version`: prints the xcresulttool and schema versions.
     public func version() -> Self {
-        operation(["version"])
+        operation(["--version"])
     }
 
     // MARK: - Escape hatches
@@ -134,25 +222,29 @@ public struct XCResultTool: RunnableCommandFamily {
     }
 
     /// Sets raw arguments placed after the selected operation's own, replacing earlier ones, for a
-    /// flag this wrapper does not model (`--schema-version`). Selecting another operation drops them.
+    /// flag this wrapper does not model. Selecting another operation drops them.
     public func trailingArguments(_ arguments: [String]) -> Self {
         modified(self) { $0.spec.trailingArguments = arguments }
     }
 
     /// Builds the raw `xcresulttool` command. Pure: launches nothing.
     public func command() -> Command {
-        spec.command()
+        guard acceptsSchemaVersion, let pinnedSchemaVersion else { return spec.command() }
+        return modified(spec) { $0.arguments += ["--schema-version", pinnedSchemaVersion] }.command()
     }
 
     private func get(_ subcommand: [String], path: String, compact: Bool) -> Self {
         var args = ArgumentList(["get"] + subcommand)
         args.append(contentsOf: ["--path", path])
         args.flag("--compact", compact)
-        return operation(args.arguments)
+        return operation(args.arguments, acceptsSchemaVersion: true)
     }
 
-    private func operation(_ values: [String]) -> Self {
-        modified(self) { $0.spec.select(values) }
+    private func operation(_ values: [String], acceptsSchemaVersion: Bool = false) -> Self {
+        modified(self) {
+            $0.spec.select(values)
+            $0.acceptsSchemaVersion = acceptsSchemaVersion
+        }
     }
 }
 
@@ -175,14 +267,20 @@ public enum XCResultObjectFormat: String, Sendable, Equatable, Hashable, CaseIte
 }
 
 /// What `xcresulttool export` writes, with the options that content accepts.
+///
+/// The deprecated `export object --legacy` form is not modelled; reach it with
+/// ``XCResultTool/custom(_:)``.
 public enum XCResultExport: Sendable, Equatable, Hashable {
     /// `attachments [--test-id <id>] [--filter <glob>] [--only-failures]`: test attachments,
     /// optionally for one test, filtered by file name, or only those tied to failures.
     case attachments(testID: String? = nil, filter: String? = nil, onlyFailures: Bool = false)
     /// `diagnostics`: the diagnostics report.
     case diagnostics
-    /// `coverage`: the test coverage report and archive.
-    case coverage
+    /// `coverage [--version <version>]`: the test coverage report and archive.
+    ///
+    /// - Parameter version: The bundle format version, for an incomplete bundle that lacks its
+    ///   `Info.plist`; `nil` reads it from the bundle.
+    case coverage(version: Int? = nil)
     /// `evaluations [--test-id <id>] [--only-failures]`: evaluation result attachments.
     case evaluations(testID: String? = nil, onlyFailures: Bool = false)
     /// `metrics [--test-id <id>]`: CSV files of performance measurements.
@@ -199,8 +297,9 @@ public enum XCResultExport: Sendable, Equatable, Hashable {
             args.flag("--only-failures", onlyFailures)
         case .diagnostics:
             args.append("diagnostics")
-        case .coverage:
+        case .coverage(let version):
             args.append("coverage")
+            args.option("--version", version)
         case .evaluations(let testID, let onlyFailures):
             args.append("evaluations")
             args.option("--test-id", testID)
@@ -210,5 +309,77 @@ public enum XCResultExport: Sendable, Equatable, Hashable {
             args.option("--test-id", testID)
         }
         return args.arguments
+    }
+
+    /// Whether this export accepts `--schema-version`.
+    var acceptsSchemaVersion: Bool {
+        switch self {
+        case .attachments, .evaluations, .metrics: true
+        case .diagnostics, .coverage: false
+        }
+    }
+}
+
+/// A category of differences `xcresulttool compare` limits its output to.
+public enum XCResultComparisonCategory: String, Sendable, Equatable, Hashable, CaseIterable {
+    /// `--summary`: the differential summary.
+    case summary = "--summary"
+    /// `--test-failures`: test failures that differ.
+    case testFailures = "--test-failures"
+    /// `--tests`: tests that differ.
+    case tests = "--tests"
+    /// `--build-warnings`: build warnings that differ.
+    case buildWarnings = "--build-warnings"
+    /// `--analyzer-issues`: analyzer issues that differ.
+    case analyzerIssues = "--analyzer-issues"
+}
+
+/// An `xcresulttool` command whose output format ``XCResultTool/schema(for:)`` prints as JSON
+/// Schema.
+public enum XCResultSchemaCommand: Sendable, Equatable, Hashable, CaseIterable {
+    /// `get test-results summary`.
+    case testResultsSummary
+    /// `get test-results tests`.
+    case testResultsTests
+    /// `get test-results test-details`.
+    case testDetails
+    /// `get test-results activities`.
+    case testActivities
+    /// `get test-results insights`.
+    case testInsights
+    /// `get test-results metrics`.
+    case testMetrics
+    /// `get build-results`.
+    case buildResults
+    /// `get log`.
+    case log
+    /// `get content-availability`.
+    case contentAvailability
+    /// `export attachments`: the `manifest.json` it writes.
+    case exportAttachments
+    /// `export evaluations`: the `manifest.json` it writes.
+    case exportEvaluations
+    /// `export metrics`: the `manifest.json` it writes.
+    case exportMetrics
+    /// `compare`.
+    case compare
+
+    /// The command's arguments, before `--schema`.
+    public var arguments: [String] {
+        switch self {
+        case .testResultsSummary: ["get", "test-results", "summary"]
+        case .testResultsTests: ["get", "test-results", "tests"]
+        case .testDetails: ["get", "test-results", "test-details"]
+        case .testActivities: ["get", "test-results", "activities"]
+        case .testInsights: ["get", "test-results", "insights"]
+        case .testMetrics: ["get", "test-results", "metrics"]
+        case .buildResults: ["get", "build-results"]
+        case .log: ["get", "log"]
+        case .contentAvailability: ["get", "content-availability"]
+        case .exportAttachments: ["export", "attachments"]
+        case .exportEvaluations: ["export", "evaluations"]
+        case .exportMetrics: ["export", "metrics"]
+        case .compare: ["compare"]
+        }
     }
 }

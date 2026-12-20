@@ -12,13 +12,14 @@ buffering lines, allocating request ids, matching responses to requests, timeout
 
 ```swift
 var lines: [Data] = []
-lines.append(try JSONRPCMessage.request(
-    MCPMessages.initialize(
-        id: 1,
-        protocolVersion: .v20250618,
-        clientInfo: MCPImplementation(name: "ExampleClient", version: "1.0.0")
-    )
-).encodedLine())
+lines.append(
+    try JSONRPCMessage.request(
+        MCPMessages.initialize(
+            id: 1,
+            protocolVersion: .v20250618,
+            clientInfo: MCPImplementation(name: "ExampleClient", version: "1.0.0")
+        )
+    ).encodedLine())
 lines.append(try JSONRPCMessage.notification(MCPMessages.initialized()).encodedLine())
 
 let preview = XcodeMCPTools.RenderPreview(

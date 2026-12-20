@@ -1,3 +1,4 @@
+import SwiftyShell
 import Testing
 
 @testable import GradleKit
@@ -55,11 +56,44 @@ struct GradleKitHelpersTests {
 
     @Test("appendingOptions keeps earlier options and a custom task renders its name")
     func appendingOptions() {
-        let task = GradleTask("detekt", options: ["--auto-correct"]).appendingOptions(["--build-upon-default-config"])
-        #expect(task.arguments == ["detekt", "--auto-correct", "--build-upon-default-config"])
+        let task = GradleTask("detekt", options: [GradleTaskOption("--auto-correct")])
+            .appendingOptions([GradleTaskOption("--config", "two words.yml")])
+        #expect(task.arguments == ["detekt", "--auto-correct", "--config", "two words.yml"])
+        #expect(task.options == ["--auto-correct", "--config", "two words.yml"])
+        #expect(GradleTask.test.appendingOptions([]) == .test)
         #expect(GradleTask(":app:detekt").arguments == [":app:detekt"])
         #expect(GradleTask.clean.qualified(module: "  ").arguments == ["clean"])
         #expect(GradleTask.clean.qualified(module: ":lib:").arguments == [":lib:clean"])
+    }
+
+    @Test(
+        "Task options render Gradle's spelling",
+        arguments: [
+            (GradleTaskOption.rerun, ["--rerun"]),
+            (.tests("com.example.*Test"), ["--tests", "com.example.*Test"]),
+            (.tests("-leading dash"), ["--tests", "-leading dash"]),
+            (.failFast, ["--fail-fast"]),
+            (.noFailFast, ["--no-fail-fast"]),
+            (.debugJVM, ["--debug-jvm"]),
+            (.noDebugJVM, ["--no-debug-jvm"]),
+            (.testDryRun, ["--test-dry-run"]),
+            (.noTestDryRun, ["--no-test-dry-run"]),
+            (GradleTaskOption("--auto-correct"), ["--auto-correct"]),
+        ] as [(GradleTaskOption, [String])]
+    )
+    func taskOptions(option: GradleTaskOption, expected: [String]) {
+        #expect(option.arguments == expected)
+    }
+
+    @Test("Typed options follow their own task on the full command line")
+    func taskOptionsInCommand() {
+        let command = Gradle(context: ShellContext(environment: [:]), fileExists: { _ in false })
+            .flag(.offline)
+            .task(GradleTask.unitTest(variant: "debug").appendingOptions([.tests("com.example.A"), .failFast]))
+            .task(GradleTask.lint.appendingOptions([.rerun]))
+            .command()
+        #expect(
+            command.arguments == ["--offline", "testDebugUnitTest", "--tests", "com.example.A", "--fail-fast", "lint", "--rerun"])
     }
 
     @Test("qualified(module:) preserves task options")

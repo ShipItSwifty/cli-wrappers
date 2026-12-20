@@ -16,33 +16,43 @@ Import only the tools you drive. Each one is its own library product:
 | --- | --- | --- |
 | Apple | `XcodeBuildKit` | `xcodebuild`, `xcode-select`, `-showdestinations` parser |
 | | `XcrunKit` | `xcrun`, `simctl`, `xcresulttool`, `xccov`, `agvtool` |
-| | `LLVMCovKit` | `xcrun llvm-cov` |
+| | `LLVMCovKit` | `llvm-cov`, through `xcrun` or directly |
 | | `XcodeMCPProtocol` | JSON-RPC and MCP message types and typed Xcode MCP tool calls; no process or transport; 51 tool schemas verified against an Xcode 27.3 `tools/list` capture, 11 UI-only tools unverified |
 | | `DeviceCtlKit` | `xcrun devicectl` (physical devices and, from Xcode 27, simulators): every `device`, `list`, `manage`, and `diagnose` command |
+| | `XcodeMCPKit` | `xcrun mcpbridge` (and `xcrun agent`), `xcrun mcp-server`, `xcrun lldb-mcp` |
 | | `IProxyKit` | `iproxy` (USB port forwarding to iOS devices) |
+| | `XCTraceKit` | `xcrun xctrace` (Instruments traces: record, export, show, triage) |
 | | `XcodeGenKit` / `TuistCLIKit` | `xcodegen`, `tuist` |
 | | `SwiftLintKit` | `swiftlint` |
+| | `XCStringsToolKit` | `xcrun xcstringstool` (string catalogs: compile, sync, extract, symbols) |
 | | `CocoaPodsKit` | `pod` (optionally `bundle exec pod`) |
 | | `CodesignKit` / `SecurityKit` | `codesign`, `security` (keychains) |
+| | `NotaryToolKit` / `StaplerKit` | `xcrun notarytool`, `xcrun stapler` (notarization and ticket stapling) |
+| | `XCSigningToolKit` | `xcrun xcsigningtool` (cloud signing) |
 | | `PlutilKit` / `FrameitKit` | `plutil`, `frameit` |
+| | `AltoolKit` | `xcrun altool` (App Store uploads, validation, build status) |
 | Android | `GradleKit` | Gradle tasks, flags, properties |
 | | `AdbKit` | `adb` |
 | | `EmulatorKit` / `AVDManagerKit` / `SDKManagerKit` | `emulator`, `avdmanager`, `sdkmanager` |
 | | `BundletoolKit` | `bundletool` |
 | | `AndroidCLIKit` | Google's `android` CLI |
+| | `ApkAnalyzerKit` | `apkanalyzer` (APK sizes, files, manifest, DEX, resources) |
+| | `ApkSignerKit` / `ZipalignKit` / `AAPT2Kit` | `apksigner`, `zipalign`, `aapt2 dump` |
 | Cross-platform | `FlutterKit` | `flutter` |
 | | `ReactNativeKit` | `react-native`, `expo` (via npx, yarn, pnpm, bunx, another runner, or directly) |
-| | `SwiftPMKit` | `swift` package build, test, coverage, format, and manifest inspection |
+| | `SwiftPMKit` | `swift build`, `test`, `run`, the `swift package` subcommands, and `swift format` |
 | | `BazelKit` | `bazel` / `bazelisk` |
 
 ## Install
 
-Use the latest patch release in the `0.1` series:
+Use the latest patch release in the `0.3` series. Before 1.0, a minor release may change the API.
 
+<!-- Package.swift excerpt: not compiled by the snippet tests -->
 ```swift
-.package(url: "https://github.com/ShipItSwifty/cli-wrappers.git", .upToNextMinor(from: "0.1.0")),
+.package(url: "https://github.com/ShipItSwifty/cli-wrappers.git", .upToNextMinor(from: "0.3.0")),
 ```
 
+<!-- Package.swift excerpt: not compiled by the snippet tests -->
 ```swift
 .target(name: "MyTool", dependencies: [
     .product(name: "XcrunKit", package: "cli-wrappers"),
@@ -62,11 +72,12 @@ import XcrunKit
 
 let shell = ShellContext()
 
-try await Simctl(context: shell).boot(device: "A1B2-…").run()
+let boot = try await Simctl(context: shell).boot(device: "A1B2-…").run()
 
 let summary = try await XCResultTool(context: shell)
     .testResultsSummary(path: "build/tests.xcresult")
     .run()
+print(summary.stdout)
 
 let command = Bazel(context: shell)
     .test(["//app:unit_tests"])
@@ -84,13 +95,15 @@ Every wrapper conforms to SwiftyShell's `RunnableCommandFamily`, so they all wor
 | --- | --- |
 | `command()` | Builds the `Command` (executable plus argv). Pure: launches nothing and touches no files. |
 | `run()` / `spawn()` | Executes the command and returns captured output, or starts it as a long-lived process. |
-| `settingStdoutDestination(_:)` / `settingStderrDestination(_:)` | Captures, discards, tees, or redirects a stream to a file. |
-| `updatingConfiguration(_:)` | Applies a timeout, environment variables, working directory, or output limit. |
-| `init(context:executablePath:)` | Selects the executable. Android tools also look under `ANDROID_HOME` / `ANDROID_SDK_ROOT` in the context's environment before falling back to `PATH`. Tools that ship inside Xcode take `init(context:launcher:)` instead: `xcrun <tool>` by default, or the tool's own executable with `.direct(path:)`. |
+| `stdout(_:)` / `stderr(_:)` | Captures, discards, tees, or redirects a stream to a file. |
+| `timeout(_:)`, `env(_:_:)`, `workingDirectory(_:)`, `outputLimit(_:)` | Per-command configuration, applied through `updatingConfiguration(_:)`. |
+| `custom(_:)` / `trailingArguments(_:)` | Selects an operation the wrapper does not model, or adds raw arguments after the selected one. |
+| `init(context:executablePath:)` | Selects the executable. Android tools also look under `ANDROID_HOME` / `ANDROID_SDK_ROOT` in the context's environment before falling back to `PATH`. Tools that ship inside Xcode take `init(context:launcher:)` instead: `xcrun <tool>` by default, or the tool's own executable with `.direct(path:)`. The React Native and Expo CLIs take `init(context:runner:)`, a package runner such as `npx` or the CLI's own executable. |
 
-Selecting an operation replaces the previous one. A wrapper builds the command and may include typed
-decoders for the tool's own structured output. It adds no retries, workflow defaults, error mapping,
-or logging: those belong to the caller.
+Options persist: they stay configured when an operation is selected, in either call order. Selecting
+an operation replaces the previous one together with its positionals and trailing arguments. A
+wrapper builds the command and may include typed decoders for the tool's own structured output. It
+adds no retries, workflow defaults, error mapping, or logging: those belong to the caller.
 
 An Android example, launching an activity with typed extras:
 
@@ -106,9 +119,9 @@ let launch = Adb(context: shell)
         ),
         wait: true
     )
-    .updatingConfiguration { $0.timeout(30) }
+    .timeout(.seconds(30))
 
-try await launch.run()
+let output = try await launch.run()
 ```
 
 ### Bounding output and long-running tools
@@ -118,7 +131,7 @@ the process to exit. For builds that print a lot (`xcodebuild`, Gradle, Bazel, F
 full log to a file and keep only a bounded tail:
 
 ```swift
-try await Gradle(context: shell)
+let output = try await Gradle(context: shell)
     .task(.assembleDebug)
     .stdout(.log(path: "build/gradle.log", append: false, tailBytes: 65_536))
     .run()
@@ -135,6 +148,7 @@ awaiting `run()` on them hangs.
 tool installed, on any platform:
 
 ```swift
+import SwiftyShell
 import Testing
 import XcrunKit
 

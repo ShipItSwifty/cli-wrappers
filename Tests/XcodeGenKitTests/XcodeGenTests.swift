@@ -34,6 +34,8 @@ struct XcodeGenTests {
             ({ @Sendable in $0.cache() }, ["cache"]),
             ({ @Sendable in $0.cache(cachePath: "/tmp/cache") }, ["cache", "--cache-path", "/tmp/cache"]),
             ({ @Sendable in $0.version() }, ["version"]),
+            ({ @Sendable in $0.help() }, ["help"]),
+            ({ @Sendable in $0.help("generate") }, ["help", "generate"]),
             ({ @Sendable in $0.custom(["help", "dump"]) }, ["help", "dump"]),
             ({ @Sendable in $0.custom([]) }, []),
         ] as [(@Sendable (XcodeGen) -> XcodeGen, [String])]
@@ -70,10 +72,12 @@ struct XcodeGenTests {
         #expect(configured.command().arguments == ["--spec", "project.yml", "--quiet"])
     }
 
-    @Test("Spec options never reach version")
+    @Test("Spec options never reach version or help")
     func versionTakesNoOptions() {
         let configured = Self.xcodegen().spec("project.yml").projectRoot("/work").quiet().noEnv()
         #expect(configured.version().command().arguments == ["version"])
+        #expect(configured.help("dump").command().arguments == ["help", "dump"])
+        #expect(configured.help().trailingArguments(["--help"]).command().arguments == ["help", "--help"])
         #expect(
             configured.version().generate().command().arguments == [
                 "generate", "--spec", "project.yml", "--project-root", "/work", "--quiet", "--no-env",
@@ -105,6 +109,7 @@ struct XcodeGenTests {
         #expect(Self.xcodegen().dump(type: .summary).cache().command().arguments == ["cache"])
         #expect(Self.xcodegen().custom(["help", "dump"]).generate().command().arguments == ["generate"])
         #expect(Self.xcodegen().generate().trailingArguments(["--raw"]).cache().command().arguments == ["cache"])
+        #expect(Self.xcodegen().help("generate").help().command().arguments == ["help"])
     }
 
     @Test("Trailing arguments follow every option and a second call replaces the first")

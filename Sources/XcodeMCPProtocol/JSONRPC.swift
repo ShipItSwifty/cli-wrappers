@@ -168,9 +168,9 @@ public struct JSONRPCError: Error, Sendable, Hashable, Codable {
 /// // {"id":1,"jsonrpc":"2.0","method":"ping"}\n
 ///
 /// switch try JSONRPCMessage.decode(line: received) {
-/// case .result(let id, let value): …
-/// case .error(let id, let error): …
-/// case .request, .notification: …
+/// case .result(let id, let value): print(id, value)
+/// case .error(let id, let error): print(id as Any, error)
+/// case .request, .notification: break
 /// }
 /// ```
 public enum JSONRPCMessage: Sendable, Hashable, Codable {

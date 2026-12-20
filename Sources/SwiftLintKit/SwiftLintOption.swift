@@ -1,4 +1,8 @@
-/// A typed `swiftlint lint` option and its raw arguments.
+/// A typed option shared by `swiftlint lint` and `swiftlint analyze`, and its raw arguments.
+///
+/// Options only one of the two subcommands takes are parameters of
+/// ``SwiftLint/lint(_:useStdin:cachePath:noCache:enableAllRules:disableSourceKit:silenceDeprecationWarnings:)``
+/// and ``SwiftLint/analyze(_:compilerLogPath:compileCommands:)``.
 public struct SwiftLintOption: Sendable, Equatable, Hashable {
     /// The arguments this option renders.
     public let arguments: [String]
@@ -13,17 +17,55 @@ public struct SwiftLintOption: Sendable, Equatable, Hashable {
         Self("--config", path)
     }
 
-    /// `--strict`: upgrade warnings to serious violations, so they fail the run.
+    /// **Mutating**: `--fix [--format]`: correct violations where possible, rewriting the files.
+    ///
+    /// - Parameter format: Also reformat the files the way Xcode does, through SourceKit
+    ///   (`--format`), which SwiftLint applies only together with `--fix`.
+    public static func fix(format: Bool = false) -> Self {
+        format ? Self("--fix", "--format") : Self("--fix")
+    }
+
+    /// `--strict`: upgrade warnings to serious violations, so they fail the run. SwiftLint rejects
+    /// it together with ``lenient``.
     public static let strict = Self("--strict")
 
-    /// `--lenient`: downgrade serious violations to warnings.
+    /// `--lenient`: downgrade serious violations to warnings. SwiftLint rejects it together with
+    /// ``strict``.
     public static let lenient = Self("--lenient")
 
     /// `--quiet`: print only violations, without status logs.
     public static let quiet = Self("--quiet")
 
-    /// `--no-cache`: ignore the lint cache.
-    public static let noCache = Self("--no-cache")
+    /// `--use-alternative-excluding`: use another algorithm to apply the configuration's
+    /// `excluded` paths, which may be faster.
+    public static let useAlternativeExcluding = Self("--use-alternative-excluding")
+
+    /// `--benchmark`: save timings to `benchmark_files.txt` and `benchmark_rules.txt` in the
+    /// working directory.
+    public static let benchmark = Self("--benchmark")
+
+    /// `--baseline <path>`: filter out the violations recorded in this baseline file.
+    public static func baseline(_ path: String) -> Self {
+        Self("--baseline", path)
+    }
+
+    /// `--write-baseline <path>`: save the detected violations to this file as a new baseline.
+    public static func writeBaseline(_ path: String) -> Self {
+        Self("--write-baseline", path)
+    }
+
+    /// `--progress`: show a live progress bar instead of a line per file.
+    public static let progress = Self("--progress")
+
+    /// `--check-for-updates`: after the run, check whether a later SwiftLint is available, which
+    /// needs network access.
+    public static let checkForUpdates = Self("--check-for-updates")
+
+    /// `--only-rule <rule>`: run only this rule, ignoring `only_rules`, `opt_in_rules`, and
+    /// `disabled_rules`. Add it several times to run several rules.
+    public static func onlyRule(_ ruleID: String) -> Self {
+        Self("--only-rule", ruleID)
+    }
 
     /// `--force-exclude`: exclude files in the configuration's `excluded` even when passed as paths or
     /// script input files.
@@ -56,7 +98,20 @@ public struct SwiftLintOption: Sendable, Equatable, Hashable {
     }
 }
 
-/// A report format accepted by `swiftlint lint --reporter`.
+/// Selects enabled or disabled rules, as `swiftlint rules` and `swiftlint generate-docs` take with
+/// their mutually exclusive `--enabled` and `--disabled` flags.
+public enum SwiftLintRuleEnablement: String, Sendable, Equatable, Hashable, CaseIterable {
+    /// `--enabled`: only enabled rules.
+    case enabled
+    /// `--disabled`: only disabled rules.
+    case disabled
+
+    /// The arguments this value renders.
+    public var arguments: [String] { ["--\(rawValue)"] }
+}
+
+/// A report format accepted by `--reporter` of `swiftlint lint`, `swiftlint analyze`, and
+/// `swiftlint baseline`.
 ///
 /// The set grows with SwiftLint releases, so this is open: the static members are the reporters
 /// `swiftlint reporters` lists, and ``init(_:)`` takes any other identifier.

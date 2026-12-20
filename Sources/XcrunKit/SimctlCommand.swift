@@ -29,22 +29,30 @@ public struct SimctlCommand: Sendable, Equatable, Hashable {
         Self(arguments: ["help"] + (subcommand.map { [$0] } ?? []))
     }
 
-    /// `list [--json] [-v] [target] [search term]`.
+    /// `list [--json] [--json-fd=<fd> | --json-output=<path>] [-e] [-v] [target] [search term]`.
     ///
     /// - Parameters:
     ///   - target: Limits the list to devices, device types, runtimes, or pairs.
     ///   - searchTerm: A case-insensitive filter on each item's description, or `available`. simctl
     ///     only applies it together with a `target`.
     ///   - json: Pass `--json` for machine-readable output.
+    ///   - jsonOutput: Writes the JSON to a file descriptor or a file instead of stdout. simctl
+    ///     ignores these flags without `--json`, so setting one passes `--json` as well.
+    ///   - noEscapeSlashes: Pass `-e` to write `/` in JSON strings without a backslash escape. Only
+    ///     JSON output is affected.
     ///   - verbose: Pass `-v` for more verbose output.
     public static func list(
         _ target: SimctlListTarget? = nil,
         searchTerm: String? = nil,
         json: Bool = false,
+        jsonOutput: SimctlJSONDestination? = nil,
+        noEscapeSlashes: Bool = false,
         verbose: Bool = false
     ) -> Self {
         var args = ArgumentList(["list"])
-        args.flag("--json", json)
+        args.flag("--json", json || jsonOutput != nil)
+        args.append(contentsOf: jsonOutput?.arguments ?? [])
+        args.flag("-e", noEscapeSlashes)
         args.flag("-v", verbose)
         if let target {
             args.append(target.rawValue)
@@ -65,8 +73,11 @@ public struct SimctlCommand: Sendable, Equatable, Hashable {
 
     /// **Mutating**: `clone <device> <new name> [<destination device set>]`.
     ///
-    /// - Parameter destinationDeviceSet: The device set path to create the clone in; `nil` uses the
-    ///   source device's set.
+    /// - Parameters:
+    ///   - device: The device to clone: a device UDID, a device name, or `booted`.
+    ///   - name: The new device's name.
+    ///   - destinationDeviceSet: The device set path to create the clone in; `nil` uses the
+    ///     source device's set.
     public static func clone(device: String, to name: String, destinationDeviceSet: String? = nil) -> Self {
         Self(arguments: ["clone", device, name] + (destinationDeviceSet.map { [$0] } ?? []))
     }
@@ -80,6 +91,7 @@ public struct SimctlCommand: Sendable, Equatable, Hashable {
     /// [--checked-allocations]`.
     ///
     /// - Parameters:
+    ///   - device: A device UDID, a device name, or `booted`.
     ///   - arch: The architecture to boot the simulator as.
     ///   - disabledJobs: launchd jobs to disable, one `--disabledJob` each.
     ///   - enabledJobs: launchd jobs to enable that would normally be disabled, one `--enabledJob` each.
@@ -104,8 +116,10 @@ public struct SimctlCommand: Sendable, Equatable, Hashable {
 
     /// **Mutating**: `reboot <device>`: shuts the device down and boots it again. Xcode 27 or later.
     ///
-    /// - Parameter environment: Variables for the rebooted device's environment, set as
-    ///   `SIMCTL_CHILD_<name>` on the command.
+    /// - Parameters:
+    ///   - device: A device UDID, a device name, or `booted`.
+    ///   - environment: Variables for the rebooted device's environment, set as
+    ///     `SIMCTL_CHILD_<name>` on the command.
     public static func reboot(device: String, environment: [String: String] = [:]) -> Self {
         Self(arguments: ["reboot", device], childEnvironment: environment)
     }
@@ -113,6 +127,7 @@ public struct SimctlCommand: Sendable, Equatable, Hashable {
     /// `bootstatus <device> [-b] [-c] [-d]`: prints boot status until the device finishes booting.
     ///
     /// - Parameters:
+    ///   - device: A device UDID, a device name, or `booted`.
     ///   - boot: Pass `-b` to boot the device if it is not already booted, which mutates it.
     ///   - continuous: Pass `-c` to keep monitoring through boot and shutdown cycles. The command then
     ///     never ends on its own.
@@ -181,6 +196,8 @@ public struct SimctlCommand: Sendable, Equatable, Hashable {
     /// **Mutating**: `launch [options] <device> <bundle id> [arguments...]`.
     ///
     /// - Parameters:
+    ///   - device: A device UDID, a device name, or `booted`.
+    ///   - bundleID: The app's bundle identifier.
     ///   - arguments: Arguments passed to the app, after the bundle identifier.
     ///   - environment: Variables for the launched app. simctl only forwards variables carrying the
     ///     `SIMCTL_CHILD_` prefix, so each `name` is set as `SIMCTL_CHILD_<name>` on the command.
@@ -222,6 +239,7 @@ public struct SimctlCommand: Sendable, Equatable, Hashable {
     /// device. Whether it mutates the device depends on the executable.
     ///
     /// - Parameters:
+    ///   - device: A device UDID, a device name, or `booted`.
     ///   - executable: A name searched in the device's `PATH`, or a path.
     ///   - arguments: Arguments passed to the executable.
     ///   - environment: Variables for the spawned process, set as `SIMCTL_CHILD_<name>` on the
@@ -306,8 +324,9 @@ public struct SimctlCommand: Sendable, Equatable, Hashable {
         return Self(arguments: args.arguments)
     }
 
-    /// `io <device> <operation>`: screenshots, video recording, and IO port inspection. Recording
-    /// and saving a screenshot write a host file.
+    /// `io <device> <operation>`: screenshots, video recording, IO port inspection, and screen
+    /// configuration. Recording and saving a screenshot write a host file;
+    /// ``SimctlIOOperation/screenConfig(_:display:)`` is **Mutating**.
     public static func io(device: String, _ operation: SimctlIOOperation) -> Self {
         Self(arguments: ["io", device] + operation.arguments)
     }
@@ -315,6 +334,7 @@ public struct SimctlCommand: Sendable, Equatable, Hashable {
     /// **Mutating**: `push <device> [bundle id] <path>`: sends a simulated push notification.
     ///
     /// - Parameters:
+    ///   - device: A device UDID, a device name, or `booted`.
     ///   - bundleID: The target app. May be `nil` when the payload has a `Simulator Target Bundle` key.
     ///   - path: A JSON payload file, or `-` to read it from stdin.
     public static func push(device: String, bundleID: String? = nil, path: String) -> Self {
@@ -330,7 +350,11 @@ public struct SimctlCommand: Sendable, Equatable, Hashable {
 
     /// **Mutating**: `privacy <device> <action> <service> [bundle id]`.
     ///
-    /// - Parameter bundleID: Required by simctl for `grant` and `revoke`; optional for `reset`.
+    /// - Parameters:
+    ///   - device: A device UDID, a device name, or `booted`.
+    ///   - action: Whether to grant, revoke, or reset the permission.
+    ///   - service: The protected service.
+    ///   - bundleID: Required by simctl for `grant` and `revoke`; optional for `reset`.
     public static func privacy(
         device: String,
         action: SimctlPrivacyAction,
@@ -368,7 +392,9 @@ public struct SimctlCommand: Sendable, Equatable, Hashable {
     /// **Mutating**: `logverbose [<device>] enable|disable`: turns verbose logging on or off. The
     /// device may need a reboot before the change takes effect.
     ///
-    /// - Parameter device: The device; `nil` affects every booted device.
+    /// - Parameters:
+    ///   - device: The device; `nil` affects every booted device.
+    ///   - enabled: `enable` when `true`, `disable` when `false`.
     public static func logVerbose(device: String? = nil, enabled: Bool) -> Self {
         Self(arguments: ["logverbose"] + (device.map { [$0] } ?? []) + [enabled ? "enable" : "disable"])
     }
@@ -378,6 +404,12 @@ public struct SimctlCommand: Sendable, Equatable, Hashable {
     /// `runtime <operation>`. **Mutating** for every operation but the two lists and `verify`.
     public static func runtime(_ operation: SimctlRuntimeOperation) -> Self {
         Self(arguments: ["runtime"] + operation.arguments)
+    }
+
+    /// **Mutating**: `personalization <action>`: manages the personalization manifests of
+    /// simulator runtimes, which is host-wide state.
+    public static func personalization(_ action: SimctlPersonalizationAction) -> Self {
+        Self(arguments: ["personalization"] + action.arguments)
     }
 
     /// `diagnose [options]`: collects diagnostic information and logs into an archive.
@@ -392,6 +424,8 @@ public struct SimctlCommand: Sendable, Equatable, Hashable {
     ///   - noArchive: Pass `--no-archive` to leave the collected files uncompressed.
     ///   - allLogs: Pass `--all-logs` to include logs of devices that are not booted. simctl then
     ///     ignores `devices`.
+    ///   - dataContainer: Pass `--data-container` to include the booted devices' data directories.
+    ///     The archive can then hold private information and app data containers, and grows larger.
     ///   - revealInFinder: Pass `false` for `-b`, which stops simctl from opening the archive in a
     ///     Finder window. simctl opens it by default.
     public static func diagnose(
@@ -401,6 +435,7 @@ public struct SimctlCommand: Sendable, Equatable, Hashable {
         noTimeout: Bool = false,
         noArchive: Bool = false,
         allLogs: Bool = false,
+        dataContainer: Bool = false,
         revealInFinder: Bool = true
     ) -> Self {
         var args = ArgumentList(["diagnose"])
@@ -410,6 +445,7 @@ public struct SimctlCommand: Sendable, Equatable, Hashable {
         args.equalsOption("--output", output)
         args.flag("--no-archive", noArchive)
         args.flag("--all-logs", allLogs)
+        args.flag("--data-container", dataContainer)
         args.append(contentsOf: devices.map { "--udid=\($0)" })
         return Self(arguments: args.arguments)
     }
