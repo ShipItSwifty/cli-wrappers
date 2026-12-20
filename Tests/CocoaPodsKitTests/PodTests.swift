@@ -62,10 +62,10 @@ struct PodTests {
                 ["outdated", "--no-repo-update", "--ignore-prerelease"]
             ),
             ({ @Sendable in $0.deintegrate() }, ["deintegrate"]),
-            ({ @Sendable in $0.deintegrate(xcodeproj: "Example App.xcodeproj") }, ["deintegrate", "Example App.xcodeproj"]),
+            ({ @Sendable in $0.deintegrate("Example App.xcodeproj") }, ["deintegrate", "Example App.xcodeproj"]),
             ({ @Sendable in $0.initialize() }, ["init"]),
-            ({ @Sendable in $0.initialize(xcodeproj: "Example.xcodeproj") }, ["init", "Example.xcodeproj"]),
-            ({ @Sendable in $0.env() }, ["env"]),
+            ({ @Sendable in $0.initialize(path: "Example.xcodeproj") }, ["init", "Example.xcodeproj"]),
+            ({ @Sendable in $0.environmentReport() }, ["env"]),
             ({ @Sendable in $0.list() }, ["list"]),
             ({ @Sendable in $0.list(update: true, stats: true) }, ["list", "--update", "--stats"]),
             ({ @Sendable in $0.search("network") }, ["search", "network"]),
@@ -121,7 +121,7 @@ struct PodTests {
     @Test("Silent does not reach the subcommands that always print")
     func silentPerOperation() {
         let configured = Self.pod().silent().allowRoot()
-        #expect(configured.env().command().arguments == ["env", "--allow-root"])
+        #expect(configured.environmentReport().command().arguments == ["env", "--allow-root"])
         #expect(configured.search("network").command().arguments == ["search", "network", "--allow-root"])
         #expect(configured.pluginsList().command().arguments == ["plugins", "list", "--allow-root"])
         #expect(configured.pluginsInstalled().command().arguments == ["plugins", "installed", "--allow-root"])

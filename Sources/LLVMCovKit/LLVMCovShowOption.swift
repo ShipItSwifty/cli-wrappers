@@ -3,7 +3,7 @@ internal import WrapperSupport
 
 /// A typed `llvm-cov show` view option and its raw arguments.
 ///
-/// Pass these to ``LLVMCov/show(binary:instrumentProfile:sources:format:outputDir:options:)``;
+/// Pass these to ``LLVMCov/show(binary:profile:sources:format:outputDir:options:)``;
 /// they belong to that one call and are dropped when another subcommand is selected. A boolean
 /// option whose `llvm-cov` default is `true` takes the value to set and renders `-name=true` or
 /// `-name=false`; one that defaults to `false` is a static constant that renders `-name`.

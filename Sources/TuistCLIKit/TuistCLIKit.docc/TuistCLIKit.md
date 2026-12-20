@@ -4,11 +4,19 @@ Typed argv builders for the `tuist` CLI, which generates Xcode projects from Swi
 
 ## Overview
 
-``Tuist`` models `install`, `generate`, `build`, `test`, `clean`, `graph`, and `version`. Its
-options (``Tuist/path(_:)``, ``Tuist/configuration(_:)``, ``Tuist/platform(_:)``,
-``Tuist/device(_:)``, ``Tuist/os(_:)``, ``Tuist/verbose(_:)``) stay configured when another
-subcommand is selected, and each renders only for the subcommands that accept it: `--device`
-reaches `build` and `test`, never `generate`.
+``Tuist`` models the project subcommands: `install`, `generate`, `edit`, `dump`, `graph`, `clean`,
+`build`, `test`, `run`, and `version`; the caching and selective testing ones, `cache warm`,
+`hash cache`, and `hash selective-testing`; `setup` and `teardown` for insights and
+`registry setup`; the `xcodebuild` wrappers `build`, `build-for-testing`, `test`,
+`test-without-building`, and `archive`; `inspect build`, `inspect test`, `inspect bundle`, and
+`inspect dependencies`; `share`; `init`, `scaffold`, and `scaffold list`; the `migration`
+subcommands; and the `plugin` subcommands. Account, organization, project, token, runner, sandbox,
+and dashboard commands go through ``Tuist/custom(_:)``.
+
+Its options (``Tuist/path(_:)``, ``Tuist/configuration(_:)``, ``Tuist/platform(_:)``,
+``Tuist/device(_:)``, ``Tuist/os(_:)``, ``Tuist/verbose(_:)``, ``Tuist/quiet(_:)``) stay
+configured when another subcommand is selected, and each renders only for the subcommands that
+accept it: `--device` reaches `build`, `test`, and `run`, never `generate`.
 
 ```swift
 let tuist = Tuist(context: shell).path("ExampleApp")
@@ -16,6 +24,10 @@ let tuist = Tuist(context: shell).path("ExampleApp")
 let generate = try await tuist.generate(open: false).run()
 let test = try await tuist.platform(.iOS).device("iPhone 16").test(scheme: "ExampleApp").run()
 ```
+
+`test`, `build`, and `generate` render their `run` subcommand (`tuist test run …`), so a scheme or
+focus target named like another subcommand of the group, such as `list` or `xcode`, stays a scheme
+or target. This needs Tuist 4.136 or later.
 
 `generate(open:)` passes `--open` or `--no-open` only when asked: `nil` keeps Tuist's default,
 which opens Xcode outside CI. ``TuistCleanCategory`` is open, because the set of cache categories
@@ -27,8 +39,34 @@ grows with Tuist releases.
 
 - ``Tuist``
 
-### Values
+### Project values
 
 - ``TuistPlatform``
+- ``TuistManifest``
 - ``TuistGraphFormat``
+- ``TuistGraphLayoutAlgorithm``
 - ``TuistCleanCategory``
+- ``TuistInitBuildSystem``
+- ``TuistPluginConfiguration``
+
+### Caching
+
+- ``TuistCacheProfile``
+- ``TuistCacheDestination``
+
+### Testing
+
+- ``TuistTestOptions``
+- ``TuistTestKind``
+- ``TuistTestPhase``
+- ``TuistTestProcessingMode``
+- ``TuistStressNewTestsMode``
+- ``TuistShard``
+- ``TuistShardPlan``
+- ``TuistShardGranularity``
+
+### Insights and inspection
+
+- ``TuistSetupComponent``
+- ``TuistDependencyInspection``
+- ``TuistDependencyInspectionOutput``

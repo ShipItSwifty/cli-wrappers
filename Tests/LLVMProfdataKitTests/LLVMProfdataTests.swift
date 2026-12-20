@@ -13,7 +13,7 @@ struct LLVMProfdataTests {
     @Test(
         "Every operation emits its full argv behind xcrun llvm-profdata",
         arguments: [
-            ({ @Sendable in $0.merge(["a.profraw"], output: "c.profdata") }, ["merge", "--output=c.profdata", "a.profraw"]),
+            ({ @Sendable in $0.merge(["a.profraw"], output: "c.profdata") }, ["merge", "--output=c.profdata", "--", "a.profraw"]),
             (
                 { @Sendable in
                     $0.merge(
@@ -24,17 +24,17 @@ struct LLVMProfdataTests {
                 },
                 [
                     "merge", "--sparse", "--failure-mode=any", "--num-threads=4", "--weighted-input=3,w.profraw", "--output=c.profdata",
-                    "a.profraw", "b.profraw",
+                    "--", "a.profraw", "b.profraw",
                 ]
             ),
             (
                 { @Sendable in $0.merge([], output: "c.profdata", options: [.inputFiles("inputs.txt")]) },
                 ["merge", "--input-files=inputs.txt", "--output=c.profdata"]
             ),
-            ({ @Sendable in $0.show("c.profdata") }, ["show", "c.profdata"]),
+            ({ @Sendable in $0.show("c.profdata") }, ["show", "--", "c.profdata"]),
             (
                 { @Sendable in $0.show("c.profdata", options: [.allFunctions, .counts, .showFormat(.json), .output("out.json")]) },
-                ["show", "--all-functions", "--counts", "--show-format=json", "--output=out.json", "c.profdata"]
+                ["show", "--all-functions", "--counts", "--show-format=json", "--output=out.json", "--", "c.profdata"]
             ),
         ] as [(@Sendable (LLVMProfdata) -> LLVMProfdata, [String])]
     )
@@ -50,7 +50,7 @@ struct LLVMProfdataTests {
             .show("c.profdata")
             .command()
         #expect(command.executableName == "/usr/bin/llvm-profdata")
-        #expect(command.arguments == ["show", "c.profdata"])
+        #expect(command.arguments == ["show", "--", "c.profdata"])
     }
 
     @Test(
@@ -110,17 +110,17 @@ struct LLVMProfdataTests {
     func optionOrder() {
         #expect(
             Self.profdata().show("c.profdata", options: [.function("b"), .counts, .function("a")]).command().arguments == [
-                "llvm-profdata", "show", "--function=b", "--counts", "--function=a", "c.profdata",
+                "llvm-profdata", "show", "--function=b", "--counts", "--function=a", "--", "c.profdata",
             ])
     }
 
     @Test("Selecting another operation drops the previous one and its trailing arguments")
     func operationReplacement() {
         let merged = Self.profdata().merge(["a.profraw"], output: "c.profdata").trailingArguments(["--x"])
-        #expect(merged.show("c.profdata").command().arguments == ["llvm-profdata", "show", "c.profdata"])
+        #expect(merged.show("c.profdata").command().arguments == ["llvm-profdata", "show", "--", "c.profdata"])
     }
 
-    @Test("custom and trailingArguments are the escape hatches")
+    @Test("custom and trailingArguments are the escape hatches; trailing arguments precede the inputs' --")
     func escapeHatches() {
         #expect(
             Self.profdata().custom(["overlap", "a.profdata", "b.profdata"]).command().arguments == [
@@ -128,18 +128,22 @@ struct LLVMProfdataTests {
             ])
         #expect(Self.profdata().custom([]).command().arguments == ["llvm-profdata"])
         let show = Self.profdata().show("c.profdata")
-        #expect(show.trailingArguments(["--ic-targets"]).command().arguments == ["llvm-profdata", "show", "c.profdata", "--ic-targets"])
         #expect(
-            show.trailingArguments(["-a"]).trailingArguments(["-b"]).command().arguments == ["llvm-profdata", "show", "c.profdata", "-b"])
-        #expect(show.trailingArguments(["-a"]).trailingArguments([]).command().arguments == ["llvm-profdata", "show", "c.profdata"])
+            show.trailingArguments(["--ic-targets"]).command().arguments == ["llvm-profdata", "show", "--ic-targets", "--", "c.profdata"])
+        #expect(
+            show.trailingArguments(["-a"]).trailingArguments(["-b"]).command().arguments == [
+                "llvm-profdata", "show", "-b", "--", "c.profdata",
+            ])
+        #expect(show.trailingArguments(["-a"]).trailingArguments([]).command().arguments == ["llvm-profdata", "show", "--", "c.profdata"])
     }
 
-    @Test("Paths with spaces or a leading dash stay single arguments")
+    @Test("Paths with spaces or a leading dash follow the -- that llvm-profdata needs before them")
     func awkwardValues() {
         #expect(
             Self.profdata().merge(["-a.profraw", "My Run.profraw"], output: "My Coverage.profdata").command().arguments == [
-                "llvm-profdata", "merge", "--output=My Coverage.profdata", "-a.profraw", "My Run.profraw",
+                "llvm-profdata", "merge", "--output=My Coverage.profdata", "--", "-a.profraw", "My Run.profraw",
             ])
+        #expect(Self.profdata().show("-c.profdata").command().arguments == ["llvm-profdata", "show", "--", "-c.profdata"])
     }
 
     @Test("Raw values match llvm-profdata help")

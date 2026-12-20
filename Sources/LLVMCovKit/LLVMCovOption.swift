@@ -38,10 +38,6 @@ public struct LLVMCovOption: Sendable, Equatable, Hashable {
         Self("-arch=\(value)")
     }
 
-    /// `-empty-profile`: reads no profile and reports every region as not executed, a baseline
-    /// for code no test ran. Use it instead of `instrumentProfile:`.
-    public static let emptyProfile = Self("-empty-profile")
-
     /// `-compilation-dir=<path>`: the base directory for relative paths in the coverage mapping.
     public static func compilationDir(_ path: String) -> Self {
         Self("-compilation-dir=\(path)")
@@ -127,17 +123,13 @@ public struct LLVMCovOption: Sendable, Equatable, Hashable {
         Self("-show-branch-summary=\(enabled)")
     }
 
-    /// `-show-instantiation-summary=true|false`: the template instantiation columns of a summary
-    /// table; `llvm-cov` hides them by default.
-    public static func showInstantiationSummary(_ enabled: Bool) -> Self {
-        Self("-show-instantiation-summary=\(enabled)")
-    }
+    /// `-show-instantiation-summary`: adds the template instantiation columns to a summary table,
+    /// which `llvm-cov` leaves out by default.
+    public static let showInstantiationSummary = Self("-show-instantiation-summary")
 
-    /// `-show-mcdc-summary=true|false`: the MC/DC columns of a summary table; `llvm-cov` hides them
+    /// `-show-mcdc-summary`: adds the MC/DC columns to a summary table, which `llvm-cov` leaves out
     /// by default.
-    public static func showMCDCSummary(_ enabled: Bool) -> Self {
-        Self("-show-mcdc-summary=\(enabled)")
-    }
+    public static let showMCDCSummary = Self("-show-mcdc-summary")
 
     // MARK: - Output
 

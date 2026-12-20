@@ -907,9 +907,9 @@ public struct BazelModSubcommand: Sendable, Equatable, Hashable {
     public static let showRepo = Self("show_repo")
     /// `show_extension`.
     public static let showExtension = Self("show_extension")
-    /// `show_toolchains`.
+    /// `show_toolchains`. Bazel 9.4 and later; no Bazel 8 release has it.
     public static let showToolchains = Self("show_toolchains")
-    /// `show_execution_platforms`.
+    /// `show_execution_platforms`. Bazel 9.4 and later; no Bazel 8 release has it.
     public static let showExecutionPlatforms = Self("show_execution_platforms")
     /// `dump_repo_mapping`.
     public static let dumpRepoMapping = Self("dump_repo_mapping")
