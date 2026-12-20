@@ -99,6 +99,8 @@ with a timeout, or spawn it and tear it down.
 - ``XCResultLogType``
 - ``XCResultObjectFormat``
 - ``XCResultExport``
+- ``XCResultComparisonCategory``
+- ``XCResultSchemaCommand``
 - ``Xccov``
 - ``XccovReportScope``
 - ``XccovArchiveScope``
