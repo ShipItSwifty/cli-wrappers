@@ -57,12 +57,17 @@ public struct Simctl: RunnableCommandFamily {
     // MARK: - Options
 
     /// `--set <path>`: the device set to use instead of the default one; `nil` removes it.
+    ///
+    /// The path renders as a separate argument, which simctl reads as the value even when it starts
+    /// with a dash; simctl rejects the `--set=<path>` form.
     public func deviceSet(_ path: String?) -> Self {
         modified(self) { $0.deviceSetPath = path }
     }
 
     /// `--profiles <path>`: the directory to load device type and runtime profiles from; `nil`
     /// removes it.
+    ///
+    /// Like ``deviceSet(_:)``, the path renders as a separate argument, the only form simctl accepts.
     public func profiles(_ path: String?) -> Self {
         modified(self) { $0.profilesPath = path }
     }

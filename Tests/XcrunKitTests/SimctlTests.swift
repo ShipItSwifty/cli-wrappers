@@ -287,6 +287,14 @@ struct SimctlTests {
         #expect(Self.argv(Self.simctl().deviceSet("/My Sets/-a").list()) == ["simctl", "--set", "/My Sets/-a", "list"])
     }
 
+    @Test("A device set or profiles path that starts with a dash stays a separate value, the only form simctl accepts")
+    func dashLeadingGlobalOptionValues() {
+        #expect(
+            Self.argv(Self.simctl().deviceSet("-sets").profiles("-profiles").list()) == [
+                "simctl", "--set", "-sets", "--profiles", "-profiles", "list",
+            ])
+    }
+
     @Test("command(_:) selects the same argv as the method of the same name")
     func typedCommands() {
         #expect(Self.argv(Self.simctl().command(.boot(device: "U"))) == Self.argv(Self.simctl().boot(device: "U")))
