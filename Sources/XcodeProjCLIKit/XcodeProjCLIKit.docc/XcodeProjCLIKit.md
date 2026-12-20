@@ -22,9 +22,12 @@ most one folder mode, ``XcodeProjProductLink`` passes `--product` and `--target`
 let set = XcodeProjCLI(context: shell)
     .project("/tmp/ExampleApp/ExampleApp.xcodeproj")
     .settingSet("OTHER_LDFLAGS", value: .list(["-ObjC", "-lz"]), target: "ExampleApp")
-// set.command().arguments == ["xcodeproj", "setting", "set-multi",
-//     "--project", "/tmp/ExampleApp/ExampleApp.xcodeproj", "--target", "ExampleApp",
-//     "OTHER_LDFLAGS", "--", "-ObjC", "-lz"]
+```
+
+This produces the following command.
+
+```text
+xcrun xcodeproj setting set-multi --project /tmp/ExampleApp/ExampleApp.xcodeproj --target ExampleApp OTHER_LDFLAGS -- -ObjC -lz
 ```
 
 `xcodeproj` prints human-readable text only, so the wrapper decodes none of its output. Operations

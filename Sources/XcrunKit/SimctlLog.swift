@@ -286,7 +286,9 @@ public struct SimctlLogResult: Sendable, Equatable {
 extension SimctlCommand {
     /// `spawn <device> log show [options]`: reads the simulator's unified log.
     ///
-    /// - Parameter options: `log show` options; none reads the default-level events the tool chooses.
+    /// - Parameters:
+    ///   - device: A device UDID, a device name, or `booted`.
+    ///   - options: `log show` options; none reads the default-level events the tool chooses.
     public static func logShow(device: String, options: SimctlLogShowOptions = SimctlLogShowOptions()) -> Self {
         spawnProcess(device: device, executable: "log", arguments: ["show"] + options.arguments)
     }

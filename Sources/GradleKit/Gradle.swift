@@ -8,10 +8,11 @@ internal import WrapperSupport
 /// user home, and can publish artifacts or install onto devices, depending on the task selected.
 ///
 /// The command renders global ``GradleFlag``s first, then the JVM-args system property and `-P`
-/// ``GradleProperty`` values, then the tasks, each followed by its own task options. Flags,
-/// properties, ``jvmArgs(_:)``, and ``projectDir(_:)`` persist when the tasks change. ``task(_:)``
-/// and ``tasks(_:)`` append; ``version()``, ``status()``, ``stop()``, and ``custom(_:)`` replace the
-/// tasks.
+/// ``GradleProperty`` values, then `--` when ``endOfBuiltInOptions(_:)`` is set, then the tasks,
+/// each followed by its own task options. Flags, properties, ``jvmArgs(_:)``,
+/// ``endOfBuiltInOptions(_:)``, and ``projectDir(_:)`` persist when the tasks change. ``task(_:)``
+/// and ``tasks(_:)`` append; ``help()``, ``version()``, ``status()``, ``stop()``, ``foreground()``,
+/// and ``custom(_:)`` replace the tasks.
 ///
 /// ## Executable
 /// 1. Any `executablePath` other than the bare default `gradlew` is used unchanged.
@@ -56,6 +57,7 @@ public struct Gradle: RunnableCommandFamily {
     private var flagList: [GradleFlag] = []
     private var projectDirectory: String?
     private var jvmArguments: String?
+    private var separatesBuiltInOptions = false
     private let executablePath: String
     private let fileExists: @Sendable (String) -> Bool
 
@@ -132,6 +134,15 @@ public struct Gradle: RunnableCommandFamily {
         modified(self) { $0.jvmArguments = args }
     }
 
+    /// `--` before the tasks: Gradle reads every later argument as a task or a task option, so a
+    /// task option that shares its name with a built-in option (`--profile`) reaches the task.
+    ///
+    /// Rendered only when tasks are selected with ``task(_:)`` or ``tasks(_:)``; ``help()``,
+    /// ``version()``, ``status()``, ``stop()``, ``foreground()``, and ``custom(_:)`` never get it.
+    public func endOfBuiltInOptions(_ enabled: Bool = true) -> Self {
+        modified(self) { $0.separatesBuiltInOptions = enabled }
+    }
+
     /// Sets the Gradle project directory; `nil` removes it.
     ///
     /// Gradle finds its build from the working directory, so the command runs with this directory
@@ -144,13 +155,14 @@ public struct Gradle: RunnableCommandFamily {
     // MARK: - Tasks and operations
 
     /// Appends a task (e.g. `.assembleRelease`), with any task options after it. Replaces an
-    /// operation selected with ``version()``, ``status()``, ``stop()``, or ``custom(_:)``.
+    /// operation selected with ``help()``, ``version()``, ``status()``, ``stop()``,
+    /// ``foreground()``, or ``custom(_:)``.
     public func task(_ task: GradleTask) -> Self {
         tasks([task])
     }
 
     /// Appends tasks, each followed by its own task options. Replaces an operation selected with
-    /// ``version()``, ``status()``, ``stop()``, or ``custom(_:)``.
+    /// ``help()``, ``version()``, ``status()``, ``stop()``, ``foreground()``, or ``custom(_:)``.
     public func tasks(_ values: [GradleTask]) -> Self {
         modified(self) {
             if !$0.spec.arguments.isEmpty {
@@ -158,6 +170,14 @@ public struct Gradle: RunnableCommandFamily {
             }
             $0.taskList += values
         }
+    }
+
+    /// `gradle --help` — Print Gradle's command-line usage. Replaces the tasks.
+    ///
+    /// For help about the project or one of its tasks, run the `help` task instead:
+    /// ``GradleTask/help(task:)``.
+    public func help() -> Self {
+        operation(["--help"])
     }
 
     /// `gradle --version` — Report the Gradle, Kotlin, and JVM versions. Replaces the tasks.
@@ -173,6 +193,14 @@ public struct Gradle: RunnableCommandFamily {
     /// **Mutating**: `gradle --stop` — Stop the running Gradle daemons. Replaces the tasks.
     public func stop() -> Self {
         operation(["--stop"])
+    }
+
+    /// `gradle --foreground` — Start a Gradle daemon in the foreground. Replaces the tasks.
+    ///
+    /// The daemon never exits on its own: start it with `spawn()` and stop it, or bound it with a
+    /// timeout, instead of awaiting `run()`.
+    public func foreground() -> Self {
+        operation(["--foreground"])
     }
 
     // MARK: - Escape hatches
@@ -203,6 +231,7 @@ public struct Gradle: RunnableCommandFamily {
             globals.append(contentsOf: flagList.flatMap(\.arguments))
             globals.equalsOption("-Dorg.gradle.jvmargs", jvmArguments)
             globals.append(contentsOf: propertyList.flatMap(\.arguments))
+            globals.flag("--", separatesBuiltInOptions && !taskList.isEmpty)
             built.globalArguments = globals.arguments
             built.arguments += taskList.flatMap(\.arguments)
 

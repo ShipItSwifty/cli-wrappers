@@ -33,7 +33,7 @@ import XcrunKit
 /// list, info, get, and `ls` ones changes the project file and is marked **Mutating**.
 ///
 /// ```swift
-/// try await XcodeProjCLI(context: shell)
+/// _ = try await XcodeProjCLI(context: shell)
 ///     .project("/tmp/ExampleApp/ExampleApp.xcodeproj")
 ///     .settingSet("SWIFT_VERSION", value: .string("6.0"), target: "ExampleApp")
 ///     .run()

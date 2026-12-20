@@ -13,15 +13,22 @@ let wrappers: [(name: String, dependencies: [Target.Dependency])] = [
     // LLVMCovKit and DeviceCtlKit take the `XcrunLauncher` that XcrunKit declares.
     ("LLVMCovKit", ["XcrunKit"]),
     ("DeviceCtlKit", ["XcrunKit"]),
+    ("XcodeMCPKit", ["XcrunKit"]),
     ("XcodeGenKit", []),
     ("XcodeProjCLIKit", ["XcrunKit"]),
     ("TuistCLIKit", []),
     ("CocoaPodsKit", []),
     ("PlutilKit", []),
+    ("AltoolKit", ["XcrunKit"]),
     ("SecurityKit", []),
     ("CodesignKit", []),
+    ("NotaryToolKit", ["XcrunKit"]),
+    ("StaplerKit", ["XcrunKit"]),
+    ("XCSigningToolKit", ["XcrunKit"]),
     ("IProxyKit", []),
+    ("XCTraceKit", ["XcrunKit"]),
     ("FrameitKit", []),
+    ("XCStringsToolKit", ["XcrunKit"]),
     ("SwiftLintKit", []),
     // Android
     ("GradleKit", []),
@@ -31,11 +38,16 @@ let wrappers: [(name: String, dependencies: [Target.Dependency])] = [
     ("SDKManagerKit", []),
     ("BundletoolKit", []),
     ("AndroidCLIKit", []),
+    ("ApkAnalyzerKit", []),
+    ("ApkSignerKit", []),
+    ("ZipalignKit", []),
+    ("AAPT2Kit", []),
     // Cross-platform
     ("FlutterKit", []),
     ("ReactNativeKit", []),
     ("SwiftPMKit", []),
     ("BazelKit", []),
+    ("FastlaneKit", []),
 ]
 
 /// `swift-docc-plugin` (and its SymbolKit dependency) is only needed to build the documentation

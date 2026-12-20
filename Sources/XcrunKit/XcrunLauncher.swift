@@ -5,13 +5,13 @@
 ///
 /// ```swift
 /// // `xcrun simctl list`: xcrun finds simctl in the selected Xcode.
-/// Simctl(context: shell).list()
+/// let throughXcrun = Simctl(context: shell).list()
 ///
 /// // `/path/to/simctl list`: no xcrun lookup on every call.
-/// Simctl(context: shell, launcher: .direct(path: simctlPath)).list()
+/// let direct = Simctl(context: shell, launcher: .direct(path: simctlPath)).list()
 ///
 /// // `llvm-cov report …` on a host without xcrun, such as Linux.
-/// LLVMCov(context: shell, launcher: .direct(path: "llvm-cov"))
+/// let linux = LLVMCov(context: shell, launcher: .direct(path: "llvm-cov"))
 /// ```
 public enum XcrunLauncher: Sendable, Equatable, Hashable {
     /// Runs `<path> <tool> …`: `xcrun` locates the tool in the selected Xcode on every call.

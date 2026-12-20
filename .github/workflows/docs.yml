@@ -37,7 +37,8 @@ jobs:
       - name: Build DocC site
         run: |
           # Every library product is a documented module; deriving the list keeps it in step
-          # with Package.swift instead of a hand-maintained copy.
+          # with Package.swift instead of a hand-maintained copy. A DocC warning (an unresolved
+          # symbol link, an undocumented parameter) fails the build.
           targets=$(swift package dump-package \
             | jq -r '.products[] | select(.type | has("library")) | .targets[]' \
             | sed 's/^/--target /' | tr '\n' ' ')
@@ -48,7 +49,8 @@ jobs:
             --disable-indexing \
             --transform-for-static-hosting \
             --hosting-base-path cli-wrappers \
-            --output-path ./docs-output
+            --output-path ./docs-output \
+            --warnings-as-errors
       - name: Add root redirect to documentation
         run: |
           cat > ./docs-output/index.html <<'HTML'

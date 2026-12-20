@@ -116,8 +116,10 @@ extension DeviceCtl {
 
     /// `device info ddiServices`: the developer disk image services on the device.
     ///
-    /// - Parameter autoMountDDIs: Check and update the mounted DDI first (`--auto-mount-ddis` /
-    ///   `--no-auto-mount-ddis`); `nil` leaves devicectl's default, which does. **Mutating** unless `false`.
+    /// - Parameters:
+    ///   - device: The device's identifier, ECID, serial number, UDID, name, or DNS name.
+    ///   - autoMountDDIs: Check and update the mounted DDI first (`--auto-mount-ddis` /
+    ///     `--no-auto-mount-ddis`); `nil` leaves devicectl's default, which does. **Mutating** unless `false`.
     public func ddiServices(device: String, autoMountDDIs: Bool? = nil) -> Self {
         var values = ArgumentList()
         values.toggle("auto-mount-ddis", autoMountDDIs)

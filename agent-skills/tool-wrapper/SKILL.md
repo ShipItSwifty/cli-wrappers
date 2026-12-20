@@ -1,6 +1,6 @@
 ---
 name: tool-wrapper
-description: Add a new command-line tool wrapper to cli-wrappers, or extend an existing one (XcodeBuildKit, XcrunKit, DeviceCtlKit, GradleKit, AdbKit, EmulatorKit, AVDManagerKit, SDKManagerKit, BundletoolKit, AndroidCLIKit, FlutterKit, ReactNativeKit, SwiftPMKit, BazelKit, TuistCLIKit, CocoaPodsKit, CodesignKit, SecurityKit, PlutilKit, IProxyKit, FrameitKit, XcodeGenKit, XcodeProjCLIKit, SwiftLintKit). Use when a consumer needs a flag, subcommand, or tool the wrappers do not model yet, or when a wrapper's argv looks wrong.
+description: Add a new command-line tool wrapper to cli-wrappers, or extend an existing one (XcodeBuildKit, XcrunKit, LLVMCovKit, DeviceCtlKit, XcodeMCPKit, XcodeGenKit, XcodeProjCLIKit, TuistCLIKit, CocoaPodsKit, PlutilKit, AltoolKit, SecurityKit, CodesignKit, NotaryToolKit, StaplerKit, XCSigningToolKit, IProxyKit, FrameitKit, XCStringsToolKit, SwiftLintKit, GradleKit, AdbKit, EmulatorKit, AVDManagerKit, SDKManagerKit, BundletoolKit, AndroidCLIKit, ApkAnalyzerKit, ApkSignerKit, ZipalignKit, AAPT2Kit, FlutterKit, ReactNativeKit, SwiftPMKit, BazelKit, FastlaneKit, XCTraceKit). Use when a consumer needs a flag, subcommand, or tool the wrappers do not model yet, or when a wrapper's argv looks wrong.
 ---
 
 # Add or extend a tool wrapper
@@ -16,7 +16,9 @@ the consuming app.
 
 1. Add `("<Tool>Kit", [])` to the `wrappers` list in `Package.swift`; the product and target follow
    from it. Tests go in `Tests/<Tool>KitTests/` and need no manifest change.
-2. `Sources/<Tool>Kit/<Tool>.swift`, following this template:
+2. Add a DocC catalog, `Sources/<Tool>Kit/<Tool>Kit.docc/<Tool>Kit.md`, and a row in the README's
+   product table (see [Documentation](#documentation)).
+3. `Sources/<Tool>Kit/<Tool>.swift`, following this template:
 
 ```swift
 import Foundation
@@ -34,7 +36,9 @@ public struct Tool: RunnableCommandFamily {
 
     /// Creates a `tool` command family bound to a shell context.
     ///
-    /// - Parameter executablePath: The executable to run, resolved through `PATH` when it has no slash.
+    /// - Parameters:
+    ///   - context: The shell context that runs the command.
+    ///   - executablePath: The executable to run, resolved through `PATH` when it has no slash.
     public init(context: ShellContext = ShellContext(), executablePath: String = "tool") {
         self.spec = CommandSpec(executable: executablePath, context: context)
     }
@@ -69,6 +73,10 @@ public struct Tool: RunnableCommandFamily {
     // MARK: - Operations
 
     /// `tool sub [--json] <path>`.
+    ///
+    /// - Parameters:
+    ///   - path: The file `sub` acts on.
+    ///   - json: Pass `--json` for machine-readable output.
     public func sub(path: String, json: Bool = false) -> Self {
         var args = ArgumentList(["sub"])
         args.flag("--json", json)
@@ -131,8 +139,9 @@ public struct Tool: RunnableCommandFamily {
   `false` (the tool's default). The one exception is a method that runs the command and decodes
   its output itself.
 - **Illegal combinations do not compile.** When a flag only applies to some targets or modes, put
-  it in the payload of that enum case (`FlutterBuildTarget.ios(simulator:codesign:)`) instead of a
-  parameter that is silently ignored elsewhere.
+  it in the payload of that enum case or the parameters of that static factory
+  (`FlutterBuildTarget.ios(simulator:codesign:)`) instead of a parameter that is silently ignored
+  elsewhere.
 - **Render every `Double` with `fixedNotation(_:)`** (`ArgumentList.option(_:_:)` does it), so a
   small value never reaches a tool as `1e-05`.
 - `run()` executes the command and `spawn()` starts it, so name a tool's own `run` or `spawn`
@@ -264,3 +273,20 @@ test type names must be unique across tools; filter with `swift test --filter <S
   positionals and trailing arguments; each setter called twice; `custom(_:)` and
   `trailingArguments(_:)`; empty arrays; values with spaces and with a leading dash.
 - Use Swift Testing `arguments:` with plain values or operation builders.
+
+## Documentation
+
+- Every public declaration has a doc comment; `swift format lint --strict` enforces it. Once a doc
+  comment names one parameter, its `- Parameters:` list names all of them, or the DocC build fails.
+- The module's catalog, `Sources/<Tool>Kit/<Tool>Kit.docc/<Tool>Kit.md`, has the module's symbol
+  link as its title, a one-line abstract, and an Overview: how the executable or launcher is
+  chosen, which state persists across operations, one sample, and anything the caller must know
+  (long-running operations to spawn, secrets in argv, **Mutating** operations). Its Topics list the
+  module's public types; a link that does not resolve fails the docs build.
+- Every `swift` code block in the README, a catalog, or a doc comment must also appear, line for
+  line, in a file under `Tests/DocumentationSnippetTests/` (`<Tool>KitSnippets.swift`, an enum of
+  static functions that are never called). Take free values such as `shell` as parameters and
+  write `_ = value` after the sample for each result it binds. A sample that lists `import` lines
+  goes in its own file with exactly those imports. Bind every result in a sample
+  (`let output = try await … .run()`), because a dropped result is a warning and CI builds with
+  warnings as errors.
