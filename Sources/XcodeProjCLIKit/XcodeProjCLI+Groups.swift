@@ -23,7 +23,7 @@ extension XcodeProjCLI {
     ///   - folder: How the group maps to a directory instead of the default.
     public func groupAdd(_ name: String, parent: String? = nil, folder: XcodeProjGroupFolder? = nil) -> Self {
         var flags = ArgumentList()
-        flags.option("--parent", parent)
+        flags.attach("--parent", parent)
         flags.append(contentsOf: folder?.arguments ?? [])
         return select(["group", "add"], flags.arguments, positionals: [name])
     }
@@ -37,7 +37,7 @@ extension XcodeProjCLI {
     ///     `<SDKROOT>/`.
     ///   - group: The regular group to add it to.
     public func groupAddFile(_ path: String, group: String) -> Self {
-        select(["group", "add-file"], ["--group", group], positionals: [path])
+        select(["group", "add-file"], ["--group=\(group)"], positionals: [path])
     }
 
     /// **Mutating**: `xcodeproj group remove-file --group <group> [--force] <file>`.
@@ -48,7 +48,7 @@ extension XcodeProjCLI {
     ///   - force: Remove it even while it is a member of a target's build phase, removing those
     ///     memberships too (`--force`).
     public func groupRemoveFile(_ file: String, group: String, force: Bool = false) -> Self {
-        var flags = ArgumentList(["--group", group])
+        var flags = ArgumentList(["--group=\(group)"])
         flags.flag("--force", force)
         return select(["group", "remove-file"], flags.arguments, positionals: [file])
     }
@@ -108,13 +108,13 @@ extension XcodeProjCLI {
         target: String,
         visibility: XcodeProjHeaderVisibility
     ) -> Self {
-        let flags = ["--group", group, "--target", target, "--visibility", visibility.rawValue]
+        let flags = ["--group=\(group)", "--target=\(target)", "--visibility=\(visibility.rawValue)"]
         return select(["group", "set-header-visibility"], flags, positionals: [file])
     }
 
     private func membershipFlags(group: String, target: String, phase: Int?) -> [String] {
-        var flags = ArgumentList(["--group", group, "--target", target])
-        flags.option("--phase", phase)
+        var flags = ArgumentList(["--group=\(group)", "--target=\(target)"])
+        flags.attach("--phase", phase)
         return flags.arguments
     }
 }

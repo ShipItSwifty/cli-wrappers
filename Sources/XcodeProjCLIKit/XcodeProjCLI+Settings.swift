@@ -71,7 +71,7 @@ extension XcodeProjCLI {
     ///   - config: One configuration to change; `nil` changes every configuration.
     public func configSet(_ file: String, group: String, target: String? = nil, config: String? = nil) -> Self {
         var flags = ArgumentList()
-        flags.option("--group", group)
+        flags.attach("--group", group)
         flags.append(contentsOf: scopeFlags(target: target, config: config))
         return select(["config", "set"], flags.arguments, positionals: [file])
     }
@@ -88,8 +88,8 @@ extension XcodeProjCLI {
 
     private func scopeFlags(target: String?, config: String?) -> [String] {
         var flags = ArgumentList()
-        flags.option("--target", target)
-        flags.option("--config", config)
+        flags.attach("--target", target)
+        flags.attach("--config", config)
         return flags.arguments
     }
 }

@@ -26,12 +26,12 @@ public enum XcodeProjPackageRequirement: Sendable, Equatable, Hashable {
     /// The arguments this requirement renders.
     public var arguments: [String] {
         switch self {
-        case .from(let version): ["--from", version]
-        case .upToNextMinor(let version): ["--up-to-next-minor", version]
-        case .exact(let version): ["--exact", version]
-        case .range(let min, let max): ["--range-min", min, "--range-max", max]
-        case .branch(let branch): ["--branch", branch]
-        case .revision(let revision): ["--revision", revision]
+        case .from(let version): ["--from=\(version)"]
+        case .upToNextMinor(let version): ["--up-to-next-minor=\(version)"]
+        case .exact(let version): ["--exact=\(version)"]
+        case .range(let min, let max): ["--range-min=\(min)", "--range-max=\(max)"]
+        case .branch(let branch): ["--branch=\(branch)"]
+        case .revision(let revision): ["--revision=\(revision)"]
         }
     }
 }
@@ -57,7 +57,7 @@ public struct XcodeProjProductLink: Sendable, Equatable, Hashable {
 
     /// `--product <product> --target <target>`.
     public var arguments: [String] {
-        ["--product", product, "--target", target]
+        ["--product=\(product)", "--target=\(target)"]
     }
 }
 
@@ -93,9 +93,9 @@ public enum XcodeProjGroupFolder: Sendable, Equatable, Hashable {
     /// The arguments this choice renders.
     public var arguments: [String] {
         switch self {
-        case .path(let path): ["--path", path]
+        case .path(let path): ["--path=\(path)"]
         case .withoutFolder: ["--without-folder"]
-        case .filesystemPath(let path): ["--filesystem-path", path]
+        case .filesystemPath(let path): ["--filesystem-path=\(path)"]
         }
     }
 }
@@ -112,9 +112,9 @@ public enum XcodeProjPhasePosition: Sendable, Equatable, Hashable {
     /// The arguments this position renders.
     public var arguments: [String] {
         switch self {
-        case .at(let index): ["--position", String(index)]
-        case .before(let index): ["--before", String(index)]
-        case .after(let index): ["--after", String(index)]
+        case .at(let index): ["--position=\(index)"]
+        case .before(let index): ["--before=\(index)"]
+        case .after(let index): ["--after=\(index)"]
         }
     }
 }

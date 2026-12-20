@@ -30,7 +30,9 @@ import XcrunKit
 ///
 /// `command()` renders the subcommand path, `--project`, the operation's own flags, the
 /// ``trailingArguments(_:)``, and then a `--` and the operation's positionals, so a name, path, or
-/// build setting value that starts with `-` stays a positional. Every operation except the list,
+/// build setting value that starts with `-` stays a positional. Every option value is attached to
+/// its option as one `--name=value` argument (`--project=<path>`, `--target=<name>`), because
+/// `xcodeproj` reads a separate value that starts with a dash as the next option. Every operation except the list,
 /// info, get, and `ls` ones changes the project file and is marked **Mutating**.
 ///
 /// ```swift
@@ -79,7 +81,7 @@ public struct XcodeProjCLI: RunnableCommandFamily {
 
     // MARK: - Options
 
-    /// `--project <path>`: the `.xcodeproj` to read or edit; `nil` removes it, so `xcodeproj` falls
+    /// `--project=<path>`: the `.xcodeproj` to read or edit; `nil` removes it, so `xcodeproj` falls
     /// back to `XCODEPROJ_PROJECT`, then to the single project in the working directory. Not
     /// rendered for ``initProject(_:)``.
     public func project(_ path: String?) -> Self {
@@ -116,7 +118,7 @@ public struct XcodeProjCLI: RunnableCommandFamily {
         modified(spec) { built in
             var arguments = ArgumentList(subcommand)
             if acceptsProject {
-                arguments.option("--project", projectPath)
+                arguments.attach("--project", projectPath)
             }
             arguments.append(contentsOf: built.arguments)
             arguments.append(contentsOf: built.trailingArguments)
