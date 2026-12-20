@@ -18,7 +18,7 @@ internal import WrapperSupport
 /// ``custom(_:)``.
 ///
 /// ```swift
-/// try await Fastlane(context: shell, bundlerPath: "bundle")
+/// let output = try await Fastlane(context: shell, bundlerPath: "bundle")
 ///     .environments(["staging"])
 ///     .lane("beta", platform: "ios", options: ["build_number": "42"])
 ///     .run()

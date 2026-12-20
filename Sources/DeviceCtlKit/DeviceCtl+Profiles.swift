@@ -31,7 +31,10 @@ extension DeviceCtl {
 
     /// `device profile list`.
     ///
-    /// - Parameter type: Lists only profiles of this type (`--type`).
+    /// - Parameters:
+    ///   - device: The device's identifier, ECID, serial number, UDID, name, or DNS name.
+    ///   - type: Lists only profiles of this type (`--type`).
+    ///   - filter: Row filtering and column options.
     public func listProfiles(
         device: String,
         type: DeviceCtlProfileType? = nil,

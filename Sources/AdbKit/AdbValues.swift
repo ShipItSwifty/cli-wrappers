@@ -30,7 +30,7 @@ public struct AdbSignal: Sendable, Equatable, Hashable {
     public static let `continue` = Self("CONT")
 }
 
-/// A key for ``Adb/inputKeyevent(_:)``: an Android `KEYCODE_*` name or a numeric key code.
+/// A key for ``Adb/inputKeyevent(_:press:doubleTap:async:delayMilliseconds:source:display:)``: an Android `KEYCODE_*` name or a numeric key code.
 public struct AdbKeycode: Sendable, Equatable, Hashable {
     /// The value passed to `input keyevent`.
     public let rawValue: String
