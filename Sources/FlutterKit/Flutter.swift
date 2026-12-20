@@ -494,10 +494,11 @@ public struct Flutter: RunnableCommandFamily {
         return operation(args.arguments)
     }
 
-    /// **Mutating**: `flutter install -d <device> [options]`: installs the app.
+    /// **Mutating**: `flutter install [-d <device>] [options]`: installs the app.
     ///
     /// - Parameters:
-    ///   - device: The target device id or name (`-d`).
+    ///   - device: The target device id or name (`-d`); `nil` lets Flutter choose. With several
+    ///     devices connected, Flutter prompts when stdin is a terminal and fails otherwise.
     ///   - mode: The build mode to install; `nil` leaves Flutter's default (release).
     ///   - useApplicationBinary: A prebuilt APK or IPA to install instead of building
     ///     (`--use-application-binary`).
@@ -507,7 +508,7 @@ public struct Flutter: RunnableCommandFamily {
     ///   - deviceTimeout: Seconds to wait for devices to attach (`--device-timeout`).
     ///   - deviceConnection: Which devices to discover (`--device-connection`).
     public func install(
-        device: String,
+        device: String? = nil,
         mode: FlutterBuildMode? = nil,
         useApplicationBinary: String? = nil,
         flavor: String? = nil,
@@ -516,7 +517,8 @@ public struct Flutter: RunnableCommandFamily {
         deviceTimeout: Int? = nil,
         deviceConnection: FlutterDeviceConnection? = nil
     ) -> Self {
-        var args = ArgumentList(["install", "-d", device])
+        var args = ArgumentList(["install"])
+        args.option("-d", device)
         args.append(contentsOf: mode?.arguments ?? [])
         args.equalsOption("--use-application-binary", useApplicationBinary)
         args.option("--flavor", flavor)
@@ -526,13 +528,14 @@ public struct Flutter: RunnableCommandFamily {
         return operation(args.arguments)
     }
 
-    /// **Mutating**: `flutter run -d <device> [options]`: builds, installs, and launches the app.
+    /// **Mutating**: `flutter run [-d <device>] [options]`: builds, installs, and launches the app.
     ///
     /// Named `runApp` because `run()` executes the command. `flutter run` stays attached to the
     /// app, so spawn it instead of awaiting `run()`.
     ///
     /// - Parameters:
-    ///   - device: The target device id or name (`-d`).
+    ///   - device: The target device id or name (`-d`); `nil` lets Flutter choose. With several
+    ///     devices connected, Flutter prompts when stdin is a terminal and fails otherwise.
     ///   - mode: The build mode; `nil` leaves Flutter's default (debug).
     ///   - flavor: A custom app flavor (`--flavor`).
     ///   - target: The Dart entry point (`--target`); Flutter defaults to `lib/main.dart`.
@@ -559,7 +562,7 @@ public struct Flutter: RunnableCommandFamily {
     ///   - deviceConnection: Which devices to discover (`--device-connection`).
     ///   - machine: Speak the JSON daemon protocol on stdin and stdout (`--machine`).
     public func runApp(
-        device: String,
+        device: String? = nil,
         mode: FlutterBuildMode? = nil,
         flavor: String? = nil,
         target: String? = nil,
@@ -580,7 +583,8 @@ public struct Flutter: RunnableCommandFamily {
         deviceConnection: FlutterDeviceConnection? = nil,
         machine: Bool = false
     ) -> Self {
-        var args = ArgumentList(["run", "-d", device])
+        var args = ArgumentList(["run"])
+        args.option("-d", device)
         args.append(contentsOf: mode?.arguments ?? [])
         args.option("--flavor", flavor)
         args.option("--target", target)
@@ -846,7 +850,7 @@ public struct Flutter: RunnableCommandFamily {
         return operation(args.arguments)
     }
 
-    /// **Mutating**: `flutter drive [--driver <path>] [--target <path>] -d <device> [options]`:
+    /// **Mutating**: `flutter drive [--driver <path>] [--target <path>] [-d <device>] [options]`:
     /// runs a `flutter_driver` test on the host against the app on a device.
     ///
     /// The deprecated `--[no-]build` flag is not modelled; pass `useApplicationBinary` to run a
@@ -857,7 +861,8 @@ public struct Flutter: RunnableCommandFamily {
     ///     `target` when omitted.
     ///   - target: The Dart entry point that runs on the device (`--target`); Flutter defaults to
     ///     `lib/main.dart`.
-    ///   - device: The target device id or name (`-d`).
+    ///   - device: The target device id or name (`-d`); `nil` lets Flutter choose. With several
+    ///     devices connected, Flutter prompts when stdin is a terminal and fails otherwise.
     ///   - mode: The build mode; `nil` leaves Flutter's default (debug).
     ///   - flavor: A custom app flavor (`--flavor`).
     ///   - dartDefines: Compile-time constants, one `--dart-define=<name>=<value>` each, rendered
@@ -888,7 +893,7 @@ public struct Flutter: RunnableCommandFamily {
     public func drive(
         driver: String? = nil,
         target: String? = nil,
-        device: String,
+        device: String? = nil,
         mode: FlutterBuildMode? = nil,
         flavor: String? = nil,
         dartDefines: [String: String] = [:],
@@ -914,7 +919,7 @@ public struct Flutter: RunnableCommandFamily {
         var args = ArgumentList(["drive"])
         args.option("--driver", driver)
         args.option("--target", target)
-        args.append(contentsOf: ["-d", device])
+        args.option("-d", device)
         args.append(contentsOf: mode?.arguments ?? [])
         args.option("--flavor", flavor)
         args.dartOptions(dartDefines: dartDefines, dartDefineFromFiles: dartDefineFromFiles)
