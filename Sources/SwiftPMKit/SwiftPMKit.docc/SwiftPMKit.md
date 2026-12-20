@@ -14,7 +14,7 @@ is selected, and render only for the operations that take them.
 let package = SwiftPM(context: shell).packagePath("ExamplePackage").configuration(.debug)
 
 let build = try await package.build(buildTests: true).run()
-let tests = try await package.test(eventStreamOutputPath: "events.jsonl", enableCodeCoverage: true, skipBuild: true).run()
+let tests = try await package.test(eventStreamOutputPath: "events.jsonl", codeCoverage: true, skipBuild: true).run()
 let coveragePath = try await package.codeCoveragePath().run()
 ```
 

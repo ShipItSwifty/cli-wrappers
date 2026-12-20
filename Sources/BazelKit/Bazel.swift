@@ -11,6 +11,11 @@ internal import WrapperSupport
 /// which take none of them. Both stay configured when another command is selected, in either call
 /// order. Options only one command takes are parameters of its method.
 ///
+/// The flags target Bazel 8 and 9. Every flag is in the command-line reference of both, including
+/// ones Bazel 9 deprecates (such as `--batch`); Bazel 7 is not targeted. A flag that a later
+/// release introduced says so in its documentation, and the tool itself rejects a flag its version
+/// does not know.
+///
 /// ```swift
 /// let output = try await Bazel(context: shell)
 ///     .options([.config("ci"), .testOutput(.errors), .buildEventJSONFile("bep.json")])
@@ -92,7 +97,7 @@ public struct Bazel: RunnableCommandFamily {
     ///   - scriptPath: Write a shell script that runs the target to this file instead of running it
     ///     (`--script_path`).
     ///   - runInCWD: Run the target in the current working directory instead of its runfiles tree
-    ///     (`--run_in_cwd`).
+    ///     (`--run_in_cwd`; Bazel 8.5 and later).
     public func runTarget(
         _ target: String,
         arguments: [String] = [],

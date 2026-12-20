@@ -47,14 +47,14 @@ public enum AltoolPassword: Sendable, Equatable, Hashable {
     /// `@env:<variable>`: an environment variable of the altool process.
     case environment(String)
     /// The password itself. Other local users can read it from the process list.
-    case literal(String)
+    case plain(String)
 
     /// The value altool expects after `--password`.
     public var argumentValue: String {
         switch self {
         case .keychainItem(let name): "@keychain:\(name)"
         case .environment(let variable): "@env:\(variable)"
-        case .literal(let password): password
+        case .plain(let password): password
         }
     }
 }

@@ -78,7 +78,7 @@ public struct Altool: RunnableCommandFamily {
 
     /// How the App Store Connect operations authenticate; `nil` removes it.
     ///
-    /// A password or private key passed as a literal is visible to other local users in the process
+    /// A password or private key passed as plain text is visible to other local users in the process
     /// list. Prefer ``AltoolPassword/keychainItem(_:)``, ``AltoolPassword/environment(_:)``, or
     /// ``AltoolPrivateKey/p8File(_:)``.
     public func authentication(_ authentication: AltoolAuthentication?) -> Self {

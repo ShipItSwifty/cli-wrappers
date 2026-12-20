@@ -27,7 +27,7 @@ struct SwiftPMTests {
             (
                 { @Sendable in
                     $0.build(
-                        target: "ExampleCore", enableCodeCoverage: true, staticSwiftStdlib: true, printManifestJobGraph: true,
+                        target: "ExampleCore", codeCoverage: true, staticSwiftStdlib: true, printManifestJobGraph: true,
                         printPIFManifestGraph: true,
                         sbom: SwiftPMSBOM(specs: [.cyclonedx, .spdx3], outputDir: "sbom dir", filter: .product, warningOnly: true))
                 },
@@ -46,7 +46,7 @@ struct SwiftPMTests {
                 { @Sendable in
                     $0.test(
                         parallel: true, numWorkers: 1, maximumRepetitions: 5, repeatUntil: .fail, eventStreamOutputPath: "events.jsonl",
-                        xunitOutput: "xctest.xml", attachmentsPath: "attachments dir", enableCodeCoverage: true, testableImports: false,
+                        xunitOutput: "xctest.xml", attachmentsPath: "attachments dir", codeCoverage: true, testableImports: false,
                         xctest: false, swiftTesting: true, skipBuild: true, filter: ["Suite/test", "Other"], skip: ["Integration"])
                 },
                 [
@@ -123,6 +123,19 @@ struct SwiftPMTests {
     )
     func formatOperations(build: @Sendable (SwiftPM) -> SwiftPM, expected: [String]) {
         #expect(build(Self.swift()).command().arguments == expected)
+    }
+
+    @Test(
+        "Code coverage is a tri-state flag on build and test",
+        arguments: [
+            (true, ["--enable-code-coverage"]),
+            (false, ["--disable-code-coverage"]),
+            (nil, []),
+        ] as [(Bool?, [String])]
+    )
+    func codeCoverage(value: Bool?, flag: [String]) {
+        #expect(Self.swift().build(codeCoverage: value).command().arguments == ["build"] + flag)
+        #expect(Self.swift().test(codeCoverage: value).command().arguments == ["test"] + flag)
     }
 
     @Test("Global options reach only the operations that take them")

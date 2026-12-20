@@ -31,7 +31,7 @@ public struct BazelStartupOption: Sendable, Equatable, Hashable {
     /// `--ignore_all_rc_files`: read no rc files.
     public static let ignoreAllRCFiles = Self("--ignore_all_rc_files")
 
-    /// `--batch`: run without a server process. Bazel 9 deprecates it and plans to remove it;
+    /// `--batch`: run without a server process. Bazel 9 deprecates it and plans to remove it, while Bazel 8 still accepts it;
     /// running ``Bazel/shutdown(iffHeapSizeGreaterThan:)`` afterwards also leaves no server behind.
     public static let batch = Self("--batch")
 

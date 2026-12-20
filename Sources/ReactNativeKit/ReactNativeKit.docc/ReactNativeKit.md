@@ -9,12 +9,23 @@ Typed argv builders for the React Native community CLI (`react-native`) and the 
 other runner with ``JSPackageRunner/custom(executable:arguments:)``. Running
 `node_modules/.bin/expo` directly skips the package runner's startup on every call.
 
+Commands that create a project, such as ``ReactNative/initProject(_:version:template:pm:directory:title:skipInstall:installPods:skipSPM:packageName:skipGitInit:replaceDirectory:yarnConfigOptions:)``,
+run before any project exists. Use a runner that downloads a package by name
+(``JSPackageRunner/npxPackage(_:executable:)``, ``JSPackageRunner/yarnDlx(_:executable:)``,
+``JSPackageRunner/pnpmDlx(_:executable:)``, ``JSPackageRunner/bunxPackage(_:executable:)``).
+
 ```swift
 let expo = Expo(context: shell, runner: .direct(path: "node_modules/.bin/expo"))
 let prebuild = try await expo.prebuild(platform: .ios, clean: true).run()
 
 let reactNative = ReactNative(context: shell, runner: .yarn)
 let runIOS = try await reactNative.runIOS(device: .simulator("iPhone 16"), mode: .release).run()
+
+let community = ReactNative(
+    context: shell,
+    runner: .pnpmDlx("@react-native-community/cli@latest", executable: "rnc-cli")
+)
+let create = try await community.initProject("ExampleApp", pm: .yarn).run()
 ```
 
 The CLIs' own `run-ios`, `run-android`, and `start` subcommands are `runIOS`, `runAndroid`, and

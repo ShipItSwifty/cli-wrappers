@@ -12,7 +12,7 @@ public enum SecurityPasswordSource: Sendable, Equatable, Hashable {
     case securityAgent
     /// The password is passed in argv with `-p`, where every local user can read it from the
     /// process list while the command runs.
-    case argument(String)
+    case plain(String)
 }
 
 /// A keychain preference domain for `list-keychains -d`.
@@ -194,7 +194,7 @@ public struct SecurityCLI: RunnableCommandFamily {
     ///
     /// - Parameters:
     ///   - keychain: The keychain's file name or path.
-    ///   - password: How `security` gets the new keychain's password. ``SecurityPasswordSource/argument(_:)``
+    ///   - password: How `security` gets the new keychain's password. ``SecurityPasswordSource/plain(_:)``
     ///     puts it in argv, where it is visible in the process list.
     public func createKeychain(_ keychain: String, password: SecurityPasswordSource = .terminal) -> Self {
         var values = ArgumentList(["create-keychain"])
@@ -203,7 +203,7 @@ public struct SecurityCLI: RunnableCommandFamily {
             break
         case .securityAgent:
             values.append("-P")
-        case .argument(let value):
+        case .plain(let value):
             values.option("-p", value)
         }
         return select(values.arguments, operands: [keychain], endsOptions: true)
@@ -330,7 +330,7 @@ public struct SecurityCLI: RunnableCommandFamily {
     ///
     /// - Parameters:
     ///   - keychain: The keychain's file name or path; `nil` unlocks the default keychain.
-    ///   - password: How `security` gets the password. ``SecurityPasswordSource/argument(_:)`` puts
+    ///   - password: How `security` gets the password. ``SecurityPasswordSource/plain(_:)`` puts
     ///     it in argv, where it is visible in the process list.
     public func unlockKeychain(_ keychain: String? = nil, password: SecurityPasswordSource = .terminal) -> Self {
         var values = ArgumentList(["unlock-keychain"])
@@ -339,7 +339,7 @@ public struct SecurityCLI: RunnableCommandFamily {
             break
         case .securityAgent:
             values.append("-u")
-        case .argument(let value):
+        case .plain(let value):
             values.option("-p", value)
         }
         return select(values.arguments, operands: keychain.map { [$0] } ?? [], endsOptions: keychain != nil)

@@ -25,10 +25,17 @@ enum ReactNativeKitSnippets {
 
         // npm exec -- expo prebuild
         let npm = Expo(context: shell, runner: .custom(executable: "npm", arguments: ["exec", "--"])).prebuild()
+
+        // npx --package @react-native-community/cli@latest -- rnc-cli init ExampleApp: no project needed
+        let community = ReactNative(
+            context: shell,
+            runner: .npxPackage("@react-native-community/cli@latest", executable: "rnc-cli")
+        ).initProject("ExampleApp")
         _ = npx
         _ = pnpm
         _ = direct
         _ = npm
+        _ = community
     }
 
     /// A sample in `Sources/ReactNativeKit/ReactNative.swift`.
@@ -46,9 +53,17 @@ enum ReactNativeKitSnippets {
 
         let reactNative = ReactNative(context: shell, runner: .yarn)
         let runIOS = try await reactNative.runIOS(device: .simulator("iPhone 16"), mode: .release).run()
+
+        let community = ReactNative(
+            context: shell,
+            runner: .pnpmDlx("@react-native-community/cli@latest", executable: "rnc-cli")
+        )
+        let create = try await community.initProject("ExampleApp", pm: .yarn).run()
         _ = expo
         _ = prebuild
         _ = reactNative
         _ = runIOS
+        _ = community
+        _ = create
     }
 }

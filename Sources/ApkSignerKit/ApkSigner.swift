@@ -96,7 +96,7 @@ public struct ApkSigner: RunnableCommandFamily {
     ///
     /// - Parameters:
     ///   - path: The APK to sign. Without `out`, it is signed in place.
-    ///   - signer: The signer's key and certificate. A ``ApkSignerPassword/literal(_:)`` password is
+    ///   - signer: The signer's key and certificate. A ``ApkSignerPassword/plain(_:)`` password is
     ///     visible to other local users in the process list; prefer
     ///     ``ApkSignerPassword/environment(_:)``, ``ApkSignerPassword/file(_:)``, or
     ///     ``ApkSignerPassword/stdin``, or leave it `nil` to be prompted.
@@ -205,7 +205,7 @@ public enum ApkSignerPassword: Sendable, Equatable, Hashable {
     /// A line read from standard input: `stdin`.
     case stdin
     /// The password itself: `pass:<password>`. Other local users can read it from the process list.
-    case literal(String)
+    case plain(String)
 
     /// The value `apksigner` expects after `--ks-pass` / `--key-pass`.
     public var argumentValue: String {
@@ -213,7 +213,7 @@ public enum ApkSignerPassword: Sendable, Equatable, Hashable {
         case .environment(let name): "env:\(name)"
         case .file(let path): "file:\(path)"
         case .stdin: "stdin"
-        case .literal(let password): "pass:\(password)"
+        case .plain(let password): "pass:\(password)"
         }
     }
 }

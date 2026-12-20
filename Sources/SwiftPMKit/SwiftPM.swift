@@ -101,7 +101,8 @@ public struct SwiftPM: RunnableCommandFamily {
     ///   - product: Build only this product (`--product`).
     ///   - target: Build only this target (`--target`).
     ///   - buildTests: Build the test targets too (`--build-tests`).
-    ///   - enableCodeCoverage: Build with code coverage instrumentation (`--enable-code-coverage`).
+    ///   - codeCoverage: Build with code coverage instrumentation (`--enable-code-coverage`) or
+    ///     without (`--disable-code-coverage`); `nil` keeps the tool's default, disabled.
     ///   - staticSwiftStdlib: Link the Swift standard library statically (`--static-swift-stdlib`)
     ///     or not (`--no-static-swift-stdlib`); `nil` keeps the tool's default, dynamic.
     ///   - printManifestJobGraph: Write the build manifest's command graph as a Graphviz file
@@ -113,7 +114,7 @@ public struct SwiftPM: RunnableCommandFamily {
         product: String? = nil,
         target: String? = nil,
         buildTests: Bool = false,
-        enableCodeCoverage: Bool = false,
+        codeCoverage: Bool? = nil,
         staticSwiftStdlib: Bool? = nil,
         printManifestJobGraph: Bool = false,
         printPIFManifestGraph: Bool = false,
@@ -123,7 +124,7 @@ public struct SwiftPM: RunnableCommandFamily {
         args.option("--product", product)
         args.option("--target", target)
         args.flag("--build-tests", buildTests)
-        args.flag("--enable-code-coverage", enableCodeCoverage)
+        args.enableDisable("code-coverage", codeCoverage)
         args.toggle("static-swift-stdlib", staticSwiftStdlib)
         args.flag("--print-manifest-job-graph", printManifestJobGraph)
         args.flag("--print-pif-manifest-graph", printPIFManifestGraph)
@@ -157,7 +158,8 @@ public struct SwiftPM: RunnableCommandFamily {
     ///   - xunitOutput: Write the XCTest JUnit report here (`--xunit-output`).
     ///   - attachmentsPath: Write Swift Testing attachments here (`--attachments-path`); the
     ///     directory must exist.
-    ///   - enableCodeCoverage: Collect code coverage (`--enable-code-coverage`).
+    ///   - codeCoverage: Collect code coverage (`--enable-code-coverage`) or not
+    ///     (`--disable-code-coverage`); `nil` keeps the tool's default, disabled.
     ///   - testableImports: Build test modules with `@testable` imports
     ///     (`--enable-testable-imports`) or without (`--disable-testable-imports`); `nil` keeps the
     ///     tool's default, enabled.
@@ -176,7 +178,7 @@ public struct SwiftPM: RunnableCommandFamily {
         eventStreamOutputPath: String? = nil,
         xunitOutput: String? = nil,
         attachmentsPath: String? = nil,
-        enableCodeCoverage: Bool = false,
+        codeCoverage: Bool? = nil,
         testableImports: Bool? = nil,
         xctest: Bool? = nil,
         swiftTesting: Bool? = nil,
@@ -192,7 +194,7 @@ public struct SwiftPM: RunnableCommandFamily {
         args.option("--event-stream-output-path", eventStreamOutputPath)
         args.option("--xunit-output", xunitOutput)
         args.option("--attachments-path", attachmentsPath)
-        args.flag("--enable-code-coverage", enableCodeCoverage)
+        args.enableDisable("code-coverage", codeCoverage)
         args.enableDisable("testable-imports", testableImports)
         args.enableDisable("xctest", xctest)
         args.enableDisable("swift-testing", swiftTesting)
