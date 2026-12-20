@@ -39,6 +39,15 @@ Gradle tasks write build outputs and can publish or install, so treat running a 
 - ``GradleTaskOption``
 - ``GradleProperty``
 
+### Built-in task values
+
+- ``GradleDistributionType``
+- ``GradleDSL``
+- ``GradleInsecureProtocol``
+- ``GradleInitType``
+- ``GradleTestFramework``
+- ``GradleJVMVendor``
+
 ### Flag values
 
 - ``GradleFlag``

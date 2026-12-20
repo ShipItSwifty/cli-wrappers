@@ -3,9 +3,10 @@ import Foundation
 /// A typed Gradle task name.
 ///
 /// Tasks are passed as positional arguments to `gradlew` (e.g. `./gradlew assembleRelease`), each
-/// followed by its own ``GradleTaskOption``s. The factories below follow the Android Gradle Plugin
-/// and Kotlin Multiplatform task names; create any other task with ``init(_:options:)``, e.g.
-/// `GradleTask("detekt")`.
+/// followed by its own ``GradleTaskOption``s. The factories below follow Gradle's built-in tasks
+/// (whose own options are factory parameters, e.g. ``dependencies(configuration:)``) and the
+/// Android Gradle Plugin and Kotlin Multiplatform task names; create any other task with
+/// ``init(_:options:)``, e.g. `GradleTask("detekt")`.
 ///
 /// ## Usage
 /// ```swift
@@ -81,12 +82,6 @@ public struct GradleTask: Sendable, Equatable, Hashable {
 
     /// `signingReport` — Print signing key fingerprints for all variants.
     public static let signingReport = GradleTask("signingReport")
-
-    /// `dependencies` — Print the full dependency tree.
-    public static let dependencies = GradleTask("dependencies")
-
-    /// `tasks` — List all available tasks.
-    public static let tasks = GradleTask("tasks")
 
     // MARK: - Flavored Task Helpers
 

@@ -5,7 +5,9 @@ import Foundation
 /// Gradle binds a task option to the task before it on the command line, so a task option is
 /// attached to its ``GradleTask`` with ``GradleTask/appendingOptions(_:)``, never passed as a
 /// global ``GradleFlag``. The factories below model `--rerun`, which every task accepts, and the
-/// options of `Test` tasks (`test`, `testDebugUnitTest`, and the like).
+/// options of `Test` tasks (`test`, `testDebugUnitTest`, and the like). Options of Gradle's other
+/// built-in tasks are parameters of their ``GradleTask`` factories, e.g.
+/// ``GradleTask/dependencies(configuration:)``.
 ///
 /// ## Usage
 /// ```swift
