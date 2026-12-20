@@ -1,101 +1,128 @@
 import Foundation
+internal import WrapperSupport
 
 // MARK: - Deployment and UI inspection commands
 
 extension AndroidCLI {
 
-    /// `android install --apks=<a,b> [options]` — Install one or more APKs. **Mutating.**
+    /// **Mutating**: `android install --apks=<a,b> [options]` — Install one or more APKs without
+    /// launching anything.
     ///
     /// - Parameters:
     ///   - apks: APK paths (base plus any splits), joined with commas.
-    ///   - device: Target device serial. Defaults to the only connected device.
-    ///   - installOptions: Extra `adb install` options, e.g. `["-g", "-d"]`.
-    ///   - useDeltaInstall: Pass `--use-delta-install` when `true`.
-    ///   - verbose: Emit verbose output.
+    ///   - device: Pass `--device` with the target serial. The tool uses the only connected device
+    ///     without it.
+    ///   - installOptions: Package manager install options, e.g. `["-g", "-d"]`, joined with commas.
+    ///   - useDeltaInstall: Pass `--use-delta-install`.
     public func install(
-        apks: [String], device: String? = nil, installOptions: [String] = [],
-        useDeltaInstall: Bool? = nil, verbose: Bool = false
+        apks: [String],
+        device: String? = nil,
+        installOptions: [String] = [],
+        useDeltaInstall: Bool = false
     ) -> Self {
-        rawArguments(
+        operation(
             deploymentArguments(
                 command: "install", apks: apks, device: device, activity: nil, type: nil,
-                installOptions: installOptions, useDeltaInstall: useDeltaInstall,
-                debug: false, verbose: verbose
+                installOptions: installOptions, useDeltaInstall: useDeltaInstall, debug: false
             ))
     }
 
-    /// `android run --apks=<a,b> [options]` — Install APKs and launch a component. **Mutating.**
+    /// **Mutating**: `android run --apks=<a,b> [options]` — Install APKs and launch a component.
     ///
     /// - Parameters:
     ///   - apks: APK paths (base plus any splits), joined with commas.
-    ///   - device: Target device serial. Defaults to the only connected device.
-    ///   - activity: Component to launch, e.g. `".MainActivity"`.
-    ///   - type: Component type (activity, Wear OS surfaces, …).
-    ///   - installOptions: Extra `adb install` options, e.g. `["-g"]`.
-    ///   - useDeltaInstall: Pass `--use-delta-install` when `true`.
-    ///   - debug: Wait for a debugger to attach.
-    ///   - verbose: Emit verbose output.
-    public func run(
-        apks: [String], device: String? = nil, activity: String? = nil,
-        type: AndroidComponentType? = nil, installOptions: [String] = [],
-        useDeltaInstall: Bool? = nil, debug: Bool = false, verbose: Bool = false
+    ///   - device: Pass `--device` with the target serial. The tool uses the only connected device
+    ///     without it.
+    ///   - activity: Pass `--activity` with the component to launch, e.g. `.MainActivity`.
+    ///   - type: Pass `--type` with the component type (activity, Wear OS surfaces, …).
+    ///   - installOptions: Package manager install options, e.g. `["-g"]`, joined with commas.
+    ///   - useDeltaInstall: Pass `--use-delta-install`.
+    ///   - debug: Pass `--debug` to run in debug mode.
+    public func runApp(
+        apks: [String],
+        device: String? = nil,
+        activity: String? = nil,
+        type: AndroidComponentType? = nil,
+        installOptions: [String] = [],
+        useDeltaInstall: Bool = false,
+        debug: Bool = false
     ) -> Self {
-        rawArguments(
+        operation(
             deploymentArguments(
                 command: "run", apks: apks, device: device, activity: activity, type: type,
-                installOptions: installOptions, useDeltaInstall: useDeltaInstall,
-                debug: debug, verbose: verbose
+                installOptions: installOptions, useDeltaInstall: useDeltaInstall, debug: debug
             ))
     }
 
-    /// `android layout [--diff] [--pretty] [--device=…] [--output=…]` — Dump the on-screen UI tree
-    /// as JSON. Decode it with ``AndroidCLIOutputParser/layoutElements(from:)``.
+    /// `android layout [options]` — Dump the app's UI tree as JSON. Decode it with
+    /// ``AndroidCLIOutputParser/layoutElements(from:)``.
     ///
     /// - Parameters:
-    ///   - device: Target device serial.
-    ///   - output: Write the JSON to this file instead of stdout.
-    ///   - diff: Only report changes since the previous `layout` call.
-    ///   - pretty: Pretty-print the JSON.
+    ///   - device: Pass `--device` with the target serial.
+    ///   - output: Pass `--output` to write the JSON to this file or directory instead of stdout.
+    ///   - pretty: Pass `--pretty` to pretty-print the JSON.
+    ///   - flat: Pass `--flat` for a flat list instead of a tree.
+    ///   - full: Pass `--full` to include non-interactive and hidden elements.
+    ///   - noIdle: Pass `--no-idle` to skip waiting for the layout to settle.
     public func layout(
-        device: String? = nil, output: String? = nil, diff: Bool = false, pretty: Bool = false
+        device: String? = nil,
+        output: String? = nil,
+        pretty: Bool = false,
+        flat: Bool = false,
+        full: Bool = false,
+        noIdle: Bool = false
     ) -> Self {
-        var args = ["layout"]
-        if diff { args.append("--diff") }
-        if pretty { args.append("--pretty") }
-        if let device { args.append("--device=\(device)") }
-        if let output { args.append("--output=\(output)") }
-        return rawArguments(args)
+        var args = ArgumentList(["layout"])
+        args.flag("--pretty", pretty)
+        args.flag("--flat", flat)
+        args.flag("--full", full)
+        args.flag("--no-idle", noIdle)
+        args.equalsOption("--device", device)
+        args.equalsOption("--output", output)
+        return operation(args.arguments)
     }
 
-    /// `android screen capture [--annotate] [--device=…] [--output=…]` — Capture a screenshot,
-    /// optionally annotated with element bounds.
+    /// `android screen capture [--annotate] [--device=…] [--output=…]` — Capture a screenshot as a
+    /// PNG, optionally labelling detected UI elements.
+    ///
+    /// - Parameters:
+    ///   - device: Pass `--device` with the target serial.
+    ///   - output: Pass `--output` to write the PNG to this file or directory.
+    ///   - annotate: Pass `--annotate` to label detected UI elements `#1`, `#2`, … for
+    ///     ``screenResolve(screenshot:string:)``.
     public func screenCapture(device: String? = nil, output: String? = nil, annotate: Bool = false) -> Self {
-        var args = ["screen", "capture"]
-        if annotate { args.append("--annotate") }
-        if let device { args.append("--device=\(device)") }
-        if let output { args.append("--output=\(output)") }
-        return rawArguments(args)
+        var args = ArgumentList(["screen", "capture"])
+        args.flag("--annotate", annotate)
+        args.equalsOption("--device", device)
+        args.equalsOption("--output", output)
+        return operation(args.arguments)
     }
 
-    /// `android screen resolve --screenshot=<path> --string=<text>` — Locate on-screen text in a
-    /// previously captured screenshot.
+    /// `android screen resolve --screenshot=<path> --string=<text>` — Replace each `#N` in `string`
+    /// with the center of the element labelled `N` in an annotated screenshot.
     public func screenResolve(screenshot: String, string: String) -> Self {
-        rawArguments(["screen", "resolve", "--screenshot=\(screenshot)", "--string=\(string)"])
+        operation(["screen", "resolve", "--screenshot=\(screenshot)", "--string=\(string)"])
     }
 
     private func deploymentArguments(
-        command: String, apks: [String], device: String?, activity: String?,
-        type: AndroidComponentType?, installOptions: [String], useDeltaInstall: Bool?,
-        debug: Bool, verbose: Bool
+        command: String,
+        apks: [String],
+        device: String?,
+        activity: String?,
+        type: AndroidComponentType?,
+        installOptions: [String],
+        useDeltaInstall: Bool,
+        debug: Bool
     ) -> [String] {
-        var args = [command, "--apks=\(apks.joined(separator: ","))"]
-        if let device { args.append("--device=\(device)") }
-        if let activity { args.append("--activity=\(activity)") }
-        if let type { args.append("--type=\(type.rawValue)") }
-        if !installOptions.isEmpty { args.append("--install-options=\(installOptions.joined(separator: ","))") }
-        if useDeltaInstall == true { args.append("--use-delta-install") }
-        if debug { args.append("--debug") }
-        if verbose { args.append("--verbose") }
-        return args
+        var args = ArgumentList([command, "--apks=\(apks.joined(separator: ","))"])
+        args.equalsOption("--device", device)
+        args.equalsOption("--activity", activity)
+        args.equalsOption("--type", type?.rawValue)
+        if !installOptions.isEmpty {
+            args.append("--install-options=\(installOptions.joined(separator: ","))")
+        }
+        args.flag("--use-delta-install", useDeltaInstall)
+        args.flag("--debug", debug)
+        return args.arguments
     }
 }
