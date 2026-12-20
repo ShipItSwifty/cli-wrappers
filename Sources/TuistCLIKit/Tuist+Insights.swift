@@ -4,39 +4,51 @@ internal import WrapperSupport
 // MARK: - xcodebuild
 
 extension Tuist {
-    /// `tuist xcodebuild build [--run-report-path <path>] <arguments>…`: runs `xcodebuild build`
+    /// `tuist xcodebuild build [--run-report-path <path>] <xcodebuildArguments>…`: runs `xcodebuild build`
     /// and reports the build to the Tuist server. The successor of the deprecated `tuist build`.
     ///
-    /// Tuist options render before `arguments`, because Tuist stops reading its own options at the
+    /// Tuist options render before `xcodebuildArguments`, because Tuist stops reading its own options at the
     /// first `xcodebuild` argument and forwards the rest, including ``trailingArguments(_:)``.
     ///
     /// - Parameters:
-    ///   - arguments: The `xcodebuild` arguments, such as `-scheme` and `-destination`.
+    ///   - xcodebuildArguments: The `xcodebuild` arguments, such as `-scheme` and `-destination`.
     ///   - runReportPath: Where to save a JSON report of the run with its dashboard URLs
     ///     (`--run-report-path`).
-    public func xcodebuildBuild(arguments: [String], runReportPath: String? = nil) -> Self {
+    public func xcodebuildBuild(xcodebuildArguments: [String], runReportPath: String? = nil) -> Self {
         var args = ArgumentList(["xcodebuild", "build"])
         args.option("--run-report-path", runReportPath)
-        return select(Operation(leading: args.arguments, tail: arguments))
+        return select(Operation(leading: args.arguments, tail: xcodebuildArguments))
     }
 
-    /// `tuist xcodebuild build-for-testing [<sharding>…] <arguments>…`: runs
-    /// `xcodebuild build-for-testing` with Tuist's insights, optionally planning test shards.
+    /// `tuist xcodebuild build-for-testing [--selective-testing | --no-selective-testing]
+    /// [<sharding>…] <xcodebuildArguments>…`: runs `xcodebuild build-for-testing` with Tuist's
+    /// insights, optionally planning test shards.
     ///
     /// - Parameters:
-    ///   - arguments: The `xcodebuild` arguments.
+    ///   - xcodebuildArguments: The `xcodebuild` arguments.
+    ///   - selectiveTesting: Build only the tests whose inputs changed (`--selective-testing`) or
+    ///     every test (`--no-selective-testing`); `nil` keeps the tool's default. Tuist releases
+    ///     after 4.220 take the flag; 4.220 and earlier reject it.
     ///   - sharding: How to split the built tests into shards.
-    public func xcodebuildBuildForTesting(arguments: [String], sharding: TuistShardPlan? = nil) -> Self {
+    public func xcodebuildBuildForTesting(
+        xcodebuildArguments: [String],
+        selectiveTesting: Bool? = nil,
+        sharding: TuistShardPlan? = nil
+    ) -> Self {
         var args = ArgumentList(["xcodebuild", "build-for-testing"])
+        args.toggle("selective-testing", selectiveTesting)
         args.append(contentsOf: sharding?.arguments ?? [])
-        return select(Operation(leading: args.arguments, tail: arguments))
+        return select(Operation(leading: args.arguments, tail: xcodebuildArguments))
     }
 
-    /// `tuist xcodebuild test [<options>…] <arguments>…`: runs `xcodebuild test` and reports the
-    /// results to the Tuist server.
+    /// `tuist xcodebuild test [<options>…] <xcodebuildArguments>…`: runs `xcodebuild test` and
+    /// reports the results to the Tuist server.
     ///
     /// - Parameters:
-    ///   - arguments: The `xcodebuild` arguments.
+    ///   - xcodebuildArguments: The `xcodebuild` arguments.
+    ///   - selectiveTesting: Run only the tests whose inputs changed (`--selective-testing`) or
+    ///     every test (`--no-selective-testing`); `nil` keeps the tool's default. Tuist releases
+    ///     after 4.220 take the flag; 4.220 and earlier reject it.
     ///   - skipQuarantine: Run quarantined tests too (`--skip-quarantine`).
     ///   - shard: The shard of a plan to run.
     ///   - inspectMode: How test results are processed (`--inspect-mode`); `nil` keeps the tool's
@@ -48,7 +60,8 @@ extension Tuist {
     ///     (`--stress-new-tests`).
     ///   - runReportPath: Where to save a JSON report of the run (`--run-report-path`).
     public func xcodebuildTest(
-        arguments: [String],
+        xcodebuildArguments: [String],
+        selectiveTesting: Bool? = nil,
         skipQuarantine: Bool = false,
         shard: TuistShard? = nil,
         inspectMode: TuistTestProcessingMode? = nil,
@@ -58,6 +71,7 @@ extension Tuist {
         runReportPath: String? = nil
     ) -> Self {
         var args = ArgumentList(["xcodebuild", "test"])
+        args.toggle("selective-testing", selectiveTesting)
         args.flag("--skip-quarantine", skipQuarantine)
         args.append(contentsOf: shard?.arguments ?? [])
         args.option("--inspect-mode", inspectMode?.rawValue)
@@ -65,14 +79,14 @@ extension Tuist {
         args.option("--snapshot-set", snapshotSet)
         args.option("--stress-new-tests", stressNewTests?.rawValue)
         args.option("--run-report-path", runReportPath)
-        return select(Operation(leading: args.arguments, tail: arguments))
+        return select(Operation(leading: args.arguments, tail: xcodebuildArguments))
     }
 
-    /// `tuist xcodebuild test-without-building [<options>…] <arguments>…`: runs
+    /// `tuist xcodebuild test-without-building [<options>…] <xcodebuildArguments>…`: runs
     /// `xcodebuild test-without-building` and reports the results to the Tuist server.
     ///
     /// - Parameters:
-    ///   - arguments: The `xcodebuild` arguments, such as `-xctestrun`.
+    ///   - xcodebuildArguments: The `xcodebuild` arguments, such as `-xctestrun`.
     ///   - skipQuarantine: Run quarantined tests too (`--skip-quarantine`).
     ///   - shard: The shard of a plan to run.
     ///   - inspectMode: How test results are processed (`--inspect-mode`); `nil` keeps the tool's
@@ -81,7 +95,7 @@ extension Tuist {
     ///     (`--no-snapshots`); `nil` keeps the tool's default.
     ///   - snapshotSet: The snapshot set uploaded images belong to (`--snapshot-set`).
     public func xcodebuildTestWithoutBuilding(
-        arguments: [String],
+        xcodebuildArguments: [String],
         skipQuarantine: Bool = false,
         shard: TuistShard? = nil,
         inspectMode: TuistTestProcessingMode? = nil,
@@ -94,14 +108,16 @@ extension Tuist {
         args.option("--inspect-mode", inspectMode?.rawValue)
         args.toggle("snapshots", snapshots)
         args.option("--snapshot-set", snapshotSet)
-        return select(Operation(leading: args.arguments, tail: arguments))
+        return select(Operation(leading: args.arguments, tail: xcodebuildArguments))
     }
 
-    /// `tuist xcodebuild archive <arguments>…`: runs `xcodebuild archive` with Tuist's insights.
+    /// `tuist xcodebuild archive <xcodebuildArguments>…`: runs `xcodebuild archive` with Tuist's
+    /// insights.
     ///
-    /// - Parameter arguments: The `xcodebuild` arguments, such as `-scheme` and `-archivePath`.
-    public func xcodebuildArchive(arguments: [String]) -> Self {
-        select(Operation(leading: ["xcodebuild", "archive"], tail: arguments))
+    /// - Parameter xcodebuildArguments: The `xcodebuild` arguments, such as `-scheme` and
+    ///   `-archivePath`.
+    public func xcodebuildArchive(xcodebuildArguments: [String]) -> Self {
+        select(Operation(leading: ["xcodebuild", "archive"], tail: xcodebuildArguments))
     }
 }
 
