@@ -4,19 +4,15 @@ internal import WrapperSupport
 
 /// A fluent wrapper for the Android `emulator` command-line tool.
 ///
-/// Used to start and manage Android Virtual Devices (AVDs) in CI environments.
+/// Starts Android Virtual Devices (AVDs) and lists them. Every start option defaults to the
+/// emulator's own default and renders nothing at that default.
 ///
 /// ## Usage
 /// ```swift
-/// // Start emulator headless (CI mode). The emulator never exits on its own, so spawn it
-/// // instead of running it; `run()` would wait forever.
-/// let emulator = Emulator(context: context.shell).start(avd: "test_device", headless: true)
+/// // Start an emulator without a window. It never exits on its own, so spawn it instead of
+/// // running it; `run()` would wait forever.
+/// let emulator = Emulator(context: shell).start(avd: "Pixel_8", noWindow: true, noAudio: true)
 /// let process = try await emulator.spawn()
-///
-/// // Wait for boot (separate adb call)
-/// let booted = try await Adb(context: context.shell)
-///     .shell("getprop sys.boot_completed")
-///     .run()
 ///
 /// // Stop the emulator when finished
 /// await process.teardownAndWait()
@@ -32,25 +28,33 @@ public struct Emulator: RunnableCommandFamily {
     /// Creates an `Emulator` command family bound to a shell context.
     ///
     /// - Parameters:
-    ///   - context: Shell execution context.
-    ///   - executablePath: Explicit `emulator` path. When `nil`, uses
-    ///     `$ANDROID_HOME/emulator/emulator` (or `$ANDROID_SDK_ROOT/…`) from the shell context's
-    ///     environment if it exists — the SDK does not put `emulator/` on `PATH` — and otherwise
-    ///     falls back to `emulator` on `PATH`.
-    public init(context: ShellContext = .init(), executablePath: String? = nil) {
+    ///   - context: The shell context that supplies the executor, environment, and search paths
+    ///     used at runtime.
+    ///   - executablePath: The `emulator` executable. The bare name `emulator` (the default) is
+    ///     looked up as `$ANDROID_HOME/emulator/emulator` (or `$ANDROID_SDK_ROOT/…`) from the shell
+    ///     context's environment, because the SDK does not put `emulator/` on `PATH`, and is
+    ///     otherwise left to `PATH`; any other value is used unchanged.
+    public init(context: ShellContext = ShellContext(), executablePath: String = "emulator") {
         self.spec = CommandSpec(
-            executable: executablePath ?? Self.resolveExecutable(environment: context.environment),
+            executable: Self.resolveExecutable(executablePath, environment: context.environment),
             context: context
         )
     }
 
-    /// Resolves the SDK's `emulator` binary from `ANDROID_HOME` / `ANDROID_SDK_ROOT`, falling back
-    /// to `emulator` on `PATH`.
+    /// Resolves the SDK's `emulator` binary from `ANDROID_HOME` / `ANDROID_SDK_ROOT` when
+    /// `executablePath` is the bare tool name, falling back to `emulator` on `PATH`.
     static func resolveExecutable(
+        _ executablePath: String = "emulator",
         environment: [String: String],
         fileExists: (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) }
     ) -> String {
-        AndroidSDK.executable(["emulator/emulator"], fallback: "emulator", environment: environment, fileExists: fileExists)
+        AndroidSDK.resolve(
+            executablePath,
+            tool: "emulator",
+            relativePaths: ["emulator/emulator"],
+            environment: environment,
+            fileExists: fileExists
+        )
     }
 
     // MARK: - RunnableCommandFamily
@@ -60,75 +64,97 @@ public struct Emulator: RunnableCommandFamily {
         modified(self) { $0.spec.config = update($0.spec.config) }
     }
 
-    /// Redirects stdout.
+    /// Redirects stdout for the built `emulator` command.
     public func settingStdoutDestination(_ destination: OutputDestination) -> Self {
         modified(self) { $0.spec.stdout = destination }
     }
 
-    /// Redirects stderr.
+    /// Redirects stderr for the built `emulator` command.
     public func settingStderrDestination(_ destination: OutputDestination) -> Self {
         modified(self) { $0.spec.stderr = destination }
     }
 
-    /// Builds the raw `emulator` command.
+    /// Builds the raw `emulator` command. Pure: launches nothing.
     public func command() -> Command {
         spec.command()
     }
 
-    // MARK: - Subcommands
+    // MARK: - Escape hatches
+
+    /// Selects an operation this wrapper does not model. `arguments` replace the current operation.
+    public func custom(_ arguments: [String]) -> Self {
+        operation(arguments)
+    }
+
+    /// Sets raw arguments placed after the selected operation's own, replacing earlier ones, for a
+    /// flag this wrapper does not model (`-memory`, `-netdelay`, `-feature`, …). Selecting another
+    /// operation drops them.
+    public func trailingArguments(_ arguments: [String]) -> Self {
+        modified(self) { $0.spec.trailingArguments = arguments }
+    }
+
+    // MARK: - Operations
 
     /// **Mutating**: `emulator -avd <name> [options]` — Start an AVD.
     ///
+    /// The emulator runs until it is shut down, so spawn the command instead of awaiting `run()`.
+    ///
     /// - Parameters:
-    ///   - avd: AVD name (as returned by ``list()`` or `avdmanager list avd`).
-    ///   - headless: Pass `-no-window -no-audio -no-boot-anim` for headless CI operation. Required
-    ///     on machines without a display, where a windowed emulator exits immediately.
-    ///   - gpu: GPU acceleration mode (e.g. `"swiftshader_indirect"` for CI without GPU).
-    ///   - snapshot: Quick-boot snapshot handling; `.disabled` cold boots and never saves, so every
-    ///     run starts from the same device state.
+    ///   - avd: AVD name (as listed by ``listAVDs()`` or `avdmanager list avd`).
+    ///   - noWindow: Pass `-no-window` to run without a display window. Needed on machines without
+    ///     a display, where a windowed emulator exits at once.
+    ///   - noAudio: Pass `-no-audio` to disable audio support.
+    ///   - noBootAnim: Pass `-no-boot-anim` to skip the boot animation.
+    ///   - gpu: Pass `-gpu <mode>` to override the AVD's GPU emulation mode.
+    ///   - snapshot: Quick-boot snapshot handling. The default, ``EmulatorSnapshot/loadAndSave``,
+    ///     passes nothing.
     ///   - wipeData: Pass `-wipe-data` to reset user data to factory state.
     ///   - readOnly: Pass `-read-only` so several emulators can run from the same AVD concurrently.
     ///   - port: Pass `-port <n>` to pin the console port, which fixes the serial to
-    ///     `emulator-<n>` (must be an even number between 5554 and 5682).
+    ///     `emulator-<n>`. The emulator takes an even number from 5554 to 5682.
     public func start(
         avd: String,
-        headless: Bool = false,
-        gpu: String? = nil,
+        noWindow: Bool = false,
+        noAudio: Bool = false,
+        noBootAnim: Bool = false,
+        gpu: EmulatorGPU? = nil,
         snapshot: EmulatorSnapshot = .loadAndSave,
         wipeData: Bool = false,
         readOnly: Bool = false,
-        port: Int? = nil,
-        additionalArguments: [String] = []
+        port: Int? = nil
     ) -> Self {
-        var args = ["-avd", avd]
-        if headless {
-            args += ["-no-window", "-no-audio", "-no-boot-anim"]
-        }
-        if let gpu {
-            args += ["-gpu", gpu]
-        }
-        args += snapshot.arguments
-        if wipeData { args.append("-wipe-data") }
-        if readOnly { args.append("-read-only") }
-        if let port { args += ["-port", String(port)] }
-        return operation(args + additionalArguments)
+        var args = ArgumentList(["-avd", avd])
+        args.flag("-no-window", noWindow)
+        args.flag("-no-audio", noAudio)
+        args.flag("-no-boot-anim", noBootAnim)
+        args.option("-gpu", gpu?.rawValue)
+        args.append(contentsOf: snapshot.arguments)
+        args.flag("-wipe-data", wipeData)
+        args.flag("-read-only", readOnly)
+        args.option("-port", port)
+        return operation(args.arguments)
     }
 
-    /// `emulator -list-avds` — List all available AVDs.
-    public func list() -> Self {
+    /// `emulator -list-avds` — List the available AVDs, one name per line.
+    public func listAVDs() -> Self {
         operation(["-list-avds"])
+    }
+
+    /// `emulator -version` — Report the emulator version.
+    public func version() -> Self {
+        operation(["-version"])
     }
 
     // MARK: - Private
 
     private func operation(_ values: [String]) -> Self {
-        modified(self) { $0.spec.arguments = values }
+        modified(self) { $0.spec.select(values) }
     }
 }
 
 /// How the emulator uses its quick-boot snapshot.
-public enum EmulatorSnapshot: Sendable, Equatable {
-    /// Load the snapshot at boot and save it on exit (the emulator's default).
+public enum EmulatorSnapshot: Sendable, Equatable, Hashable, CaseIterable {
+    /// Load the snapshot at boot and save it on exit (the emulator's default; passes nothing).
     case loadAndSave
     /// Load the snapshot for a fast boot but never save, so state does not accumulate (`-no-snapshot-save`).
     case loadOnly
@@ -137,6 +163,7 @@ public enum EmulatorSnapshot: Sendable, Equatable {
     /// Cold boot and never save (`-no-snapshot`).
     case disabled
 
+    /// The arguments this mode renders.
     public var arguments: [String] {
         switch self {
         case .loadAndSave: []
@@ -145,4 +172,32 @@ public enum EmulatorSnapshot: Sendable, Equatable {
         case .disabled: ["-no-snapshot"]
         }
     }
+}
+
+/// A GPU emulation mode for `emulator -gpu`.
+///
+/// The accepted modes change between emulator releases; `emulator -help-gpu` lists the installed
+/// emulator's. Older releases also take modes such as `swiftshader_indirect`, which
+/// ``init(_:)`` passes through.
+public struct EmulatorGPU: Sendable, Equatable, Hashable {
+    /// The mode name passed to `-gpu`.
+    public let rawValue: String
+
+    /// Creates a mode the members below do not model.
+    public init(_ rawValue: String) {
+        self.rawValue = rawValue
+    }
+
+    /// `auto`: let the emulator choose a renderer.
+    public static let auto = Self("auto")
+    /// `host`: use the host's GPU drivers.
+    public static let host = Self("host")
+    /// `software`: the default software renderer.
+    public static let software = Self("software")
+    /// `lavapipe`: Lavapipe for Vulkan with a software GLES backend.
+    public static let lavapipe = Self("lavapipe")
+    /// `swiftshader`: SwiftShader for GLES and Vulkan.
+    public static let swiftshader = Self("swiftshader")
+    /// `swangle`: ANGLE on SwiftShader for GLES, SwiftShader for Vulkan.
+    public static let swangle = Self("swangle")
 }
