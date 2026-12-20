@@ -2,11 +2,19 @@ import Foundation
 import SwiftyShell
 internal import WrapperSupport
 
-/// A fluent wrapper for the `xcrun` command.
+/// A typed wrapper for `xcrun`, which finds and runs the developer tools of the selected Xcode:
+/// `xcrun [options] <tool> [arguments]`.
+///
+/// Options persist. Running a tool, finding one, or printing an SDK value is the operation, so
+/// selecting another replaces it.
+///
+/// ```swift
+/// let path = try await Xcrun(context: shell).find("simctl").run().stdout
+/// let sdk = try await Xcrun(context: shell).option(.sdk("iphoneos")).showSDKPath().run().stdout
+/// ```
 public struct Xcrun: RunnableCommandFamily {
     private var spec: CommandSpec
     private var options: [XcrunOption] = []
-    private var trailing: [String] = []
 
     /// The shell context used when running this command family.
     public var context: ShellContext { spec.config.context }
@@ -14,7 +22,7 @@ public struct Xcrun: RunnableCommandFamily {
     /// Creates an `xcrun` command family bound to a shell context.
     ///
     /// - Parameter executablePath: The executable to run, resolved through `PATH` when it has no slash.
-    public init(context: ShellContext = .init(), executablePath: String = "xcrun") {
+    public init(context: ShellContext = ShellContext(), executablePath: String = "xcrun") {
         self.spec = CommandSpec(executable: executablePath, context: context)
     }
 
@@ -33,38 +41,105 @@ public struct Xcrun: RunnableCommandFamily {
         modified(self) { $0.spec.stderr = destination }
     }
 
-    /// Appends a typed `xcrun` option.
+    // MARK: - Options
+
+    /// Appends a typed `xcrun` option. Options are placed before the operation and persist when
+    /// another operation is selected.
     public func option(_ option: XcrunOption) -> Self {
         modified(self) { $0.options.append(option) }
     }
 
-    /// Appends multiple typed `xcrun` options.
+    /// Appends several typed `xcrun` options.
     public func options(_ values: [XcrunOption]) -> Self {
         modified(self) { $0.options += values }
     }
 
-    /// Appends a tool name such as `simctl`.
-    public func tool(_ value: String) -> Self {
-        trailingArgument(value)
+    // MARK: - Operations
+
+    /// `xcrun [options] <name> [arguments]`: finds and runs a tool.
+    ///
+    /// - Parameters:
+    ///   - name: The tool's name, such as `simctl` or `swift-demangle`.
+    ///   - arguments: Arguments passed to the tool.
+    public func tool(_ name: String, arguments: [String] = []) -> Self {
+        operation([name] + arguments)
     }
 
-    /// Appends a trailing argument.
-    public func trailingArgument(_ value: String) -> Self {
-        modified(self) { $0.trailing.append(value) }
+    /// `xcrun [options] --find <name>`: prints the tool's path without running it.
+    public func find(_ name: String) -> Self {
+        operation(["--find", name])
     }
 
-    /// Appends multiple trailing arguments.
-    public func trailingArguments(_ values: [String]) -> Self {
-        modified(self) { $0.trailing += values }
+    /// `xcrun [options] --show-sdk-path`: prints the selected SDK's install path.
+    public func showSDKPath() -> Self {
+        operation(["--show-sdk-path"])
     }
 
-    /// Enters the typed `simctl` command family.
+    /// `xcrun [options] --show-sdk-version`: prints the selected SDK's version.
+    public func showSDKVersion() -> Self {
+        operation(["--show-sdk-version"])
+    }
+
+    /// `xcrun [options] --show-sdk-build-version`: prints the selected SDK's build version.
+    public func showSDKBuildVersion() -> Self {
+        operation(["--show-sdk-build-version"])
+    }
+
+    /// `xcrun [options] --show-sdk-platform-path`: prints the selected SDK's platform path.
+    public func showSDKPlatformPath() -> Self {
+        operation(["--show-sdk-platform-path"])
+    }
+
+    /// `xcrun [options] --show-sdk-platform-version`: prints the selected SDK's platform version.
+    public func showSDKPlatformVersion() -> Self {
+        operation(["--show-sdk-platform-version"])
+    }
+
+    /// `xcrun [options] --show-toolchain-path`: prints the selected toolchain's path.
+    public func showToolchainPath() -> Self {
+        operation(["--show-toolchain-path"])
+    }
+
+    /// `xcrun --version`.
+    public func version() -> Self {
+        operation(["--version"])
+    }
+
+    /// `xcrun --help`.
+    public func help() -> Self {
+        operation(["--help"])
+    }
+
+    /// Enters the typed `simctl` command family, run as `<xcrun> [options] simctl`. The executable,
+    /// configuration, output destinations, and this value's options carry over; a selected
+    /// operation does not.
     public func simctl() -> Simctl {
-        Simctl(xcrun: self)
+        var hosted = spec
+        hosted.prefix = spec.prefix + options.flatMap(\.arguments) + ["simctl"]
+        hosted.select([])
+        return Simctl(spec: hosted)
     }
 
-    /// Builds the raw `xcrun` command.
+    // MARK: - Escape hatches
+
+    /// Selects an operation this wrapper does not model. `arguments` replace the current operation;
+    /// configured options are kept.
+    public func custom(_ arguments: [String]) -> Self {
+        operation(arguments)
+    }
+
+    /// Sets raw arguments placed after the selected operation's own, replacing earlier ones. For
+    /// ``tool(_:arguments:)`` they reach the tool. Selecting another operation drops them.
+    public func trailingArguments(_ arguments: [String]) -> Self {
+        modified(self) { $0.spec.trailingArguments = arguments }
+    }
+
+    /// Builds the raw `xcrun` command. Pure: launches nothing.
     public func command() -> Command {
-        modified(spec) { $0.arguments = options.flatMap(\.arguments) + trailing }.command()
+        modified(spec) { $0.globalArguments = options.flatMap(\.arguments) }.command()
+    }
+
+    private func operation(_ values: [String]) -> Self {
+        modified(self) { $0.spec.select(values) }
     }
 }

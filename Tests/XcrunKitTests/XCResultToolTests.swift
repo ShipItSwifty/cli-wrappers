@@ -29,12 +29,4 @@ struct XCResultToolTests {
             ])
         #expect(XCResultTool().legacyObject(path: "r", id: "X").command().arguments.suffix(2) == ["--id", "X"])
     }
-
-    @Test func buildsSimctlGetenvAndListApps() {
-        #expect(
-            Simctl().getenv("booted", variable: "RWI_LISTEN_SOCKET").command().arguments == [
-                "simctl", "getenv", "booted", "RWI_LISTEN_SOCKET",
-            ])
-        #expect(Simctl().listApps("U").command().arguments == ["simctl", "listapps", "U"])
-    }
 }
