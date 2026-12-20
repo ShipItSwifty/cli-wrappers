@@ -16,11 +16,13 @@ internal import WrapperSupport
 /// ```
 ///
 /// `tuist test`, `tuist build`, and `tuist generate` are command groups whose default subcommand is
-/// `run`, so ``test(scheme:testPlan:options:xcodebuildArguments:)``, ``build(scheme:clean:)``, and
-/// ``generate(open:binaryCache:focusTargets:cacheProfile:destination:)`` render `run` explicitly: a
-/// scheme or focus target named like another subcommand of the group, such as `list` or `xcode`,
-/// then stays a scheme or target. This needs Tuist 4.136 or later, the first release with all
-/// three `run` subcommands.
+/// `run`. ``test(scheme:testPlan:options:xcodebuildArguments:)``, ``build(scheme:clean:)``, and
+/// ``generate(open:binaryCache:focusTargets:cacheProfile:destination:)`` render `run` only when a
+/// scheme or focus targets follow, so one named like another subcommand of the group, such as
+/// `list` or `xcode`, stays a scheme or target. That form needs Tuist 4.131 (`test run`), 4.134
+/// (`build run`), or 4.136 (`generate run`) or later. Without a scheme or focus target the group's
+/// default subcommand runs, as `tuist test`, `tuist build`, and `tuist generate` did before they
+/// became groups.
 ///
 /// Commands that manage Tuist accounts, organizations, projects, tokens, runners, sandboxes, or the
 /// server's build and test dashboards are not modelled; select them with ``custom(_:)``.
@@ -130,9 +132,9 @@ public struct Tuist: RunnableCommandFamily {
         return select(Operation(leading: args.arguments, shared: [.path], tail: swiftPackageArguments))
     }
 
-    /// **Mutating**: `tuist generate run [--open | --no-open] [--binary-cache | --no-binary-cache]
+    /// **Mutating**: `tuist generate [run] [--open | --no-open] [--binary-cache | --no-binary-cache]
     /// [--cache-profile <profile>] [--destination <destination>] [<focusTargets>…]`: generates the
-    /// Xcode workspace. Needs Tuist 4.136 or later.
+    /// Xcode workspace. `run` renders only with focus targets, and then needs Tuist 4.136 or later.
     ///
     /// - Parameters:
     ///   - open: Open the generated project in Xcode (`--open`) or not (`--no-open`); `nil` keeps
@@ -152,7 +154,7 @@ public struct Tuist: RunnableCommandFamily {
         cacheProfile: TuistCacheProfile? = nil,
         destination: TuistCacheDestination? = nil
     ) -> Self {
-        var args = ArgumentList(["generate", "run"])
+        var args = ArgumentList(["generate"] + (focusTargets.isEmpty ? [] : ["run"]))
         args.toggle("open", open)
         args.toggle("binary-cache", binaryCache)
         args.option("--cache-profile", cacheProfile?.rawValue)
@@ -235,7 +237,8 @@ public struct Tuist: RunnableCommandFamily {
 
     // MARK: - Build, test, and run
 
-    /// `tuist build run [--clean] [<scheme>]`: builds the project. Needs Tuist 4.134 or later.
+    /// `tuist build [run] [--clean] [<scheme>]`: builds the project. `run` renders only with a
+    /// scheme, and then needs Tuist 4.134 or later.
     ///
     /// Tuist deprecates and hides `tuist build run` in favour of `tuist xcodebuild build`
     /// (``xcodebuildBuild(xcodebuildArguments:runReportPath:)``), so this method models no further
@@ -245,14 +248,14 @@ public struct Tuist: RunnableCommandFamily {
     ///   - scheme: The scheme to build; every buildable scheme when `nil`.
     ///   - clean: Clean the project before building (`--clean`).
     public func build(scheme: String? = nil, clean: Bool = false) -> Self {
-        var args = ArgumentList(["build", "run"])
+        var args = ArgumentList(["build"] + (scheme == nil ? [] : ["run"]))
         args.flag("--clean", clean)
         return select(
             Operation(leading: args.arguments, shared: [.path, .configuration, .platform, .destination], tail: scheme.map { [$0] } ?? []))
     }
 
-    /// `tuist test run [<scheme>] [--test-plan <name>] [<options>…] [-- <xcodebuildArguments>…]`:
-    /// tests the project. Needs Tuist 4.131 or later.
+    /// `tuist test [run <scheme>] [--test-plan <name>] [<options>…] [-- <xcodebuildArguments>…]`:
+    /// tests the project. `run` renders only with a scheme, and then needs Tuist 4.131 or later.
     ///
     /// The scheme renders right after `test run`, because `--test-targets`, `--skip-test-targets`,
     /// `--filter-configurations`, and `--skip-configurations` take every value up to the next
@@ -270,8 +273,8 @@ public struct Tuist: RunnableCommandFamily {
         options: TuistTestOptions = TuistTestOptions(),
         xcodebuildArguments: [String] = []
     ) -> Self {
-        var args = ArgumentList(["test", "run"])
-        args.append(contentsOf: scheme.map { [$0] } ?? [])
+        var args = ArgumentList(["test"])
+        args.append(contentsOf: scheme.map { ["run", $0] } ?? [])
         args.option("--test-plan", testPlan)
         args.append(contentsOf: options.arguments)
         return select(

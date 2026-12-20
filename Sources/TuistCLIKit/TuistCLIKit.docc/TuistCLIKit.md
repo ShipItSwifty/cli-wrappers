@@ -25,9 +25,11 @@ let generate = try await tuist.generate(open: false).run()
 let test = try await tuist.platform(.iOS).device("iPhone 16").test(scheme: "ExampleApp").run()
 ```
 
-`test`, `build`, and `generate` render their `run` subcommand (`tuist test run …`), so a scheme or
-focus target named like another subcommand of the group, such as `list` or `xcode`, stays a scheme
-or target. This needs Tuist 4.136 or later.
+`test`, `build`, and `generate` render their `run` subcommand only when a scheme or focus targets
+follow (`tuist test run ExampleApp …`), so one named like another subcommand of the group, such as
+`list` or `xcode`, stays a scheme or target. That form needs Tuist 4.131 (`test run`), 4.134
+(`build run`), or 4.136 (`generate run`) or later; without a scheme or focus target the group's
+default subcommand runs (`tuist generate --no-open`).
 
 `generate(open:)` passes `--open` or `--no-open` only when asked: `nil` keeps Tuist's default,
 which opens Xcode outside CI. ``TuistCleanCategory`` is open, because the set of cache categories
