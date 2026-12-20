@@ -107,9 +107,9 @@ public struct XcodeBuildOption: Sendable, Equatable, Hashable {
     public static func resultStreamPath(_ value: String) -> Self {
         Self("-resultStreamPath", value)
     }
-    /// Emits `-resultBundleVersion <value>`.
-    public static func resultBundleVersion(_ value: String) -> Self {
-        Self("-resultBundleVersion", value)
+    /// Emits `-resultBundleVersion <version>`. `xcodebuild -help` documents `3` as the default.
+    public static func resultBundleVersion(_ version: Int) -> Self {
+        Self("-resultBundleVersion", String(version))
     }
     /// Emits `-clonedSourcePackagesDirPath <value>`.
     public static func clonedSourcePackagesDirPath(_ value: String) -> Self {
@@ -122,6 +122,15 @@ public struct XcodeBuildOption: Sendable, Equatable, Hashable {
     /// Emits `-enableCodeCoverage <YES|NO>`.
     public static func enableCodeCoverage(_ enabled: Bool) -> Self {
         Self("-enableCodeCoverage", enabled ? "YES" : "NO")
+    }
+    /// Emits `-enableCodesizeProfile <YES|NO>`: generate SIL, LLVM IR, and optimization records for
+    /// code size profiling.
+    public static func enableCodesizeProfile(_ enabled: Bool) -> Self {
+        Self("-enableCodesizeProfile", enabled ? "YES" : "NO")
+    }
+    /// Emits `-codesizeProfileOutputDir <path>`: where code size profiling output goes.
+    public static func codesizeProfileOutputDir(_ path: String) -> Self {
+        Self("-codesizeProfileOutputDir", path)
     }
     /// Emits `-skipUnavailableActions`.
     public static let skipUnavailableActions = Self("-skipUnavailableActions")
@@ -153,6 +162,16 @@ public struct XcodeBuildOption: Sendable, Equatable, Hashable {
     public static func skipTesting(_ identifier: String) -> Self {
         Self("-skip-testing:\(identifier)")
     }
+    /// Emits `-skip-testing @<path>`: reads newline-delimited test identifiers from a response file.
+    public static func skipTesting(responseFile path: String) -> Self {
+        Self("-skip-testing", "@\(path)")
+    }
+    /// Emits `-disable-concurrent-destination-testing`: run the suite to completion on one
+    /// destination before starting the next.
+    public static let disableConcurrentDestinationTesting = Self("-disable-concurrent-destination-testing")
+    /// Emits `-parallelize-tests-among-destinations`: with parallel testing and several
+    /// destinations, distribute test classes among them instead of running every test on each.
+    public static let parallelizeTestsAmongDestinations = Self("-parallelize-tests-among-destinations")
     /// Emits `-test-timeouts-enabled <YES|NO>`.
     public static func testTimeoutsEnabled(_ enabled: Bool) -> Self {
         Self("-test-timeouts-enabled", enabled ? "YES" : "NO")
@@ -185,9 +204,9 @@ public struct XcodeBuildOption: Sendable, Equatable, Hashable {
     public static func skipTestConfiguration(_ value: String) -> Self {
         Self("-skip-test-configuration", value)
     }
-    /// Emits `-collect-test-diagnostics <value>`.
-    public static func collectTestDiagnostics(_ value: String) -> Self {
-        Self("-collect-test-diagnostics", value)
+    /// Emits `-collect-test-diagnostics <on-failure|never>`.
+    public static func collectTestDiagnostics(_ collection: XcodeBuildTestDiagnosticsCollection) -> Self {
+        Self("-collect-test-diagnostics", collection.rawValue)
     }
     /// Emits `-testLanguage <value>`.
     public static func testLanguage(_ value: String) -> Self {
@@ -199,15 +218,15 @@ public struct XcodeBuildOption: Sendable, Equatable, Hashable {
     }
     /// Emits `-enumerate-tests`.
     public static let enumerateTests = Self("-enumerate-tests")
-    /// Emits `-test-enumeration-style <value>`.
-    public static func testEnumerationStyle(_ value: String) -> Self {
-        Self("-test-enumeration-style", value)
+    /// Emits `-test-enumeration-style <hierarchical|flat>`.
+    public static func testEnumerationStyle(_ style: XcodeBuildTestEnumerationStyle) -> Self {
+        Self("-test-enumeration-style", style.rawValue)
     }
-    /// Emits `-test-enumeration-format <value>`.
-    public static func testEnumerationFormat(_ value: String) -> Self {
-        Self("-test-enumeration-format", value)
+    /// Emits `-test-enumeration-format <text|json>`.
+    public static func testEnumerationFormat(_ format: XcodeBuildTestEnumerationFormat) -> Self {
+        Self("-test-enumeration-format", format.rawValue)
     }
-    /// Emits `-test-enumeration-output-path <value>`.
+    /// Emits `-test-enumeration-output-path <value>`; `-` writes to standard output.
     public static func testEnumerationOutputPath(_ value: String) -> Self {
         Self("-test-enumeration-output-path", value)
     }
@@ -227,27 +246,27 @@ public struct XcodeBuildOption: Sendable, Equatable, Hashable {
     public static func packageCachePath(_ value: String) -> Self {
         Self("-packageCachePath", value)
     }
-    /// Emits `-packageAuthorizationProvider <value>`.
-    public static func packageAuthorizationProvider(_ value: String) -> Self {
-        Self("-packageAuthorizationProvider", value)
+    /// Emits `-packageAuthorizationProvider <keychain|netrc>`.
+    public static func packageAuthorizationProvider(_ provider: XcodeBuildPackageAuthorizationProvider) -> Self {
+        Self("-packageAuthorizationProvider", provider.rawValue)
     }
     /// Emits `-defaultPackageRegistryURL <value>`.
     public static func defaultPackageRegistryURL(_ value: String) -> Self {
         Self("-defaultPackageRegistryURL", value)
     }
-    /// Emits `-packageDependencySCMToRegistryTransformation <value>`.
-    public static func packageDependencySCMToRegistryTransformation(_ value: String) -> Self {
-        Self("-packageDependencySCMToRegistryTransformation", value)
+    /// Emits `-packageDependencySCMToRegistryTransformation <none|useRegistryIdentity|useRegistryIdentityAndSources>`.
+    public static func packageDependencySCMToRegistryTransformation(_ transformation: XcodeBuildPackageRegistryTransformation) -> Self {
+        Self("-packageDependencySCMToRegistryTransformation", transformation.rawValue)
     }
     /// Emits `-skipPackageSignatureValidation`.
     public static let skipPackageSignatureValidation = Self("-skipPackageSignatureValidation")
-    /// Emits `-packageFingerprintPolicy <value>`.
-    public static func packageFingerprintPolicy(_ value: String) -> Self {
-        Self("-packageFingerprintPolicy", value)
+    /// Emits `-packageFingerprintPolicy <warn|strict>`.
+    public static func packageFingerprintPolicy(_ policy: XcodeBuildPackagePolicy) -> Self {
+        Self("-packageFingerprintPolicy", policy.rawValue)
     }
-    /// Emits `-packageSigningEntityPolicy <value>`.
-    public static func packageSigningEntityPolicy(_ value: String) -> Self {
-        Self("-packageSigningEntityPolicy", value)
+    /// Emits `-packageSigningEntityPolicy <warn|strict>`.
+    public static func packageSigningEntityPolicy(_ policy: XcodeBuildPackagePolicy) -> Self {
+        Self("-packageSigningEntityPolicy", policy.rawValue)
     }
     /// Emits `-allowProvisioningUpdates`.
     public static let allowProvisioningUpdates = Self("-allowProvisioningUpdates")
@@ -265,10 +284,14 @@ public struct XcodeBuildOption: Sendable, Equatable, Hashable {
     public static func authenticationKeyIssuerID(_ value: String) -> Self {
         Self("-authenticationKeyIssuerID", value)
     }
-    /// Emits `-scmProvider <value>`.
-    public static func scmProvider(_ value: String) -> Self {
-        Self("-scmProvider", value)
+    /// Emits `-scmProvider <system|xcode>`.
+    public static func scmProvider(_ provider: XcodeBuildSCMProvider) -> Self {
+        Self("-scmProvider", provider.rawValue)
     }
     /// Emits `-showBuildTimingSummary`.
     public static let showBuildTimingSummary = Self("-showBuildTimingSummary")
+    /// Emits `-<name>=<value>`, which sets the user default `name` for this invocation.
+    public static func userDefault(_ name: String, _ value: String) -> Self {
+        Self("-\(name)=\(value)")
+    }
 }

@@ -85,6 +85,16 @@ let command = XcodeBuild(context: shell)
 
 - ``XcodeBuildXCFrameworkInput``
 
+### Option values
+
+- ``XcodeBuildTestDiagnosticsCollection``
+- ``XcodeBuildTestEnumerationStyle``
+- ``XcodeBuildTestEnumerationFormat``
+- ``XcodeBuildPackageAuthorizationProvider``
+- ``XcodeBuildPackageRegistryTransformation``
+- ``XcodeBuildPackagePolicy``
+- ``XcodeBuildSCMProvider``
+
 ### Platforms and components
 
 - ``XcodeBuildPlatform``

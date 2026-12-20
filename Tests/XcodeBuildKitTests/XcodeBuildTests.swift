@@ -540,6 +540,72 @@ struct XcodeBuildOptionTests {
             XcodeBuildOption.onlyTesting("AppTests/LoginTests/testSuccess").arguments == ["-only-testing:AppTests/LoginTests/testSuccess"])
         #expect(XcodeBuildOption.onlyTesting(responseFile: "/tmp/tests.txt").arguments == ["-only-testing", "@/tmp/tests.txt"])
         #expect(XcodeBuildOption.skipTesting("AppTests/FlakyTests").arguments == ["-skip-testing:AppTests/FlakyTests"])
+        #expect(XcodeBuildOption.skipTesting(responseFile: "/tmp/skip list.txt").arguments == ["-skip-testing", "@/tmp/skip list.txt"])
+    }
+
+    @Test(
+        "Closed value sets render the values xcodebuild -help lists",
+        arguments: [
+            (XcodeBuildOption.collectTestDiagnostics(.onFailure), ["-collect-test-diagnostics", "on-failure"]),
+            (.collectTestDiagnostics(.never), ["-collect-test-diagnostics", "never"]),
+            (.testEnumerationStyle(.flat), ["-test-enumeration-style", "flat"]),
+            (.testEnumerationStyle(.hierarchical), ["-test-enumeration-style", "hierarchical"]),
+            (.testEnumerationFormat(.json), ["-test-enumeration-format", "json"]),
+            (.testEnumerationFormat(.text), ["-test-enumeration-format", "text"]),
+            (.packageAuthorizationProvider(.keychain), ["-packageAuthorizationProvider", "keychain"]),
+            (.packageAuthorizationProvider(.netrc), ["-packageAuthorizationProvider", "netrc"]),
+            (
+                .packageDependencySCMToRegistryTransformation(.noTransformation),
+                ["-packageDependencySCMToRegistryTransformation", "none"]
+            ),
+            (
+                .packageDependencySCMToRegistryTransformation(.useRegistryIdentityAndSources),
+                ["-packageDependencySCMToRegistryTransformation", "useRegistryIdentityAndSources"]
+            ),
+            (.packageFingerprintPolicy(.strict), ["-packageFingerprintPolicy", "strict"]),
+            (.packageSigningEntityPolicy(.warn), ["-packageSigningEntityPolicy", "warn"]),
+            (.scmProvider(.system), ["-scmProvider", "system"]),
+            (.scmProvider(.xcode), ["-scmProvider", "xcode"]),
+        ] as [(XcodeBuildOption, [String])]
+    )
+    func closedValueSets(option: XcodeBuildOption, expected: [String]) {
+        #expect(option.arguments == expected)
+    }
+
+    @Test func closedValueSetsListEveryDocumentedValue() {
+        #expect(XcodeBuildTestDiagnosticsCollection.allCases.map(\.rawValue) == ["on-failure", "never"])
+        #expect(XcodeBuildTestEnumerationStyle.allCases.map(\.rawValue) == ["hierarchical", "flat"])
+        #expect(XcodeBuildTestEnumerationFormat.allCases.map(\.rawValue) == ["text", "json"])
+        #expect(XcodeBuildPackageAuthorizationProvider.allCases.map(\.rawValue) == ["keychain", "netrc"])
+        #expect(
+            XcodeBuildPackageRegistryTransformation.allCases.map(\.rawValue) == [
+                "none", "useRegistryIdentity", "useRegistryIdentityAndSources",
+            ])
+        #expect(XcodeBuildPackagePolicy.allCases.map(\.rawValue) == ["warn", "strict"])
+        #expect(XcodeBuildSCMProvider.allCases.map(\.rawValue) == ["system", "xcode"])
+    }
+
+    @Test func destinationTestingAndProfilingOptionsRenderTheirFlags() {
+        #expect(XcodeBuildOption.disableConcurrentDestinationTesting.arguments == ["-disable-concurrent-destination-testing"])
+        #expect(XcodeBuildOption.parallelizeTestsAmongDestinations.arguments == ["-parallelize-tests-among-destinations"])
+        #expect(XcodeBuildOption.enableCodesizeProfile(true).arguments == ["-enableCodesizeProfile", "YES"])
+        #expect(XcodeBuildOption.enableCodesizeProfile(false).arguments == ["-enableCodesizeProfile", "NO"])
+        #expect(XcodeBuildOption.codesizeProfileOutputDir("/tmp/code size").arguments == ["-codesizeProfileOutputDir", "/tmp/code size"])
+        #expect(XcodeBuildOption.resultBundleVersion(3).arguments == ["-resultBundleVersion", "3"])
+        #expect(XcodeBuildOption.testEnumerationOutputPath("-").arguments == ["-test-enumeration-output-path", "-"])
+    }
+
+    @Test func userDefaultRendersOneNameEqualsValueArgument() {
+        #expect(XcodeBuildOption.userDefault("IDEPackageSupportUseBuiltinSCM", "YES").arguments == ["-IDEPackageSupportUseBuiltinSCM=YES"])
+        #expect(XcodeBuildOption.userDefault("Name", "two words").arguments == ["-Name=two words"])
+        let arguments = XcodeBuild(context: ShellContext(environment: [:]))
+            .option(.scheme("App"))
+            .option(.userDefault("Name", "1"))
+            .buildSetting("A", "1")
+            .build()
+            .command()
+            .arguments
+        #expect(arguments == ["-scheme", "App", "-Name=1", "A=1", "build"])
     }
 
     @Test(
