@@ -204,6 +204,8 @@ struct XcodeBuildTests {
             ({ @Sendable in $0.option(.scheme("A")).clean() }, ["-scheme", "A", "clean"]),
             ({ @Sendable in $0.option(.scheme("A")).analyze() }, ["-scheme", "A", "analyze"]),
             ({ @Sendable in $0.option(.scheme("A")).docbuild() }, ["-scheme", "A", "docbuild"]),
+            ({ @Sendable in $0.option(.target("A")).install() }, ["-target", "A", "install"]),
+            ({ @Sendable in $0.option(.target("A")).installsrc() }, ["-target", "A", "installsrc"]),
             (
                 { @Sendable in $0.project("A.xcodeproj").resolvePackageDependencies() },
                 ["-project", "A.xcodeproj", "-resolvePackageDependencies"]
@@ -212,6 +214,53 @@ struct XcodeBuildTests {
     )
     func operations(build: @Sendable (XcodeBuild) -> XcodeBuild, expected: [String]) {
         #expect(build(xcodebuild()).command().arguments == expected)
+    }
+
+    // MARK: - Build actions
+
+    @Test func actionEnumerationListsEveryDocumentedActionWithItsArgument() {
+        #expect(
+            XcodeBuildAction.allCases.map(\.rawValue) == [
+                "build", "build-for-testing", "analyze", "archive", "test", "test-without-building", "docbuild", "installsrc",
+                "install", "clean",
+            ])
+    }
+
+    @Test func actionsRenderInOrderAfterBuildSettings() {
+        let arguments = xcodebuild()
+            .project("App.xcodeproj")
+            .option(.target("App"))
+            .buildSetting("DSTROOT", "/tmp/App dst")
+            .actions([.clean, .install])
+            .command()
+            .arguments
+        #expect(arguments == ["-project", "App.xcodeproj", "-target", "App", "DSTROOT=/tmp/App dst", "clean", "install"])
+        #expect(xcodebuild().actions([]).command().arguments.isEmpty)
+        #expect(xcodebuild().actions(XcodeBuildAction.allCases).command().arguments == XcodeBuildAction.allCases.map(\.rawValue))
+    }
+
+    @Test func archiveCanCleanFirstAndKeepsItsPathAfterTheOptions() {
+        let arguments = xcodebuild()
+            .option(.scheme("App"))
+            .buildSetting("SKIP_INSTALL", "NO")
+            .archive(path: "/tmp/My App.xcarchive", clean: true)
+            .command()
+            .arguments
+        #expect(arguments == ["-scheme", "App", "-archivePath", "/tmp/My App.xcarchive", "SKIP_INSTALL=NO", "clean", "archive"])
+        #expect(xcodebuild().archive(clean: true).command().arguments == ["clean", "archive"])
+    }
+
+    @Test func showBuildSettingsTakesASchemeActionAfterTheBuildSettings() {
+        let arguments = xcodebuild()
+            .workspace("App.xcworkspace")
+            .option(.scheme("App"))
+            .buildSetting("A", "1")
+            .showBuildSettings(json: true, action: .test)
+            .command()
+            .arguments
+        #expect(arguments == ["-workspace", "App.xcworkspace", "-scheme", "App", "-showBuildSettings", "-json", "A=1", "test"])
+        #expect(
+            xcodebuild().showBuildSettings(action: .buildForTesting).command().arguments == ["-showBuildSettings", "build-for-testing"])
     }
 
     // MARK: - Options persist, operations replace
