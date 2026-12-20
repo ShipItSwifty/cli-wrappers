@@ -31,8 +31,8 @@ struct SecurityCLITests {
             ({ @Sendable in $0.setKeychainSettings(timeout: 60) }, ["set-keychain-settings", "-t", "60"]),
             ({ @Sendable in $0.listKeychains() }, ["list-keychains"]),
             ({ @Sendable in $0.listKeychains(domain: .system) }, ["list-keychains", "-d", "system"]),
-            ({ @Sendable in $0.setKeychainSearchList(["a", "b"]) }, ["list-keychains", "-s", "a", "b"]),
-            ({ @Sendable in $0.setKeychainSearchList(["a"], domain: .user) }, ["list-keychains", "-d", "user", "-s", "a"]),
+            ({ @Sendable in $0.setKeychainSearchList(["a", "b"]) }, ["list-keychains", "-s", "--", "a", "b"]),
+            ({ @Sendable in $0.setKeychainSearchList(["a"], domain: .user) }, ["list-keychains", "-d", "user", "-s", "--", "a"]),
             ({ @Sendable in $0.setKeychainSearchList([]) }, ["list-keychains", "-s"]),
             ({ @Sendable in $0.importItems("/tmp/cert.p12") }, ["import", "/tmp/cert.p12"]),
             (
@@ -395,7 +395,7 @@ struct SecurityCLITests {
             ])
         #expect(
             Self.security().setKeychainSearchList(["a"], domain: .user).trailingArguments(["-h"]).command().arguments == [
-                "list-keychains", "-d", "user", "-h", "-s", "a",
+                "list-keychains", "-d", "user", "-s", "-h", "--", "a",
             ])
         #expect(Self.security().importItems("c.p12").trailingArguments(["-x"]).command().arguments == ["import", "c.p12", "-x"])
         #expect(Self.security().deleteKeychain("a").trailingArguments([]).command().arguments == ["delete-keychain", "--", "a"])
@@ -415,6 +415,10 @@ struct SecurityCLITests {
             ])
         #expect(Self.security().removeTrustedCert("-ca.cer").command().arguments == ["remove-trusted-cert", "--", "-ca.cer"])
         #expect(Self.security().lockKeychain(.keychain("-odd")).command().arguments == ["lock-keychain", "--", "-odd"])
+        #expect(
+            Self.security().setKeychainSearchList(["-odd.keychain", "My CI.keychain"]).command().arguments == [
+                "list-keychains", "-s", "--", "-odd.keychain", "My CI.keychain",
+            ])
         #expect(
             Self.security().decodeCMS("My Profile.mobileprovision").command().arguments == [
                 "cms", "-D", "-i", "My Profile.mobileprovision",

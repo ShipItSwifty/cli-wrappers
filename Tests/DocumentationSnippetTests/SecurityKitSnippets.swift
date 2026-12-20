@@ -10,12 +10,12 @@ enum SecurityKitSnippets {
         let keychain = "build.keychain-db"
 
         let create = try await security.createKeychain(keychain).run()
-        let importCertificate = try await security.importItems(
-            "signing.p12", keychain: keychain, type: .certificate, format: .pkcs12, trustedApplications: ["/usr/bin/codesign"]
+        let importIdentity = try await security.importItems(
+            "signing.p12", keychain: keychain, type: .aggregate, format: .pkcs12, trustedApplications: ["/usr/bin/codesign"]
         ).run()
         _ = security
         _ = keychain
         _ = create
-        _ = importCertificate
+        _ = importIdentity
     }
 }

@@ -240,8 +240,8 @@ public struct SecurityCLI: RunnableCommandFamily {
         return select(values.arguments)
     }
 
-    /// **Mutating**: `security list-keychains [-d <domain>] -s <keychains>`: replaces the keychain
-    /// search list. An empty list clears it.
+    /// **Mutating**: `security list-keychains [-d <domain>] -s [-- <keychains>]`: replaces the
+    /// keychain search list. An empty list clears it.
     ///
     /// - Parameters:
     ///   - keychains: The keychains' file names or paths, in search order.
@@ -249,7 +249,8 @@ public struct SecurityCLI: RunnableCommandFamily {
     public func setKeychainSearchList(_ keychains: [String], domain: SecurityPreferenceDomain? = nil) -> Self {
         var values = ArgumentList(["list-keychains"])
         values.option("-d", domain?.rawValue)
-        return select(values.arguments, operands: ["-s"] + keychains, endsOptions: false)
+        values.append("-s")
+        return select(values.arguments, operands: keychains, endsOptions: !keychains.isEmpty)
     }
 
     /// **Mutating**: `security import <path> [<options>]`: imports the certificates and keys in a
@@ -269,7 +270,8 @@ public struct SecurityCLI: RunnableCommandFamily {
     ///   - attributes: Extended attributes for imported keys, one `-a <name> <value>` each, sorted by name.
     ///   - allowAnyApplication: Let any application use the imported key without warning (`-A`).
     ///     Insecure.
-    ///   - trustedApplications: Applications that may use the imported key, one `-T` each.
+    ///   - trustedApplications: Applications that may use the imported keys, one `-T` each; it
+    ///     does not apply to imported certificates.
     public func importItems(
         _ path: String,
         keychain: String? = nil,
@@ -717,8 +719,7 @@ public struct SecurityCLI: RunnableCommandFamily {
     /// Sets raw arguments placed after the selected operation's own options, replacing earlier ones,
     /// for a flag this wrapper does not model. Selecting another operation drops them.
     ///
-    /// They go before a keychain operand and the `--` that precedes it, and before the keychains of
-    /// ``setKeychainSearchList(_:domain:)``, so they are read as options.
+    /// They go before a keychain operand and the `--` that precedes it, so they are read as options.
     public func trailingArguments(_ arguments: [String]) -> Self {
         modified(self) { $0.spec.trailingArguments = arguments }
     }
