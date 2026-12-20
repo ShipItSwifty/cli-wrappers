@@ -29,22 +29,30 @@ public struct SimctlCommand: Sendable, Equatable, Hashable {
         Self(arguments: ["help"] + (subcommand.map { [$0] } ?? []))
     }
 
-    /// `list [--json] [-v] [target] [search term]`.
+    /// `list [--json] [--json-fd=<fd> | --json-output=<path>] [-e] [-v] [target] [search term]`.
     ///
     /// - Parameters:
     ///   - target: Limits the list to devices, device types, runtimes, or pairs.
     ///   - searchTerm: A case-insensitive filter on each item's description, or `available`. simctl
     ///     only applies it together with a `target`.
     ///   - json: Pass `--json` for machine-readable output.
+    ///   - jsonOutput: Writes the JSON to a file descriptor or a file instead of stdout. simctl
+    ///     ignores these flags without `--json`, so setting one passes `--json` as well.
+    ///   - noEscapeSlashes: Pass `-e` to write `/` in JSON strings without a backslash escape. Only
+    ///     JSON output is affected.
     ///   - verbose: Pass `-v` for more verbose output.
     public static func list(
         _ target: SimctlListTarget? = nil,
         searchTerm: String? = nil,
         json: Bool = false,
+        jsonOutput: SimctlJSONDestination? = nil,
+        noEscapeSlashes: Bool = false,
         verbose: Bool = false
     ) -> Self {
         var args = ArgumentList(["list"])
-        args.flag("--json", json)
+        args.flag("--json", json || jsonOutput != nil)
+        args.append(contentsOf: jsonOutput?.arguments ?? [])
+        args.flag("-e", noEscapeSlashes)
         args.flag("-v", verbose)
         if let target {
             args.append(target.rawValue)
@@ -306,8 +314,9 @@ public struct SimctlCommand: Sendable, Equatable, Hashable {
         return Self(arguments: args.arguments)
     }
 
-    /// `io <device> <operation>`: screenshots, video recording, and IO port inspection. Recording
-    /// and saving a screenshot write a host file.
+    /// `io <device> <operation>`: screenshots, video recording, IO port inspection, and screen
+    /// configuration. Recording and saving a screenshot write a host file;
+    /// ``SimctlIOOperation/screenConfig(_:display:)`` is **Mutating**.
     public static func io(device: String, _ operation: SimctlIOOperation) -> Self {
         Self(arguments: ["io", device] + operation.arguments)
     }
@@ -380,6 +389,12 @@ public struct SimctlCommand: Sendable, Equatable, Hashable {
         Self(arguments: ["runtime"] + operation.arguments)
     }
 
+    /// **Mutating**: `personalization <action>`: manages the personalization manifests of
+    /// simulator runtimes, which is host-wide state.
+    public static func personalization(_ action: SimctlPersonalizationAction) -> Self {
+        Self(arguments: ["personalization"] + action.arguments)
+    }
+
     /// `diagnose [options]`: collects diagnostic information and logs into an archive.
     ///
     /// - Parameters:
@@ -392,6 +407,8 @@ public struct SimctlCommand: Sendable, Equatable, Hashable {
     ///   - noArchive: Pass `--no-archive` to leave the collected files uncompressed.
     ///   - allLogs: Pass `--all-logs` to include logs of devices that are not booted. simctl then
     ///     ignores `devices`.
+    ///   - dataContainer: Pass `--data-container` to include the booted devices' data directories.
+    ///     The archive can then hold private information and app data containers, and grows larger.
     ///   - revealInFinder: Pass `false` for `-b`, which stops simctl from opening the archive in a
     ///     Finder window. simctl opens it by default.
     public static func diagnose(
@@ -401,6 +418,7 @@ public struct SimctlCommand: Sendable, Equatable, Hashable {
         noTimeout: Bool = false,
         noArchive: Bool = false,
         allLogs: Bool = false,
+        dataContainer: Bool = false,
         revealInFinder: Bool = true
     ) -> Self {
         var args = ArgumentList(["diagnose"])
@@ -410,6 +428,7 @@ public struct SimctlCommand: Sendable, Equatable, Hashable {
         args.equalsOption("--output", output)
         args.flag("--no-archive", noArchive)
         args.flag("--all-logs", allLogs)
+        args.flag("--data-container", dataContainer)
         args.append(contentsOf: devices.map { "--udid=\($0)" })
         return Self(arguments: args.arguments)
     }
