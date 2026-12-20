@@ -49,9 +49,9 @@ struct ApkAnalyzerTests {
             ({ @Sendable in $0.apkDownloadSize("app.apk") }, ["apk", "download-size", "app.apk"]),
             ({ @Sendable in $0.apkFeatures("app.apk") }, ["apk", "features", "app.apk"]),
             ({ @Sendable in $0.apkFeatures("app.apk", notRequired: true) }, ["apk", "features", "--not-required", "app.apk"]),
-            ({ @Sendable in $0.apkCompare("old.apk", "new.apk") }, ["apk", "compare", "old.apk", "new.apk"]),
+            ({ @Sendable in $0.apkCompare("old.apk", to: "new.apk") }, ["apk", "compare", "old.apk", "new.apk"]),
             (
-                { @Sendable in $0.apkCompare("old.apk", "new.apk", differentOnly: true, filesOnly: true, patchSize: true) },
+                { @Sendable in $0.apkCompare("old.apk", to: "new.apk", differentOnly: true, filesOnly: true, patchSize: true) },
                 ["apk", "compare", "--different-only", "--files-only", "--patch-size", "old.apk", "new.apk"]
             ),
             ({ @Sendable in $0.filesList("app.apk") }, ["files", "list", "app.apk"]),
@@ -154,7 +154,7 @@ struct ApkAnalyzerTests {
             Self.analyzer().apkSummary("/tmp/Example App/app.apk").command().arguments == ["apk", "summary", "/tmp/Example App/app.apk"])
         #expect(Self.analyzer().apkSummary("-app.apk").command().arguments == ["apk", "summary", "--", "-app.apk"])
         #expect(
-            Self.analyzer().humanReadable().apkCompare("old.apk", "-new.apk", differentOnly: true).command().arguments == [
+            Self.analyzer().humanReadable().apkCompare("old.apk", to: "-new.apk", differentOnly: true).command().arguments == [
                 "--human-readable", "apk", "compare", "--different-only", "--", "old.apk", "-new.apk",
             ])
         #expect(
@@ -166,7 +166,7 @@ struct ApkAnalyzerTests {
     @Test("Selecting another operation drops the previous one, its APKs, and its trailing arguments")
     func operationsReplace() {
         #expect(
-            Self.analyzer().apkCompare("old.apk", "new.apk", patchSize: true).dexList("app.apk").command().arguments == [
+            Self.analyzer().apkCompare("old.apk", to: "new.apk", patchSize: true).dexList("app.apk").command().arguments == [
                 "dex", "list", "app.apk",
             ])
         #expect(

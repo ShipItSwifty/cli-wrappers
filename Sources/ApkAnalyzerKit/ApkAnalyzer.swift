@@ -146,7 +146,7 @@ public struct ApkAnalyzer: RunnableCommandFamily {
     ///     the raw difference.
     public func apkCompare(
         _ oldPath: String,
-        _ newPath: String,
+        to newPath: String,
         differentOnly: Bool = false,
         filesOnly: Bool = false,
         patchSize: Bool = false
