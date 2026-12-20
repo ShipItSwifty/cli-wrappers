@@ -23,7 +23,7 @@ lines.append(
 lines.append(try JSONRPCMessage.notification(MCPMessages.initialized()).encodedLine())
 
 let preview = XcodeMCPTools.RenderPreview(
-    scope: .tab("windowtab1"),
+    scope: .workspace("workspace-1"),
     sourceFilePath: "/tmp/ExampleApp/ExampleApp/ContentView.swift"
 )
 lines.append(try JSONRPCMessage.request(MCPMessages.callTool(id: 2, preview)).encodedLine())
@@ -37,8 +37,8 @@ let output = try XcodeMCPTools.RenderPreview.decodeOutput(from: result)
 
 ### Typed Xcode tools
 
-Each type in ``XcodeMCPTools`` mirrors one tool's arguments and `structuredContent` key for key, and
-names the tool in ``XcodeMCPToolName``. Target-scoped tools take an ``XcodeMCPScope``: a window tab
+Each type in ``XcodeMCPTools`` models one tool's arguments and `structuredContent` (key for key for the
+51 verified tools; see below) and names the tool in ``XcodeMCPToolName``. Target-scoped tools take an ``XcodeMCPScope``: a window tab
 identifier from ``XcodeMCPTools/XcodeListWindows`` when Xcode runs with its UI, or a workspace
 identifier from ``XcodeMCPTools/XcodeOpenWorkspace`` when it runs headless. Optional fields are
 omitted from the arguments when `nil`.

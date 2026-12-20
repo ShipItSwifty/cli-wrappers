@@ -7,8 +7,9 @@ import Foundation
 extension XcodeMCPTools {
     /// `XcodeMessageSend`: sends a named message to Xcode and returns its JSON response.
     ///
-    /// Headless Xcode. **Verified** against the Xcode 27.3 `tools/list` capture. The
-    /// message `messages.list` lists the available messages; some route Xcode actions that change state.
+    /// Offered by headless Xcode; whether Xcode with UI also offers it is unverified. **Verified**
+    /// against the Xcode 27.3 `tools/list` capture, which came from a headless Xcode. The message
+    /// `messages.list` lists the available messages; some route Xcode actions that change state.
     public struct XcodeMessageSend: XcodeMCPToolCall, Hashable {
         /// `XcodeMessageSend`.
         public static let name: XcodeMCPToolName = .xcodeMessageSend

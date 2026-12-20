@@ -12,7 +12,7 @@ extension XcodeMCPTools {
     ///
     /// ```swift
     /// let call = XcodeMCPTools.RenderPreview(
-    ///     scope: .tab("windowtab1"),
+    ///     scope: .workspace("workspace-1"),
     ///     sourceFilePath: "/tmp/ExampleApp/ExampleApp/ContentView.swift"
     /// )
     /// let request = try MCPMessages.callTool(id: 3, call)

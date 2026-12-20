@@ -7,7 +7,7 @@ import Foundation
 extension XcodeMCPTools {
     /// `XcodeListWindows`: the open Xcode windows and their tab identifiers, for ``XcodeMCPScope/tab(_:)``.
     ///
-    /// Xcode with UI only; takes no arguments. **Unverified:** not present in the Xcode 27.3 `tools/list` capture; schema unverified. The result is free text, which this module does not parse.
+    /// Probably Xcode with UI only; takes no arguments. **Unverified:** not present in the Xcode 27.3 `tools/list` capture; schema unverified. The result is free text, which this module does not parse.
     public struct XcodeListWindows: XcodeMCPToolCall, Hashable {
         /// `XcodeListWindows`.
         public static let name: XcodeMCPToolName = .xcodeListWindows

@@ -6,7 +6,10 @@ import Foundation
 
 /// The workspace a target-scoped Xcode tool acts on. It encodes exactly one key.
 public enum XcodeMCPScope: Sendable, Hashable, Encodable {
-    /// `tabIdentifier`: a window tab from ``XcodeMCPTools/XcodeListWindows`` (Xcode with UI).
+    /// `tabIdentifier`: a window tab from ``XcodeMCPTools/XcodeListWindows`` (probably Xcode with UI only).
+    ///
+    /// **Unverified:** the Xcode 27.3 `tools/list` capture came from a headless Xcode and lists no
+    /// `tabIdentifier`. Prefer ``workspace(_:)``.
     case tab(String)
     /// `workspaceIdentifier`: a workspace from ``XcodeMCPTools/XcodeOpenWorkspace`` (headless Xcode).
     case workspace(String)
@@ -51,7 +54,7 @@ public enum XcodeMCPScope: Sendable, Hashable, Encodable {
 /// ``decodeOutput(from:)``:
 ///
 /// ```swift
-/// let call = XcodeMCPTools.XcodeListSchemes(scope: .tab("windowtab1"))
+/// let call = XcodeMCPTools.XcodeListSchemes(scope: .workspace("workspace-1"))
 /// let request = try MCPMessages.callTool(id: 7, call)
 /// // … send `request`, receive `response` …
 /// let result = try MCPMessages.decodeResult(MCPCallToolResult.self, from: response)
@@ -88,7 +91,8 @@ extension XcodeMCPToolCall {
 
 /// The typed Xcode MCP tools, in a namespace so their names never collide with a consumer's types.
 ///
-/// Every tool's fields mirror the Xcode 27.3 `tools/list` schema key for key.
+/// 51 of the 62 tools' fields mirror the Xcode 27.3 `tools/list` schema key for key; the other 11 are
+/// unverified (see below).
 ///
 /// **Verified** against a saved Xcode 27.3 `tools/list` capture, taken from a headless Xcode: 51 tools,
 /// including the four headless-only ones (`XcodeNewProject`, `XcodeListWorkspaces`, `XcodeOpenWorkspace`,

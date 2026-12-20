@@ -37,7 +37,7 @@ enum XcodeMCPProtocolSnippets {
     /// A sample in `Sources/XcodeMCPProtocol/Tools/RenderPreview.swift`.
     static func renderPreviewSample1() throws {
         let call = XcodeMCPTools.RenderPreview(
-            scope: .tab("windowtab1"),
+            scope: .workspace("workspace-1"),
             sourceFilePath: "/tmp/ExampleApp/ExampleApp/ContentView.swift"
         )
         let request = try MCPMessages.callTool(id: 3, call)
@@ -58,7 +58,7 @@ enum XcodeMCPProtocolSnippets {
         lines.append(try JSONRPCMessage.notification(MCPMessages.initialized()).encodedLine())
 
         let preview = XcodeMCPTools.RenderPreview(
-            scope: .tab("windowtab1"),
+            scope: .workspace("workspace-1"),
             sourceFilePath: "/tmp/ExampleApp/ExampleApp/ContentView.swift"
         )
         lines.append(try JSONRPCMessage.request(MCPMessages.callTool(id: 2, preview)).encodedLine())
@@ -73,7 +73,7 @@ enum XcodeMCPProtocolSnippets {
 
     /// A sample in `Sources/XcodeMCPProtocol/XcodeMCPToolCall.swift`.
     static func toolCallSample1(response: JSONRPCMessage) throws {
-        let call = XcodeMCPTools.XcodeListSchemes(scope: .tab("windowtab1"))
+        let call = XcodeMCPTools.XcodeListSchemes(scope: .workspace("workspace-1"))
         let request = try MCPMessages.callTool(id: 7, call)
         // … send `request`, receive `response` …
         let result = try MCPMessages.decodeResult(MCPCallToolResult.self, from: response)
