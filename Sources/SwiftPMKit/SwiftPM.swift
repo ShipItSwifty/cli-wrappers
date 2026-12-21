@@ -17,7 +17,10 @@ internal import WrapperSupport
 ///
 /// Every option value is attached to its option as one `--name=value` argument
 /// (`--product=<product>`, `--filter=<pattern>`, `--package-path=<path>`): `swift` reads a
-/// separate value that starts with a dash as the next option and rejects the command. The `-X…`
+/// separate value that starts with a dash as the next option and rejects the command. The one
+/// exception is ``test(parallel:maximumRepetitions:repeatUntil:eventStreamOutputPath:eventStreamVersion:xunitOutput:attachmentsPath:codeCoverage:testableImports:xctest:swiftTesting:skipBuild:filter:skip:)``'s
+/// `xunitOutput`, which renders as `--xunit-output <path>` because `swift test` only recognizes
+/// that form when it forwards its command line to Swift Testing. The `-X…`
 /// options (``SwiftPMOption/xswiftc(_:)`` and its siblings) keep their value as the next argument,
 /// which the tool always reads as a value. The paths of ``computeChecksum(_:)``,
 /// ``formatLint(paths:configuration:recursive:parallel:ignoreUnparsableFiles:followSymlinks:colorDiagnostics:strict:)``,
@@ -158,7 +161,14 @@ public struct SwiftPM: RunnableCommandFamily {
     ///   - eventStreamVersion: The schema version of the event stream, such as `"0"` or `"6.3"`
     ///     (`--event-stream-version`, which `swift test --help` hides and lists only under
     ///     `--help-hidden`); `nil` keeps the tool's default.
-    ///   - xunitOutput: Write the XCTest JUnit report here (`--xunit-output`).
+    ///   - xunitOutput: Write the XCTest JUnit report here. Unlike every other option value, it
+    ///     renders as two arguments, `--xunit-output` and the path: `swift test` forwards its own
+    ///     command line to Swift Testing and removes only that two-argument form, then points Swift
+    ///     Testing at a sibling `<name>-swift-testing.<ext>` file. A joined `--xunit-output=<path>`
+    ///     would stay in the forwarded line, so Swift Testing would write to the same path and
+    ///     overwrite the XCTest report. With both libraries enabled, Swift Testing's report is the
+    ///     sibling file. A path that starts with a dash gets a `./` prefix, because `swift` reads a
+    ///     separate value that starts with a dash as the next option.
     ///   - attachmentsPath: Write Swift Testing attachments here (`--attachments-path`); the
     ///     directory must exist.
     ///   - codeCoverage: Collect code coverage (`--enable-code-coverage`) or not
@@ -195,7 +205,7 @@ public struct SwiftPM: RunnableCommandFamily {
         args.attach("--repeat-until", repeatUntil?.rawValue)
         args.attach("--event-stream-output-path", eventStreamOutputPath)
         args.attach("--event-stream-version", eventStreamVersion)
-        args.attach("--xunit-output", xunitOutput)
+        args.separate("--xunit-output", xunitOutput)
         args.attach("--attachments-path", attachmentsPath)
         args.enableDisable("code-coverage", codeCoverage)
         args.enableDisable("testable-imports", testableImports)
