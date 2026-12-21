@@ -120,6 +120,17 @@ public enum NativeBuildMode: Sendable, Equatable, Hashable {
     /// A configuration or variant name the project defines, such as `Staging` or `freeDebug`.
     case other(String)
 
+    /// A mode from a configuration or variant name held as a string: exactly ``other(_:)``.
+    ///
+    /// The name is passed through unchanged and is not matched against ``debug`` or ``release``, so
+    /// `NativeBuildMode("Debug")` renders `Debug` on iOS and `Debug` on Android, and does not equal
+    /// ``debug``. Use ``debug`` and ``release`` when the platform's own spelling matters.
+    ///
+    /// - Parameter name: The Xcode build configuration or Gradle build variant name.
+    public init(_ name: String) {
+        self = .other(name)
+    }
+
     /// The Xcode build configuration name.
     public var xcodeConfiguration: String {
         switch self {

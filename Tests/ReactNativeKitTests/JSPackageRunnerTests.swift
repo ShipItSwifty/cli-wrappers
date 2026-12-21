@@ -97,4 +97,19 @@ struct JSPackageRunnerTests {
         #expect(NativeBuildMode.other("freeDebug").gradleVariant == "freeDebug")
         #expect(Set([NativeBuildMode.debug, .debug, .other("debug")]).count == 2)
     }
+
+    @Test("A mode built from a name is exactly .other and is not canonicalized")
+    func buildModeFromName() {
+        #expect(NativeBuildMode("Staging") == .other("Staging"))
+        #expect(NativeBuildMode("Staging").xcodeConfiguration == "Staging")
+        #expect(NativeBuildMode("freeDebug").gradleVariant == "freeDebug")
+        #expect(NativeBuildMode("Debug") == .other("Debug"))
+        #expect(NativeBuildMode("Debug") != .debug)
+        #expect(NativeBuildMode("Debug").gradleVariant == "Debug")
+        #expect(NativeBuildMode("") == .other(""))
+        let configuration = "Ad Hoc"
+        #expect(
+            Expo(context: ShellContext(environment: [:])).runIOS(configuration: NativeBuildMode(configuration)).command().arguments
+                == ["expo", "run:ios", "--configuration=Ad Hoc"])
+    }
 }
