@@ -21,6 +21,9 @@ let output = try await Fastlane(context: shell, bundlerPath: "bundle")
 
 To frame screenshots, run fastlane's `frame_screenshots` action. It frames the images under `path`
 in place, writing the framed copies next to the originals.
+A relative `path` resolves against the command's working directory, so set it with
+`.workingDirectory(_:)` or the shell context's `workingDirectory` when the screenshots are not
+under the process's directory.
 
 ```swift
 let framed = try await Fastlane(context: shell, bundlerPath: "bundle")

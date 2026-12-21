@@ -84,6 +84,58 @@ struct FastlaneTests {
             Self.fastlane().runAction("ensure_git_status_clean", parameters: [:]).command().arguments == ["run", "ensure_git_status_clean"])
     }
 
+    @Test("frame_screenshots renders one path:<value> argument, kept whole for spaces, colons, and a leading dash")
+    func frameScreenshotsParameters() {
+        #expect(
+            Self.fastlane().runAction("frame_screenshots", parameters: ["path": "screenshots"]).command().arguments == [
+                "run", "frame_screenshots", "path:screenshots",
+            ])
+        #expect(
+            Self.fastlane().runAction("frame_screenshots", parameters: ["path": "My Shots/en: US"]).command().arguments == [
+                "run", "frame_screenshots", "path:My Shots/en: US",
+            ])
+        #expect(
+            Self.fastlane().runAction("frame_screenshots", parameters: ["path": "-shots"]).command().arguments == [
+                "run", "frame_screenshots", "path:-shots",
+            ])
+        #expect(
+            Self.fastlane().runAction(
+                "frame_screenshots", parameters: ["path": "shots", "use_legacy_iphone5s": "true", "force_device_type": "iPhone 15"]
+            )
+            .command().arguments == [
+                "run", "frame_screenshots", "force_device_type:iPhone 15", "path:shots", "use_legacy_iphone5s:true",
+            ])
+    }
+
+    @Test("frame_screenshots runs through Bundler and keeps global options after the parameters")
+    func frameScreenshotsThroughBundler() {
+        let command = Fastlane(context: ShellContext(environment: [:]), bundlerPath: "bundle")
+            .environments(["staging"]).verbose()
+            .runAction("frame_screenshots", parameters: ["path": "screenshots"]).command()
+        #expect(command.executableName == "bundle")
+        #expect(command.arguments == ["exec", "fastlane", "run", "frame_screenshots", "path:screenshots", "--verbose", "--env", "staging"])
+    }
+
+    @Test("A relative path resolves against the working directory: the command's override beats the context's")
+    func frameScreenshotsWorkingDirectory() {
+        let plain = Self.fastlane().runAction("frame_screenshots", parameters: ["path": "screenshots"]).command()
+        #expect(plain.workingDirectoryOverride == nil)
+        let overridden = Self.fastlane().workingDirectory("/work/app").runAction("frame_screenshots", parameters: ["path": "screenshots"])
+            .command()
+        #expect(overridden.workingDirectoryOverride == "/work/app")
+        #expect(overridden.arguments == ["run", "frame_screenshots", "path:screenshots"])
+        let afterSelecting = Self.fastlane().runAction("frame_screenshots", parameters: ["path": "screenshots"]).workingDirectory(
+            "/work/app"
+        )
+        .command()
+        #expect(afterSelecting.workingDirectoryOverride == "/work/app")
+        let context = ShellContext(environment: [:], workingDirectory: "/ctx")
+        let inContext = Fastlane(context: context, executablePath: "fastlane").runAction(
+            "frame_screenshots", parameters: ["path": "screenshots"])
+        #expect(inContext.context.workingDirectory == "/ctx")
+        #expect(inContext.command().workingDirectoryOverride == nil)
+    }
+
     @Test("Selecting another operation drops the previous one and its trailing arguments")
     func operationsReplace() {
         #expect(
