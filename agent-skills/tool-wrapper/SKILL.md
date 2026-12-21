@@ -144,8 +144,11 @@ public struct Tool: RunnableCommandFamily {
   escape (`altool`, `aapt2`) documents writing such a path as `./-name`.
 - **A dash-leading value reaches the tool as `--name=value`** when the tool's parser rejects it as a
   separate argument: ArgumentParser tools (`notarytool`, `xcstringstool`, `xcsigningtool`,
-  `devicectl`), Expo's `arg`, and commander options with an optional value. Use
-  `ArgumentList.equalsOption`.
+  `devicectl`, and the `swift`, `swiftlint` and `xcodeproj` command lines), Expo's `arg`, and
+  commander options with an optional value. Use `ArgumentList.equalsOption`. Verify against the real
+  tool first, because the rule is not universal: `simctl`'s global options and `xccov` accept only a
+  separate value (`--files-for-target -t` works, `--files-for-target=-t` is "invalid option"), and
+  `xcresulttool merge` reads `--` as a path while `xcresulttool compare` honours it.
 - **The target parameter comes first.** `device:` leads every operation that takes one
   (`DeviceCtl.install(device:path:)`), so call sites read the same across a wrapper.
 - **Name a default subcommand when omitting it could misroute a positional.** A group command that
@@ -159,8 +162,9 @@ public struct Tool: RunnableCommandFamily {
   that default. A flag the tool needs for a particular workflow (`--parallel`, `--force`,
   `--no-open`, `--json`) is a parameter the caller sets, never a constant in the wrapper.
 - **Machine-readable output is opt-in.** `json:`, `machine:`, `compact:` and the like default to
-  `false` (the tool's default). The one exception is a method that runs the command and decodes
-  its output itself.
+  `false` (the tool's default). The exceptions are a method that runs the command and decodes
+  its output itself, and a subcommand that has no other output form (`xccov diff` always renders
+  `--json`).
 - **Illegal combinations do not compile.** When a flag only applies to some targets or modes, put
   it in the payload of that enum case or the parameters of that static factory
   (`FlutterBuildTarget.ios(simulator:codesign:)`) instead of a parameter that is silently ignored
