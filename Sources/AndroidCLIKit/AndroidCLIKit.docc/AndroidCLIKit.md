@@ -11,7 +11,7 @@ render before the command and persist when another operation is selected.
 
 ``AndroidCLI`` takes the `android` executable as `executablePath`. The bare name (the default) is
 looked up as `cmdline-tools/latest/bin/android` under `ANDROID_HOME` or `ANDROID_SDK_ROOT` from the
-shell context's environment and otherwise left to `PATH`; any other value is used unchanged.
+shell context's environment and otherwise left to `PATH`; any other value is used unchanged. Pass `searchesAndroidSDK: false` to skip that lookup, so a bare name is left to `PATH` even when the SDK holds the file.
 
 ``AndroidCLIOutputParser`` decodes structured output: ``AndroidCLIOutputParser/layoutWindows(from:)``
 turns `android layout` JSON into ``AndroidLayoutWindow`` values, whose ``AndroidLayoutElement`` trees

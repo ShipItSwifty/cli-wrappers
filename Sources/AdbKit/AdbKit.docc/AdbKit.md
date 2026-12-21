@@ -6,7 +6,7 @@ Typed argv builders for the Android Debug Bridge.
 
 ``Adb`` takes the `adb` executable as `executablePath`. The bare name `adb` (the default) is looked up as
 `platform-tools/adb` under `ANDROID_HOME` or `ANDROID_SDK_ROOT` and otherwise left to `PATH`; any other
-value is used unchanged. Target a device with ``Adb/device(_:)`` (a serial) or ``Adb/device(selector:)``
+value is used unchanged. Pass `searchesAndroidSDK: false` to skip that lookup, so a bare name is left to `PATH` even when the SDK holds the file. Target a device with ``Adb/device(_:)`` (a serial) or ``Adb/device(selector:)``
 (a serial, a transport id, or the only USB or TCP/IP device), which renders a leading global option and
 stays set while you select operations. The adb server options (``Adb/serverHost(_:)``,
 ``Adb/serverPort(_:)``, ``Adb/serverSocket(_:)``) persist the same way.

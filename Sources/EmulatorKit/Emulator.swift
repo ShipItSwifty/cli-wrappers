@@ -46,9 +46,16 @@ public struct Emulator: RunnableCommandFamily {
     ///     looked up as `$ANDROID_HOME/emulator/emulator` (or `$ANDROID_SDK_ROOT/…`) from the shell
     ///     context's environment, because the SDK does not put `emulator/` on `PATH`, and is
     ///     otherwise left to `PATH`; any other value is used unchanged.
-    public init(context: ShellContext = ShellContext(), executablePath: String = "emulator") {
+    ///   - searchesAndroidSDK: `true` (the default) resolves the bare name `emulator` through the SDK
+    ///     directories as described above. `false` skips that lookup, so `executablePath` is used
+    ///     unchanged and a bare name is left to `PATH` even when the SDK contains the file.
+    public init(
+        context: ShellContext = ShellContext(),
+        executablePath: String = "emulator",
+        searchesAndroidSDK: Bool = true
+    ) {
         self.spec = CommandSpec(
-            executable: Self.resolveExecutable(executablePath, environment: context.environment),
+            executable: searchesAndroidSDK ? Self.resolveExecutable(executablePath, environment: context.environment) : executablePath,
             context: context
         )
     }
