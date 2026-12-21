@@ -6,7 +6,7 @@ internal import WrapperSupport
 ///
 /// Uses the Xcode 16+ `get test-results` / `get build-results` grammar. ``legacyObject(path:id:format:)``
 /// covers the older object graph, which recent Xcode versions only expose behind `--legacy`. Output is
-/// JSON; `compact:` selects compact formatting. The subcommands xcresulttool marks deprecated
+/// JSON; `compact:` selects compact formatting and is required on every read, so no default decides it silently. The subcommands xcresulttool marks deprecated
 /// (`graph`, `formatDescription`, `export object`) are not modelled; reach them with ``custom(_:)``.
 ///
 /// ``schemaVersion(_:)`` persists across operations and pins the JSON schema of every operation that
@@ -18,7 +18,7 @@ internal import WrapperSupport
 /// including a `--`, so its paths render as they are.
 ///
 /// ```swift
-/// let summary = try await XCResultTool(context: shell).testResultsSummary(path: "build/tests.xcresult").run()
+/// let summary = try await XCResultTool(context: shell).testResultsSummary(path: "build/tests.xcresult", compact: true).run()
 ///
 /// let pinned = XCResultTool(context: shell)
 ///     .schemaVersion("0.5.0")
@@ -73,12 +73,12 @@ public struct XCResultTool: RunnableCommandFamily {
     // MARK: - Test results
 
     /// `get test-results summary --path=<path> [--compact]`: the test report summary.
-    public func testResultsSummary(path: String, compact: Bool = false) -> Self {
+    public func testResultsSummary(path: String, compact: Bool) -> Self {
         get(["test-results", "summary"], path: path, compact: compact)
     }
 
     /// `get test-results tests --path=<path> [--compact]`: the test tree with per-test outcomes.
-    public func testResultsTests(path: String, compact: Bool = false) -> Self {
+    public func testResultsTests(path: String, compact: Bool) -> Self {
         get(["test-results", "tests"], path: path, compact: compact)
     }
 
@@ -88,18 +88,18 @@ public struct XCResultTool: RunnableCommandFamily {
     ///   - testID: A test identifier URL or identifier string.
     ///   - path: The `.xcresult` bundle.
     ///   - compact: Pass `--compact` for compact JSON formatting.
-    public func testDetails(testID: String, path: String, compact: Bool = false) -> Self {
+    public func testDetails(testID: String, path: String, compact: Bool) -> Self {
         get(["test-results", "test-details"] + equalsOption("--test-id", testID), path: path, compact: compact)
     }
 
     /// `get test-results activities --test-id=<id> --path=<path> [--compact]`: the activity trees of
     /// every run of one test.
-    public func testActivities(testID: String, path: String, compact: Bool = false) -> Self {
+    public func testActivities(testID: String, path: String, compact: Bool) -> Self {
         get(["test-results", "activities"] + equalsOption("--test-id", testID), path: path, compact: compact)
     }
 
     /// `get test-results insights --path=<path> [--compact]`: the test report insights.
-    public func testInsights(path: String, compact: Bool = false) -> Self {
+    public func testInsights(path: String, compact: Bool) -> Self {
         get(["test-results", "insights"], path: path, compact: compact)
     }
 
@@ -109,14 +109,14 @@ public struct XCResultTool: RunnableCommandFamily {
     ///   - path: The `.xcresult` bundle.
     ///   - testID: Limits the metrics to one test; `nil` reads every test's.
     ///   - compact: Pass `--compact` for compact JSON formatting.
-    public func testMetrics(path: String, testID: String? = nil, compact: Bool = false) -> Self {
+    public func testMetrics(path: String, testID: String? = nil, compact: Bool) -> Self {
         get(["test-results", "metrics"] + equalsOption("--test-id", testID), path: path, compact: compact)
     }
 
     // MARK: - Build results and logs
 
     /// `get build-results --path=<path> [--compact]`: warnings, errors, and analyzer issues.
-    public func buildResults(path: String, compact: Bool = false) -> Self {
+    public func buildResults(path: String, compact: Bool) -> Self {
         get(["build-results"], path: path, compact: compact)
     }
 
@@ -125,13 +125,14 @@ public struct XCResultTool: RunnableCommandFamily {
     /// - Parameters:
     ///   - path: The `.xcresult` bundle.
     ///   - type: The log to read; `nil` reads xcresulttool's default, the build log.
-    ///   - compact: Pass `--compact` for compact JSON formatting.
-    public func log(path: String, type: XCResultLogType? = nil, compact: Bool = false) -> Self {
+    ///   - compact: Pass `--compact` for compact JSON formatting. Required: this wrapper's 0.2.0
+    ///     `log(path:type:compact:)` defaulted it to `true`, so a caller that omits it would change output.
+    public func log(path: String, type: XCResultLogType? = nil, compact: Bool) -> Self {
         get(["log"] + equalsOption("--type", type?.rawValue), path: path, compact: compact)
     }
 
     /// `get content-availability --path=<path> [--compact]`: which kinds of data the bundle contains.
-    public func contentAvailability(path: String, compact: Bool = false) -> Self {
+    public func contentAvailability(path: String, compact: Bool) -> Self {
         get(["content-availability"], path: path, compact: compact)
     }
 

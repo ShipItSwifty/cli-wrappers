@@ -23,7 +23,7 @@ enum XcrunKitSnippets {
 
     /// A sample in `Sources/XcrunKit/XCResultTool.swift`.
     static func xcResultToolSample1(shell: ShellContext) async throws {
-        let summary = try await XCResultTool(context: shell).testResultsSummary(path: "build/tests.xcresult").run()
+        let summary = try await XCResultTool(context: shell).testResultsSummary(path: "build/tests.xcresult", compact: true).run()
         _ = summary
     }
 
@@ -105,7 +105,7 @@ enum XcrunKitSnippets {
 
     /// A sample in `Sources/XcrunKit/XCResultTool.swift`.
     static func xcResultToolSample2(shell: ShellContext) async throws {
-        let summary = try await XCResultTool(context: shell).testResultsSummary(path: "build/tests.xcresult").run()
+        let summary = try await XCResultTool(context: shell).testResultsSummary(path: "build/tests.xcresult", compact: true).run()
 
         let pinned = XCResultTool(context: shell)
             .schemaVersion("0.5.0")

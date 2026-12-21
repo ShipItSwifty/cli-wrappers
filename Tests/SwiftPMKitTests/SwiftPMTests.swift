@@ -92,7 +92,7 @@ struct SwiftPMTests {
     @Test(
         "swift format operations emit their full argv",
         arguments: [
-            ({ @Sendable in $0.formatLint(paths: []) }, ["format", "lint"]),
+            ({ @Sendable in $0.formatLint(paths: [], recursive: false, strict: false) }, ["format", "lint"]),
             (
                 { @Sendable in $0.formatLint(paths: ["Sources", "-"], configuration: ".swift-format", recursive: true, strict: true) },
                 ["format", "lint", "--configuration=.swift-format", "--recursive", "--strict", "--", "Sources", "-"]
@@ -100,7 +100,8 @@ struct SwiftPMTests {
             (
                 { @Sendable in
                     $0.formatLint(
-                        paths: ["Sources dir"], parallel: true, ignoreUnparsableFiles: true, followSymlinks: true, colorDiagnostics: false)
+                        paths: ["Sources dir"], recursive: false, parallel: true, ignoreUnparsableFiles: true, followSymlinks: true,
+                        colorDiagnostics: false, strict: false)
                 },
                 [
                     "format", "lint", "--parallel", "--ignore-unparsable-files", "--follow-symlinks", "--no-color-diagnostics", "--",
@@ -165,7 +166,10 @@ struct SwiftPMTests {
         #expect(configured.describePackage(type: .json).command().arguments == ["package"] + global + ["describe", "--type=json"])
         #expect(configured.resolve().command().arguments == ["package"] + global + ["resolve"])
         #expect(configured.plugin("lint").command().arguments == ["package"] + global + ["plugin", "lint"])
-        #expect(configured.formatLint(paths: ["Sources"]).command().arguments == ["format", "lint", "--", "Sources"])
+        #expect(
+            configured.formatLint(paths: ["Sources"], recursive: false, strict: false).command().arguments == [
+                "format", "lint", "--", "Sources",
+            ])
         #expect(configured.format(paths: ["Sources"]).command().arguments == ["format", "format", "--", "Sources"])
         #expect(configured.formatDumpConfiguration().command().arguments == ["format", "dump-configuration"])
         #expect(configured.version().command().arguments == ["--version"])
@@ -178,7 +182,10 @@ struct SwiftPMTests {
         #expect(Self.swift().build().packagePath("p").command().arguments == ["build", "--package-path=p"])
         #expect(Self.swift().packagePath("p").build().resolve().command().arguments == ["package", "--package-path=p", "resolve"])
         #expect(Self.swift().test().option(.quiet).command().arguments == ["test", "--quiet"])
-        #expect(Self.swift().option(.quiet).formatLint(paths: []).clean().command().arguments == ["package", "--quiet", "clean"])
+        #expect(
+            Self.swift().option(.quiet).formatLint(paths: [], recursive: false, strict: false).clean().command().arguments == [
+                "package", "--quiet", "clean",
+            ])
     }
 
     @Test("Setters are idempotent; the option list appends in order")
@@ -212,9 +219,10 @@ struct SwiftPMTests {
     func operationsReplace() {
         #expect(Self.swift().test(filter: ["A"]).build().command().arguments == ["build"])
         #expect(
-            Self.swift().formatLint(paths: ["Sources"]).trailingArguments(["--parallel"]).resolve().command().arguments == [
-                "package", "resolve",
-            ])
+            Self.swift().formatLint(paths: ["Sources"], recursive: false, strict: false).trailingArguments(["--parallel"]).resolve()
+                .command().arguments == [
+                    "package", "resolve",
+                ])
         #expect(Self.swift().runExecutable("cli", arguments: ["one"]).listTests().command().arguments == ["test", "list"])
         #expect(
             Self.swift().plugin("lint", arguments: ["one"]).trailingArguments(["-x"]).clean().command().arguments == ["package", "clean"])
@@ -244,9 +252,10 @@ struct SwiftPMTests {
             Self.swift().plugin("format-source", arguments: ["--fix"]).trailingArguments(["--allow-writing-to-directory", "docs"]).command()
                 .arguments == ["package", "plugin", "--allow-writing-to-directory", "docs", "format-source", "--fix"])
         #expect(
-            Self.swift().formatLint(paths: ["-dash.swift"]).trailingArguments(["--parallel"]).command().arguments == [
-                "format", "lint", "--parallel", "--", "-dash.swift",
-            ])
+            Self.swift().formatLint(paths: ["-dash.swift"], recursive: false, strict: false).trailingArguments(["--parallel"]).command()
+                .arguments == [
+                    "format", "lint", "--parallel", "--", "-dash.swift",
+                ])
         #expect(
             Self.swift().computeChecksum("a.zip").trailingArguments(["--verbose"]).command().arguments == [
                 "package", "compute-checksum", "--verbose", "--", "a.zip",

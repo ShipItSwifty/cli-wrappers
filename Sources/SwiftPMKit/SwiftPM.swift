@@ -721,22 +721,24 @@ public struct SwiftPM: RunnableCommandFamily {
     ///   - paths: The files or directories to check; standard input when empty.
     ///   - configuration: A swift-format configuration file, or the JSON configuration itself
     ///     (`--configuration`).
-    ///   - recursive: Check the `.swift` files in directories (`--recursive`).
+    ///   - recursive: Check the `.swift` files in directories (`--recursive`). Required: without it
+    ///     directories are not descended into, which makes a lint gate over `Sources` pass vacuously.
     ///   - parallel: Check files in parallel (`--parallel`).
     ///   - ignoreUnparsableFiles: Skip files with invalid syntax (`--ignore-unparsable-files`).
     ///   - followSymlinks: Follow symbolic links (`--follow-symlinks`).
     ///   - colorDiagnostics: Color diagnostics (`--color-diagnostics`) or not
     ///     (`--no-color-diagnostics`); `nil` keeps the tool's default, color on a terminal only.
-    ///   - strict: Treat every finding as an error (`--strict`).
+    ///   - strict: Treat every finding as an error (`--strict`). Required: without it findings are
+    ///     warnings and the exit status stays zero.
     public func formatLint(
         paths: [String],
         configuration: String? = nil,
-        recursive: Bool = false,
+        recursive: Bool,
         parallel: Bool = false,
         ignoreUnparsableFiles: Bool = false,
         followSymlinks: Bool = false,
         colorDiagnostics: Bool? = nil,
-        strict: Bool = false
+        strict: Bool
     ) -> Self {
         var args = ArgumentList(["format", "lint"])
         args.attach("--configuration", configuration)
