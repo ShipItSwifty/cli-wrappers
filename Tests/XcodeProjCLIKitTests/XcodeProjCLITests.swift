@@ -257,9 +257,13 @@ struct XcodeProjCLITests {
     func leaves(build: @Sendable (XcodeProjCLI) -> XcodeProjCLI, subcommand: [String], expected: [String]) {
         let bare = build(Self.xcodeproj()).command()
         #expect(bare.executableName == "xcrun")
-        #expect(bare.arguments == ["xcodeproj"] + subcommand + expected)
+        let prefix: [String] = ["xcodeproj"] + subcommand
+        let expectedBare: [String] = prefix + expected
+        #expect(bare.arguments == expectedBare)
         let configured = build(Self.xcodeproj().project(Self.project)).command()
-        #expect(configured.arguments == ["xcodeproj"] + subcommand + ["--project=\(Self.project)"] + expected)
+        let projectOption: [String] = ["--project=\(Self.project)"]
+        let expectedConfigured: [String] = prefix + projectOption + expected
+        #expect(configured.arguments == expectedConfigured)
     }
 
     @Test("init takes the new project's path and never renders --project")
