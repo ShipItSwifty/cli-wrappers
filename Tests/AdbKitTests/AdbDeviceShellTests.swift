@@ -14,10 +14,11 @@ struct AdbDeviceShellTests {
         "Every device shell operation emits its full argv",
         arguments: [
             ({ @Sendable in $0.getprop() }, ["shell", "getprop"]),
-            ({ @Sendable in $0.getprop("sys.boot_completed") }, ["shell", "getprop", "sys.boot_completed"]),
+            ({ @Sendable in $0.getprop("sys.boot_completed") }, ["shell", "getprop", "--", "sys.boot_completed"]),
+            ({ @Sendable in $0.getprop("persist.example", defaultValue: "-1") }, ["shell", "getprop", "--", "persist.example", "-1"]),
             (
                 { @Sendable in $0.getprop("persist.example", defaultValue: "0", detail: .types) },
-                ["shell", "getprop", "-T", "persist.example", "0"]
+                ["shell", "getprop", "-T", "--", "persist.example", "0"]
             ),
             ({ @Sendable in $0.getprop(defaultValue: "ignored", detail: .contexts) }, ["shell", "getprop", "-Z"]),
             ({ @Sendable in $0.setprop("debug.example", value: "1") }, ["shell", "setprop", "debug.example", "1"]),
@@ -208,9 +209,11 @@ struct AdbDeviceShellTests {
             ({ @Sendable in $0.shellPkill(process: "screenrecord") }, ["shell", "pkill", "--", "screenrecord"]),
             (
                 { @Sendable in $0.shellPkill(signal: .interrupt, process: "screenrecord") },
-                ["shell", "pkill", "-INT", "--", "screenrecord"]
+                ["shell", "pkill", "-l", "INT", "--", "screenrecord"]
             ),
-            ({ @Sendable in $0.shellPkill(signal: .kill, process: "-x") }, ["shell", "pkill", "-KILL", "--", "-x"]),
+            ({ @Sendable in $0.shellPkill(signal: .kill, process: "-x") }, ["shell", "pkill", "-l", "KILL", "--", "-x"]),
+            ({ @Sendable in $0.shellPkill(signal: .user1, process: "app") }, ["shell", "pkill", "-l", "USR1", "--", "app"]),
+            ({ @Sendable in $0.shellPkill(signal: .user2, process: "app") }, ["shell", "pkill", "-l", "USR2", "--", "app"]),
             ({ @Sendable in $0.removeFile(path: "/sdcard/a.png") }, ["shell", "rm", "--", "/sdcard/a.png"]),
             ({ @Sendable in $0.removeFile(path: "/sdcard/a.png", force: true) }, ["shell", "rm", "-f", "--", "/sdcard/a.png"]),
             ({ @Sendable in $0.removeFile(path: "-rf", force: true) }, ["shell", "rm", "-f", "--", "-rf"]),

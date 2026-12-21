@@ -15,6 +15,15 @@ internal import WrapperSupport
 /// every `swift package` subcommand (between `package` and the subcommand), and not for
 /// `swift format`, ``version()``, or ``custom(_:)``.
 ///
+/// Every option value is attached to its option as one `--name=value` argument
+/// (`--product=<product>`, `--filter=<pattern>`, `--package-path=<path>`): `swift` reads a
+/// separate value that starts with a dash as the next option and rejects the command. The `-X…`
+/// options (``SwiftPMOption/xswiftc(_:)`` and its siblings) keep their value as the next argument,
+/// which the tool always reads as a value. The paths of ``computeChecksum(_:)``,
+/// ``formatLint(paths:configuration:recursive:parallel:ignoreUnparsableFiles:followSymlinks:colorDiagnostics:strict:)``,
+/// and ``format(paths:inPlace:configuration:recursive:parallel:ignoreUnparsableFiles:followSymlinks:colorDiagnostics:)``
+/// render last, after a `--`, so a path that starts with a dash stays a path.
+///
 /// ```swift
 /// let output = try await SwiftPM(context: shell)
 ///     .packagePath(".")
@@ -146,9 +155,9 @@ public struct SwiftPM: RunnableCommandFamily {
     ///     (`--repeat-until`).
     ///   - eventStreamOutputPath: Write the newline-delimited JSON event stream here
     ///     (`--event-stream-output-path`).
-    ///   - eventStreamVersion: The schema version of the event stream (`--event-stream-version`,
-    ///     which `swift test --help` hides and lists only under `--help-hidden`); `nil` keeps the
-    ///     tool's default.
+    ///   - eventStreamVersion: The schema version of the event stream, such as `"0"` or `"6.3"`
+    ///     (`--event-stream-version`, which `swift test --help` hides and lists only under
+    ///     `--help-hidden`); `nil` keeps the tool's default.
     ///   - xunitOutput: Write the XCTest JUnit report here (`--xunit-output`).
     ///   - attachmentsPath: Write Swift Testing attachments here (`--attachments-path`); the
     ///     directory must exist.
@@ -169,7 +178,7 @@ public struct SwiftPM: RunnableCommandFamily {
         maximumRepetitions: Int? = nil,
         repeatUntil: SwiftPMRepeatCondition? = nil,
         eventStreamOutputPath: String? = nil,
-        eventStreamVersion: Int? = nil,
+        eventStreamVersion: String? = nil,
         xunitOutput: String? = nil,
         attachmentsPath: String? = nil,
         codeCoverage: Bool? = nil,
@@ -182,19 +191,19 @@ public struct SwiftPM: RunnableCommandFamily {
     ) -> Self {
         var args = ArgumentList()
         args.append(contentsOf: parallel?.arguments ?? [])
-        args.option("--maximum-repetitions", maximumRepetitions)
-        args.option("--repeat-until", repeatUntil?.rawValue)
-        args.option("--event-stream-output-path", eventStreamOutputPath)
-        args.option("--event-stream-version", eventStreamVersion)
-        args.option("--xunit-output", xunitOutput)
-        args.option("--attachments-path", attachmentsPath)
+        args.attach("--maximum-repetitions", maximumRepetitions)
+        args.attach("--repeat-until", repeatUntil?.rawValue)
+        args.attach("--event-stream-output-path", eventStreamOutputPath)
+        args.attach("--event-stream-version", eventStreamVersion)
+        args.attach("--xunit-output", xunitOutput)
+        args.attach("--attachments-path", attachmentsPath)
         args.enableDisable("code-coverage", codeCoverage)
         args.enableDisable("testable-imports", testableImports)
         args.enableDisable("xctest", xctest)
         args.enableDisable("swift-testing", swiftTesting)
         args.flag("--skip-build", skipBuild)
-        args.repeated("--filter", filter)
-        args.repeated("--skip", skip)
+        args.attachEach("--filter", filter)
+        args.attachEach("--skip", skip)
         return select(.test(args.arguments))
     }
 
@@ -254,7 +263,7 @@ public struct SwiftPM: RunnableCommandFamily {
     /// - Parameter type: The output format (`--type`); `nil` keeps the tool's default, text.
     public func describePackage(type: SwiftPMDescribeType? = nil) -> Self {
         var args = ArgumentList(["describe"])
-        args.option("--type", type?.rawValue)
+        args.attach("--type", type?.rawValue)
         return select(.package(args.arguments))
     }
 
@@ -272,8 +281,8 @@ public struct SwiftPM: RunnableCommandFamily {
     ///   - outputPath: Write the graph to this file instead of standard output (`--output-path`).
     public func showDependencies(format: SwiftPMDependencyFormat? = nil, outputPath: String? = nil) -> Self {
         var args = ArgumentList(["show-dependencies"])
-        args.option("--format", format?.rawValue)
-        args.option("--output-path", outputPath)
+        args.attach("--format", format?.rawValue)
+        args.attach("--output-path", outputPath)
         return select(.package(args.arguments))
     }
 
@@ -282,7 +291,7 @@ public struct SwiftPM: RunnableCommandFamily {
     /// - Parameter format: The output format (`--format`); `nil` keeps the tool's default, a flat list.
     public func showExecutables(format: SwiftPMExecutablesFormat? = nil) -> Self {
         var args = ArgumentList(["show-executables"])
-        args.option("--format", format?.rawValue)
+        args.attach("--format", format?.rawValue)
         return select(.package(args.arguments))
     }
 
@@ -295,8 +304,8 @@ public struct SwiftPM: RunnableCommandFamily {
     ///   - format: The output format (`--format`); `nil` keeps the tool's default, text.
     public func showTraits(packageID: String? = nil, format: SwiftPMTraitsFormat? = nil) -> Self {
         var args = ArgumentList(["show-traits"])
-        args.option("--package-id", packageID)
-        args.option("--format", format?.rawValue)
+        args.attach("--package-id", packageID)
+        args.attach("--format", format?.rawValue)
         return select(.package(args.arguments))
     }
 
@@ -325,7 +334,7 @@ public struct SwiftPM: RunnableCommandFamily {
         var args = ArgumentList(["dump-symbol-graph"])
         args.flag("--pretty-print", prettyPrint)
         args.flag("--skip-synthesized-members", skipSynthesizedMembers)
-        args.option("--minimum-access-level", minimumAccessLevel?.rawValue)
+        args.attach("--minimum-access-level", minimumAccessLevel?.rawValue)
         args.flag("--skip-inherited-docs", skipInheritedDocs)
         args.flag("--include-spi-symbols", includeSPISymbols)
         if let emitExtensionBlockSymbols {
@@ -360,11 +369,11 @@ public struct SwiftPM: RunnableCommandFamily {
         regenerateBaseline: Bool = false
     ) -> Self {
         var args = ArgumentList(["diagnose-api-breaking-changes"])
-        args.option("--breakage-allowlist-path", breakageAllowlistPath)
+        args.attach("--breakage-allowlist-path", breakageAllowlistPath)
         args.append(treeish)
-        args.repeated("--products", products)
-        args.repeated("--targets", targets)
-        args.option("--baseline-dir", baselineDir)
+        args.attachEach("--products", products)
+        args.attachEach("--targets", targets)
+        args.attach("--baseline-dir", baselineDir)
         args.flag("--regenerate-baseline", regenerateBaseline)
         return select(.package(args.arguments))
     }
@@ -377,14 +386,14 @@ public struct SwiftPM: RunnableCommandFamily {
     ///   - product: Generate the SBOM for this product only (`--product`).
     public func generateSBOM(_ sbom: SwiftPMSBOM, product: String? = nil) -> Self {
         var args = ArgumentList(["generate-sbom"])
-        args.option("--product", product)
+        args.attach("--product", product)
         args.append(contentsOf: sbom.arguments)
         return select(.package(args.arguments))
     }
 
-    /// `swift package compute-checksum <path>`: prints the checksum of a binary artifact.
+    /// `swift package compute-checksum -- <path>`: prints the checksum of a binary artifact.
     public func computeChecksum(_ path: String) -> Self {
-        select(.package(["compute-checksum", path]))
+        select(Operation(command: ["package"], arguments: ["compute-checksum"], operands: [path]))
     }
 
     /// `swift package archive-source [--output <path>]`: writes a source archive of the package.
@@ -393,7 +402,7 @@ public struct SwiftPM: RunnableCommandFamily {
     ///   after the package in the package directory.
     public func archiveSource(output: String? = nil) -> Self {
         var args = ArgumentList(["archive-source"])
-        args.option("--output", output)
+        args.attach("--output", output)
         return select(.package(args.arguments))
     }
 
@@ -449,9 +458,9 @@ public struct SwiftPM: RunnableCommandFamily {
         path: String? = nil
     ) -> Self {
         var args = ArgumentList(["edit"])
-        args.option("--revision", revision)
-        args.option("--branch", branch)
-        args.option("--path", path)
+        args.attach("--revision", revision)
+        args.attach("--branch", branch)
+        args.attach("--path", path)
         args.append(packageIdentity)
         return select(.package(args.arguments))
     }
@@ -476,21 +485,21 @@ public struct SwiftPM: RunnableCommandFamily {
     ///   - original: The original URL or identity.
     ///   - mirror: The mirror URL or identity.
     public func setMirror(original: String, mirror: String) -> Self {
-        select(.package(["config", "set-mirror", "--original", original, "--mirror", mirror]))
+        select(.package(["config", "set-mirror", "--original=\(original)", "--mirror=\(mirror)"]))
     }
 
     /// **Mutating**: `swift package config unset-mirror [--original <original>] [--mirror <mirror>]`:
     /// removes a mirror, named by either side.
     public func unsetMirror(original: String? = nil, mirror: String? = nil) -> Self {
         var args = ArgumentList(["config", "unset-mirror"])
-        args.option("--original", original)
-        args.option("--mirror", mirror)
+        args.attach("--original", original)
+        args.attach("--mirror", mirror)
         return select(.package(args.arguments))
     }
 
     /// `swift package config get-mirror --original <original>`: prints the mirror of a dependency.
     public func getMirror(original: String) -> Self {
-        select(.package(["config", "get-mirror", "--original", original]))
+        select(.package(["config", "get-mirror", "--original=\(original)"]))
     }
 
     // MARK: - swift package: build directory and caches
@@ -528,10 +537,10 @@ public struct SwiftPM: RunnableCommandFamily {
         swiftTesting: Bool? = nil
     ) -> Self {
         var args = ArgumentList(["init"])
-        args.option("--type", type?.rawValue)
+        args.attach("--type", type?.rawValue)
         args.enableDisable("xctest", xctest)
         args.enableDisable("swift-testing", swiftTesting)
-        args.option("--name", name)
+        args.attach("--name", name)
         return select(.package(args.arguments))
     }
 
@@ -549,7 +558,7 @@ public struct SwiftPM: RunnableCommandFamily {
     ) -> Self {
         var args = ArgumentList(["add-dependency", dependency])
         args.append(contentsOf: requirement?.arguments ?? [])
-        args.option("--type", type?.rawValue)
+        args.attach("--type", type?.rawValue)
         return select(.package(args.arguments))
     }
 
@@ -562,8 +571,8 @@ public struct SwiftPM: RunnableCommandFamily {
     ///   - targets: The product's targets, one `--targets` each.
     public func addProduct(_ name: String, type: SwiftPMProductType? = nil, targets: [String] = []) -> Self {
         var args = ArgumentList(["add-product", name])
-        args.option("--type", type?.rawValue)
-        args.repeated("--targets", targets)
+        args.attach("--type", type?.rawValue)
+        args.attachEach("--targets", targets)
         return select(.package(args.arguments))
     }
 
@@ -589,12 +598,12 @@ public struct SwiftPM: RunnableCommandFamily {
         testingLibrary: SwiftPMTestingLibrary? = nil
     ) -> Self {
         var args = ArgumentList(["add-target", name])
-        args.option("--type", type?.rawValue)
-        args.repeated("--dependencies", dependencies)
-        args.option("--url", url)
-        args.option("--path", path)
-        args.option("--checksum", checksum)
-        args.option("--testing-library", testingLibrary?.rawValue)
+        args.attach("--type", type?.rawValue)
+        args.attachEach("--dependencies", dependencies)
+        args.attach("--url", url)
+        args.attach("--path", path)
+        args.attach("--checksum", checksum)
+        args.attach("--testing-library", testingLibrary?.rawValue)
         return select(.package(args.arguments))
     }
 
@@ -607,7 +616,7 @@ public struct SwiftPM: RunnableCommandFamily {
     ///   - package: The package the dependency comes from (`--package`).
     public func addTargetDependency(_ dependencyName: String, targetName: String, package: String? = nil) -> Self {
         var args = ArgumentList(["add-target-dependency", dependencyName, targetName])
-        args.option("--package", package)
+        args.attach("--package", package)
         return select(.package(args.arguments))
     }
 
@@ -620,7 +629,7 @@ public struct SwiftPM: RunnableCommandFamily {
     ///   - package: The package the plugin comes from (`--package`).
     public func addTargetPlugin(_ pluginName: String, targetName: String, package: String? = nil) -> Self {
         var args = ArgumentList(["add-target-plugin", pluginName, targetName])
-        args.option("--package", package)
+        args.attach("--package", package)
         return select(.package(args.arguments))
     }
 
@@ -631,8 +640,8 @@ public struct SwiftPM: RunnableCommandFamily {
     ///   - target: The target to update.
     ///   - swift: The settings to add, one `--swift` each.
     public func addSetting(target: String, swift: [SwiftPMSwiftSetting]) -> Self {
-        var args = ArgumentList(["add-setting", "--target", target])
-        args.repeated("--swift", swift.map(\.rawValue))
+        var args = ArgumentList(["add-setting", "--target=\(target)"])
+        args.attachEach("--swift", swift.map(\.rawValue))
         return select(.package(args.arguments))
     }
 
@@ -646,9 +655,9 @@ public struct SwiftPM: RunnableCommandFamily {
     public func migrate(toFeature: [String], target: [String] = []) -> Self {
         var args = ArgumentList(["migrate"])
         if !target.isEmpty {
-            args.option("--target", target.joined(separator: ","))
+            args.attach("--target", target.joined(separator: ","))
         }
-        args.option("--to-feature", toFeature.joined(separator: ","))
+        args.attach("--to-feature", toFeature.joined(separator: ","))
         return select(.package(args.arguments))
     }
 
@@ -689,9 +698,9 @@ public struct SwiftPM: RunnableCommandFamily {
     ) -> Self {
         var args = ArgumentList(["plugin"])
         args.flag("--allow-writing-to-package-directory", allowWritingToPackageDirectory)
-        args.repeated("--allow-writing-to-directory", allowWritingToDirectory)
-        args.option("--allow-network-connections", allowNetworkConnections?.rawValue)
-        args.option("--package", package)
+        args.attachEach("--allow-writing-to-directory", allowWritingToDirectory)
+        args.attach("--allow-network-connections", allowNetworkConnections?.rawValue)
+        args.attach("--package", package)
         return select(Operation(command: ["package"], arguments: args.arguments, positionals: [command] + arguments))
     }
 
@@ -700,7 +709,7 @@ public struct SwiftPM: RunnableCommandFamily {
     /// - Parameter package: List only the plugins of the package with this identity (`--package`).
     public func listPlugins(package: String? = nil) -> Self {
         var args = ArgumentList(["plugin", "--list"])
-        args.option("--package", package)
+        args.attach("--package", package)
         return select(.package(args.arguments))
     }
 
@@ -730,15 +739,14 @@ public struct SwiftPM: RunnableCommandFamily {
         strict: Bool = false
     ) -> Self {
         var args = ArgumentList(["format", "lint"])
-        args.option("--configuration", configuration)
+        args.attach("--configuration", configuration)
         args.flag("--recursive", recursive)
         args.flag("--parallel", parallel)
         args.flag("--ignore-unparsable-files", ignoreUnparsableFiles)
         args.flag("--follow-symlinks", followSymlinks)
         args.toggle("color-diagnostics", colorDiagnostics)
         args.flag("--strict", strict)
-        args.append(contentsOf: paths)
-        return select(.standalone(args.arguments))
+        return select(.standalone(args.arguments, operands: paths))
     }
 
     /// `swift format format …`: formats sources, printing the result, or **mutating** the files
@@ -767,14 +775,13 @@ public struct SwiftPM: RunnableCommandFamily {
     ) -> Self {
         var args = ArgumentList(["format", "format"])
         args.flag("--in-place", inPlace)
-        args.option("--configuration", configuration)
+        args.attach("--configuration", configuration)
         args.flag("--recursive", recursive)
         args.flag("--parallel", parallel)
         args.flag("--ignore-unparsable-files", ignoreUnparsableFiles)
         args.flag("--follow-symlinks", followSymlinks)
         args.toggle("color-diagnostics", colorDiagnostics)
-        args.append(contentsOf: paths)
-        return select(.standalone(args.arguments))
+        return select(.standalone(args.arguments, operands: paths))
     }
 
     /// `swift format dump-configuration [--effective] [--configuration <configuration>]`: prints
@@ -788,7 +795,7 @@ public struct SwiftPM: RunnableCommandFamily {
     public func formatDumpConfiguration(effective: Bool = false, configuration: String? = nil) -> Self {
         var args = ArgumentList(["format", "dump-configuration"])
         args.flag("--effective", effective)
-        args.option("--configuration", configuration)
+        args.attach("--configuration", configuration)
         return select(.standalone(args.arguments))
     }
 
@@ -812,7 +819,8 @@ public struct SwiftPM: RunnableCommandFamily {
     /// flag this wrapper does not model. Selecting another operation drops them. For
     /// ``runExecutable(_:arguments:skipBuild:buildTests:)`` and
     /// ``plugin(_:arguments:allowWritingToPackageDirectory:allowWritingToDirectory:allowNetworkConnections:package:)``
-    /// they render before the executable or plugin command, so `swift` reads them.
+    /// they render before the executable or plugin command, so `swift` reads them; for the
+    /// operations that end with `--` and paths, they render before the `--`.
     public func trailingArguments(_ arguments: [String]) -> Self {
         modified(self) { $0.spec.trailingArguments = arguments }
     }
@@ -826,9 +834,9 @@ public struct SwiftPM: RunnableCommandFamily {
             }
             var args = ArgumentList(operation.command)
             if operation.takesGlobalOptions {
-                args.option("--package-path", packagePathValue)
-                args.option("--scratch-path", scratchPathValue)
-                args.option("--configuration", configurationValue?.rawValue)
+                args.attach("--package-path", packagePathValue)
+                args.attach("--scratch-path", scratchPathValue)
+                args.attach("--configuration", configurationValue?.rawValue)
                 for option in globalOptions {
                     args.append(contentsOf: option.arguments)
                 }
@@ -836,6 +844,10 @@ public struct SwiftPM: RunnableCommandFamily {
             args.append(contentsOf: operation.arguments)
             args.append(contentsOf: built.trailingArguments)
             args.append(contentsOf: operation.positionals)
+            if !operation.operands.isEmpty {
+                args.append("--")
+                args.append(contentsOf: operation.operands)
+            }
             built.arguments = args.arguments
             built.trailingArguments = []
         }.command()
@@ -851,7 +863,7 @@ public struct SwiftPM: RunnableCommandFamily {
 
 extension SwiftPM {
     /// The selected operation: `command`, then the global options when the command takes them,
-    /// then `arguments`, the trailing arguments, and `positionals`.
+    /// then `arguments`, the trailing arguments, `positionals`, and `--` before any `operands`.
     private struct Operation: Sendable {
         /// The subcommand path, such as `["build"]` or `["test", "list"]`; empty for standalone
         /// operations.
@@ -863,11 +875,15 @@ extension SwiftPM {
         /// Arguments placed after the trailing arguments: an executable or plugin verb and the
         /// arguments passed to it.
         var positionals: [String] = []
+        /// Paths placed last, after a `--` that ends the tool's options, so one that starts with a
+        /// dash is not read as an option. No `--` renders when there are none.
+        var operands: [String] = []
 
-        init(command: [String], arguments: [String], positionals: [String] = []) {
+        init(command: [String], arguments: [String], positionals: [String] = [], operands: [String] = []) {
             self.command = command
             self.arguments = arguments
             self.positionals = positionals
+            self.operands = operands
         }
 
         /// `swift build` and its own options.
@@ -886,8 +902,8 @@ extension SwiftPM {
         }
 
         /// An operation that takes none of the global options.
-        static func standalone(_ arguments: [String]) -> Self {
-            modified(Self(command: [], arguments: arguments)) { $0.takesGlobalOptions = false }
+        static func standalone(_ arguments: [String], operands: [String] = []) -> Self {
+            modified(Self(command: [], arguments: arguments, operands: operands)) { $0.takesGlobalOptions = false }
         }
     }
 }

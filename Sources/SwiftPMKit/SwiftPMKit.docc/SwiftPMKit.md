@@ -24,6 +24,12 @@ Options the tool rejects together are one typed value: ``SwiftPMBuildSubset`` is
 `--product`, `--target`, and `--build-tests`, ``SwiftPMParallelism`` passes `--num-workers` only
 with `--parallel`, and ``SwiftPMPin`` is one of the pins `swift package resolve` takes.
 
+Every option value renders attached to its option (`--product=<product>`, `--filter=<pattern>`,
+`--package-path=<path>`), because `swift` reads a separate value that starts with a dash as the
+next option. The `-X…` options keep their value as the next argument, which the tool always reads
+as a value, and the paths of `compute-checksum`, `format lint`, and `format format` render after a
+`--`.
+
 ``SwiftPM/describePackage(type:)``, ``SwiftPM/dumpPackage()``, and
 ``SwiftPM/showDependencies(format:outputPath:)`` evaluate `Package.swift`, which runs the package's
 own code; ``SwiftPM/runExecutable(_:arguments:skipBuild:buildTests:)`` and the command plugins run

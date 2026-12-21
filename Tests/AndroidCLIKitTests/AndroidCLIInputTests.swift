@@ -17,12 +17,15 @@ struct AndroidCLIInputTests {
                 { @Sendable in $0.inputTap(selector: .id("submit").and(.clickable()), device: "emulator-5554", match: .first, wait: 2000) },
                 ["input", "--device=emulator-5554", "tap", "--match=first", "--wait=2000", "id=submit,clickable=true"]
             ),
-            ({ @Sendable in $0.inputText("user@example.com", selector: .id("email")) }, ["input", "text", "user@example.com", "id=email"]),
+            (
+                { @Sendable in $0.inputText("user@example.com", selector: .id("email")) },
+                ["input", "text", "--", "user@example.com", "id=email"]
+            ),
             (
                 { @Sendable in
                     $0.inputText("-5 items", selector: .id("count"), device: "emulator-5554", submit: true, match: .single, wait: 500)
                 },
-                ["input", "--device=emulator-5554", "text", "--submit", "--match=single", "--wait=500", "-5 items", "id=count"]
+                ["input", "--device=emulator-5554", "text", "--submit", "--match=single", "--wait=500", "--", "-5 items", "id=count"]
             ),
             ({ @Sendable in $0.inputScroll(selector: .id("list")) }, ["input", "scroll", "id=list"]),
             (
@@ -138,7 +141,11 @@ struct AndroidCLIInputTests {
             ])
         #expect(
             Self.cli().inputText("Ada, Lovelace", selector: .desc("Name, required")).command().arguments == [
-                "input", "text", "Ada, Lovelace", "desc=/Name, required/i",
+                "input", "text", "--", "Ada, Lovelace", "desc=/Name, required/i",
+            ])
+        #expect(
+            Self.cli().inputText("-x", selector: .id("q")).trailingArguments(["--future"]).command().arguments == [
+                "input", "text", "--future", "--", "-x", "id=q",
             ])
     }
 

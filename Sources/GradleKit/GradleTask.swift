@@ -89,25 +89,25 @@ public struct GradleTask: Sendable, Equatable, Hashable {
     // MARK: - Variant Task Helpers
 
     /// `assemble<Flavor><Variant>` — e.g. `assemble(variant: "stagingRelease")` →
-    /// `assembleStagingRelease`, `assemble(variant: "release", flavor: "free")` →
+    /// `assembleStagingRelease`, `assemble(flavor: "free", variant: "release")` →
     /// `assembleFreeRelease`.
     ///
     /// - Parameters:
-    ///   - variant: Build type or full variant name (e.g. `"release"`, `"freeRelease"`).
     ///   - flavor: Product flavor placed before `variant` (e.g. `"free"`). `nil` or empty means no
     ///     flavor segment.
-    public static func assemble(variant: String, flavor: String? = nil) -> GradleTask {
+    ///   - variant: Build type or full variant name (e.g. `"release"`, `"freeRelease"`).
+    public static func assemble(flavor: String? = nil, variant: String) -> GradleTask {
         variantTask(prefix: "assemble", flavor: flavor, variant: variant)
     }
 
     /// `bundle<Flavor><Variant>` — e.g. `bundle(variant: "prodRelease")` → `bundleProdRelease`,
-    /// `bundle(variant: "release", flavor: "free")` → `bundleFreeRelease`.
+    /// `bundle(flavor: "free", variant: "release")` → `bundleFreeRelease`.
     ///
     /// - Parameters:
-    ///   - variant: Build type or full variant name (e.g. `"release"`, `"freeRelease"`).
     ///   - flavor: Product flavor placed before `variant` (e.g. `"free"`). `nil` or empty means no
     ///     flavor segment.
-    public static func bundle(variant: String, flavor: String? = nil) -> GradleTask {
+    ///   - variant: Build type or full variant name (e.g. `"release"`, `"freeRelease"`).
+    public static func bundle(flavor: String? = nil, variant: String) -> GradleTask {
         variantTask(prefix: "bundle", flavor: flavor, variant: variant)
     }
 

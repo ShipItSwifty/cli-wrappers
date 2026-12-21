@@ -13,7 +13,7 @@ extension XcodeProjCLI {
     ///
     /// - Parameter target: The target name.
     public func targetInfo(_ target: String) -> Self {
-        select(["target", "info"], ["--target", target])
+        select(["target", "info"], ["--target=\(target)"])
     }
 
     /// **Mutating**: `xcodeproj target add --product-type <type> <name>`: adds a target with no build
@@ -24,7 +24,7 @@ extension XcodeProjCLI {
     ///   - name: The new target's name.
     ///   - productType: A short product type name or a full `com.apple.product-type.*` identifier.
     public func targetAdd(_ name: String, productType: XcodeProjProductType) -> Self {
-        select(["target", "add"], ["--product-type", productType.rawValue], positionals: [name])
+        select(["target", "add"], ["--product-type=\(productType.rawValue)"], positionals: [name])
     }
 
     /// **Mutating**: `xcodeproj target add-aggregate <name>`: adds an aggregate target, which groups
@@ -72,7 +72,7 @@ extension XcodeProjCLI {
     ///   - index: The 1-based phase index ``targetInfo(_:)`` prints. It is a live position, so read it
     ///     again after any change to the target's phases.
     public func phaseInfo(target: String, index: Int) -> Self {
-        select(["target", "phase", "info"], ["--target", target], positionals: [String(index)])
+        select(["target", "phase", "info"], ["--target=\(target)"], positionals: [String(index)])
     }
 
     /// **Mutating**: `xcodeproj target phase add --target <target> [<position>] <kind>`: adds a build
@@ -83,7 +83,7 @@ extension XcodeProjCLI {
     ///   - kind: The phase kind.
     ///   - position: Where to insert it; `nil` appends it.
     public func phaseAdd(target: String, kind: XcodeProjPhaseKind, position: XcodeProjPhasePosition? = nil) -> Self {
-        var flags = ArgumentList(["--target", target])
+        var flags = ArgumentList(["--target=\(target)"])
         flags.append(contentsOf: position?.arguments ?? [])
         return select(["target", "phase", "add"], flags.arguments, positionals: [kind.rawValue])
     }
@@ -117,14 +117,14 @@ extension XcodeProjCLI {
         echoEnvVars: Bool? = nil,
         position: XcodeProjPhasePosition? = nil
     ) -> Self {
-        var flags = ArgumentList(["--target", target])
-        flags.option("--script", script.argumentValue)
-        flags.option("--name", name)
-        flags.option("--shell", shell)
-        flags.repeated("--input", inputs)
-        flags.repeated("--output", outputs)
-        flags.repeated("--input-file-list", inputFileLists)
-        flags.repeated("--output-file-list", outputFileLists)
+        var flags = ArgumentList(["--target=\(target)"])
+        flags.attach("--script", script.argumentValue)
+        flags.attach("--name", name)
+        flags.attach("--shell", shell)
+        flags.attachEach("--input", inputs)
+        flags.attachEach("--output", outputs)
+        flags.attachEach("--input-file-list", inputFileLists)
+        flags.attachEach("--output-file-list", outputFileLists)
         flags.flag("--run-only-when-installing", runOnlyWhenInstalling)
         flags.toggle("echo-env-vars", echoEnvVars)
         flags.append(contentsOf: position?.arguments ?? [])
@@ -145,9 +145,9 @@ extension XcodeProjCLI {
         name: String? = nil,
         position: XcodeProjPhasePosition? = nil
     ) -> Self {
-        var flags = ArgumentList(["--target", target])
-        flags.option("--destination", destination.argumentValue)
-        flags.option("--name", name)
+        var flags = ArgumentList(["--target=\(target)"])
+        flags.attach("--destination", destination.argumentValue)
+        flags.attach("--name", name)
         flags.append(contentsOf: position?.arguments ?? [])
         return select(["target", "phase", "add-copy"], flags.arguments)
     }
@@ -160,7 +160,7 @@ extension XcodeProjCLI {
     ///   - to: The 1-based destination index, counted after the phase is taken out of its current
     ///     position.
     public func phaseMove(target: String, index: Int, to: Int) -> Self {
-        select(["target", "phase", "move"], ["--target", target, "--to", String(to)], positionals: [String(index)])
+        select(["target", "phase", "move"], ["--target=\(target)", "--to=\(to)"], positionals: [String(index)])
     }
 
     /// **Mutating**: `xcodeproj target phase remove --target <target> <index>`.
@@ -169,6 +169,6 @@ extension XcodeProjCLI {
     ///   - target: The target name.
     ///   - index: The 1-based index of the phase to remove.
     public func phaseRemove(target: String, index: Int) -> Self {
-        select(["target", "phase", "remove"], ["--target", target], positionals: [String(index)])
+        select(["target", "phase", "remove"], ["--target=\(target)"], positionals: [String(index)])
     }
 }

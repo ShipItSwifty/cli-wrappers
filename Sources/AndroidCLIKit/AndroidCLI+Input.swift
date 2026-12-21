@@ -35,8 +35,10 @@ extension AndroidCLI {
         return operation(args.arguments)
     }
 
-    /// **Mutating**: `android input [--device=<serial>] text [options] <string> <selector>` — Replace
-    /// the text of the UI element matching a selector.
+    /// **Mutating**: `android input [--device=<serial>] text [options] -- <string> <selector>` —
+    /// Replace the text of the UI element matching a selector.
+    ///
+    /// `--` keeps text that starts with `-` from being read as an option.
     ///
     /// - Parameters:
     ///   - text: The text to type. It replaces the element's existing text.
@@ -58,8 +60,7 @@ extension AndroidCLI {
         args.flag("--submit", submit)
         args.equalsOption("--match", match?.rawValue)
         args.equalsOption("--wait", wait)
-        args.append(contentsOf: [text, selector.rawValue])
-        return operation(args.arguments)
+        return operation(args.arguments, passthrough: [text, selector.rawValue])
     }
 
     /// **Mutating**: `android input [--device=<serial>] scroll [options] <selector>` — Scroll a

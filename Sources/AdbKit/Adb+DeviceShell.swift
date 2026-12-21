@@ -11,9 +11,12 @@ internal import WrapperSupport
 extension Adb {
     // MARK: - System properties
 
-    /// `adb shell getprop [-T | -Z] [<property> [<default>]]` — Read a system property, e.g.
+    /// `adb shell getprop [-T | -Z] [-- <property> [<default>]]` — Read a system property, e.g.
     /// `sys.boot_completed` (`"1"` once an emulator has finished booting) or
     /// `ro.build.version.sdk`, or list them all.
+    ///
+    /// `--` precedes the property, so a default that starts with `-` (`-1`) is printed rather than
+    /// read as an option.
     ///
     /// - Parameters:
     ///   - property: The property to read; `nil` lists every property.
@@ -24,6 +27,7 @@ extension Adb {
         var args = ArgumentList(["getprop"])
         args.append(contentsOf: detail.map { [$0.rawValue] } ?? [])
         if let property {
+            args.append("--")
             args.append(property)
             if let defaultValue {
                 args.append(defaultValue)
@@ -520,18 +524,19 @@ extension Adb {
 
     // MARK: - Processes and files
 
-    /// **Mutating**: `adb shell pkill [-<signal>] -- <process>` — Signal a process on the device by
+    /// **Mutating**: `adb shell pkill [-l <signal>] -- <process>` — Signal a process on the device by
     /// name.
     ///
-    /// `--` keeps a pattern that starts with `-` from being read as an option. The device's
-    /// `pkill` (toybox) still reads the first operand that starts with `-` as the signal, so a
-    /// pattern like that also needs a `signal`.
+    /// The signal goes through `-l`, because toybox reads `-USR1` as its `-U` option. `--` keeps a
+    /// pattern that starts with `-` from being read as an option, but without `-l` toybox still
+    /// reads the first operand that starts with `-` as the signal, so a pattern like that also
+    /// needs a `signal`.
     ///
     /// - Parameters:
     ///   - signal: The signal to send. `nil` passes none, so `pkill` sends its default, `SIGTERM`.
     ///   - process: The process name pattern, an extended regular expression.
     public func shellPkill(signal: AdbSignal? = nil, process: String) -> Self {
-        shellOperation(["pkill"] + (signal.map { ["-\($0.rawValue)"] } ?? []) + ["--", process])
+        shellOperation(["pkill"] + (signal.map { ["-l", $0.rawValue] } ?? []) + ["--", process])
     }
 
     /// **Mutating**: `adb shell rm [-f] -- <path>` — Remove a file on the device.

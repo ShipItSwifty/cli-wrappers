@@ -46,7 +46,7 @@ extension XcodeProjCLI {
     ///   - target: The target to link it into.
     ///   - embed: Also embed the product, signed or not; `nil` only links it.
     public func packageLink(_ product: String, package: String, target: String, embed: XcodeProjEmbedding? = nil) -> Self {
-        var flags = ArgumentList(["--package", package, "--target", target])
+        var flags = ArgumentList(["--package=\(package)", "--target=\(target)"])
         flags.append(contentsOf: embed?.arguments ?? [])
         return select(["pkg", "link"], flags.arguments, positionals: [product])
     }
@@ -87,8 +87,8 @@ extension XcodeProjCLI {
 
     private func packageFlags(package: String?, target: String) -> [String] {
         var flags = ArgumentList()
-        flags.option("--package", package)
-        flags.option("--target", target)
+        flags.attach("--package", package)
+        flags.attach("--target", target)
         return flags.arguments
     }
 }

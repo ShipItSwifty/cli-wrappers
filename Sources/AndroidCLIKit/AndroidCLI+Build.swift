@@ -17,8 +17,10 @@ extension AndroidCLI {
         operation(["build"] + (reference?.arguments ?? []), passthrough: buildArguments)
     }
 
-    /// `android analyze [--analysis=<categories>] [--format=<format>] <path>…` — Report build,
+    /// `android analyze [--analysis=<categories>] [--format=<format>] -- <path>…` — Report build,
     /// structure, and optimization details of AAB, APK, AAR, or JAR files.
+    ///
+    /// `--` keeps a path that starts with `-` from being read as an option.
     ///
     /// - Parameters:
     ///   - paths: The artifacts to analyze.
@@ -33,8 +35,7 @@ extension AndroidCLI {
         var args = ArgumentList(["analyze"])
         args.commaSeparated("--analysis", analysis.map(\.rawValue))
         args.equalsOption("--format", format?.rawValue)
-        args.append(contentsOf: paths)
-        return operation(args.arguments)
+        return operation(args.arguments, passthrough: paths)
     }
 
     /// **Mutating**: `android preview list [--all] [--format=<format>] [<reference>] [-- <build_args>]`

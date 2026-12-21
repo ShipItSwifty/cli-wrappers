@@ -31,5 +31,22 @@ Creating the AVD is `AVDManagerKit`'s job.
 
 ### Start options
 
+- ``EmulatorOption``
 - ``EmulatorSnapshot``
 - ``EmulatorGPU``
+- ``EmulatorAccel``
+- ``EmulatorCamera``
+- ``EmulatorScreenMode``
+- ``EmulatorDisplayModality``
+- ``EmulatorNetworkSpeed``
+- ``EmulatorNetworkDelay``
+- ``EmulatorSELinuxMode``
+- ``EmulatorCrashReportMode``
+- ``EmulatorSystemUIRenderer``
+- ``EmulatorVulkanValidation``
+- ``EmulatorOnionRotation``
+- ``EmulatorWaterfallMode``
+
+### Help
+
+- ``EmulatorHelpTopic``
