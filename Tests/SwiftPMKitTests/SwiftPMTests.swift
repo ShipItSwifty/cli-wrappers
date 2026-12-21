@@ -54,7 +54,7 @@ struct SwiftPMTests {
                 },
                 [
                     "test", "--parallel", "--num-workers=1", "--maximum-repetitions=5", "--repeat-until=fail",
-                    "--event-stream-output-path=events.jsonl", "--event-stream-version=6.3", "--xunit-output=xctest.xml",
+                    "--event-stream-output-path=events.jsonl", "--event-stream-version=6.3", "--xunit-output", "xctest.xml",
                     "--attachments-path=attachments dir",
                     "--enable-code-coverage", "--disable-testable-imports", "--disable-xctest", "--enable-swift-testing", "--skip-build",
                     "--filter=Suite/test", "--filter=Other", "--skip=Integration",
@@ -87,6 +87,38 @@ struct SwiftPMTests {
     )
     func operations(build: @Sendable (SwiftPM) -> SwiftPM, expected: [String]) {
         #expect(build(Self.swift()).command().arguments == expected)
+    }
+
+    @Test("xunitOutput renders as two arguments, so swift test's own command-line rewrite recognizes it")
+    func xunitOutputIsTwoArguments() {
+        #expect(
+            Self.swift().test(parallel: .enabled(), xunitOutput: "build/xunit.xml").command().arguments == [
+                "test", "--parallel", "--xunit-output", "build/xunit.xml",
+            ])
+        #expect(
+            Self.swift().test(xunitOutput: "My Results/xunit.xml").command().arguments == [
+                "test", "--xunit-output", "My Results/xunit.xml",
+            ])
+        #expect(Self.swift().test(xunitOutput: nil).command().arguments == ["test"])
+        #expect(!Self.swift().test(xunitOutput: "x.xml").command().arguments.contains { $0.hasPrefix("--xunit-output=") })
+    }
+
+    @Test("A dash-leading xunitOutput path gets a ./ prefix so swift reads it as a value")
+    func xunitOutputDashPath() {
+        #expect(
+            Self.swift().test(xunitOutput: "-results.xml").command().arguments == ["test", "--xunit-output", "./-results.xml"])
+        #expect(Self.swift().test(xunitOutput: "./-results.xml").command().arguments == ["test", "--xunit-output", "./-results.xml"])
+    }
+
+    @Test("The other swift test options stay joined: swift test and Swift Testing both read them in either form")
+    func otherTestOptionsStayJoined() {
+        #expect(
+            Self.swift().test(
+                parallel: .enabled(workers: 2), eventStreamOutputPath: "e.jsonl", attachmentsPath: "att", filter: ["A"], skip: ["B"]
+            ).command().arguments == [
+                "test", "--parallel", "--num-workers=2", "--event-stream-output-path=e.jsonl", "--attachments-path=att", "--filter=A",
+                "--skip=B",
+            ])
     }
 
     @Test(
