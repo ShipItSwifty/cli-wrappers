@@ -9,4 +9,11 @@ enum FastlaneKitSnippets {
             .run()
         _ = output
     }
+
+    static func frameScreenshots(shell: ShellContext) async throws {
+        let framed = try await Fastlane(context: shell, bundlerPath: "bundle")
+            .runAction("frame_screenshots", parameters: ["path": "screenshots"])
+            .run()
+        _ = framed
+    }
 }

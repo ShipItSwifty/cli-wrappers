@@ -30,7 +30,6 @@ let wrappers: [(name: String, dependencies: [Target.Dependency])] = [
     ("XCSigningToolKit", ["XcrunKit"]),
     ("IProxyKit", []),
     ("XCTraceKit", ["XcrunKit"]),
-    ("FrameitKit", []),
     ("XCStringsToolKit", ["XcrunKit"]),
     ("SwiftLintKit", []),
     // Android
