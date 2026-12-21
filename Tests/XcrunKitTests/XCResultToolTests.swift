@@ -13,33 +13,33 @@ struct XCResultToolTests {
     @Test(
         "Every operation emits its full argv behind xcrun xcresulttool",
         arguments: [
-            ({ @Sendable in $0.testResultsSummary(path: "r") }, ["get", "test-results", "summary", "--path=r"]),
+            ({ @Sendable in $0.testResultsSummary(path: "r", compact: false) }, ["get", "test-results", "summary", "--path=r"]),
             (
                 { @Sendable in $0.testResultsSummary(path: "r", compact: true) },
                 ["get", "test-results", "summary", "--path=r", "--compact"]
             ),
-            ({ @Sendable in $0.testResultsTests(path: "r") }, ["get", "test-results", "tests", "--path=r"]),
+            ({ @Sendable in $0.testResultsTests(path: "r", compact: false) }, ["get", "test-results", "tests", "--path=r"]),
             (
                 { @Sendable in $0.testDetails(testID: "T/a()", path: "r", compact: true) },
                 ["get", "test-results", "test-details", "--test-id=T/a()", "--path=r", "--compact"]
             ),
             (
-                { @Sendable in $0.testActivities(testID: "T/a()", path: "r") },
+                { @Sendable in $0.testActivities(testID: "T/a()", path: "r", compact: false) },
                 ["get", "test-results", "activities", "--test-id=T/a()", "--path=r"]
             ),
-            ({ @Sendable in $0.testInsights(path: "r") }, ["get", "test-results", "insights", "--path=r"]),
-            ({ @Sendable in $0.testMetrics(path: "r") }, ["get", "test-results", "metrics", "--path=r"]),
+            ({ @Sendable in $0.testInsights(path: "r", compact: false) }, ["get", "test-results", "insights", "--path=r"]),
+            ({ @Sendable in $0.testMetrics(path: "r", compact: false) }, ["get", "test-results", "metrics", "--path=r"]),
             (
                 { @Sendable in $0.testMetrics(path: "r", testID: "T/a()", compact: true) },
                 ["get", "test-results", "metrics", "--test-id=T/a()", "--path=r", "--compact"]
             ),
-            ({ @Sendable in $0.buildResults(path: "r") }, ["get", "build-results", "--path=r"]),
-            ({ @Sendable in $0.log(path: "r") }, ["get", "log", "--path=r"]),
+            ({ @Sendable in $0.buildResults(path: "r", compact: false) }, ["get", "build-results", "--path=r"]),
+            ({ @Sendable in $0.log(path: "r", compact: false) }, ["get", "log", "--path=r"]),
             (
                 { @Sendable in $0.log(path: "r", type: .console, compact: true) },
                 ["get", "log", "--type=console", "--path=r", "--compact"]
             ),
-            ({ @Sendable in $0.contentAvailability(path: "r") }, ["get", "content-availability", "--path=r"]),
+            ({ @Sendable in $0.contentAvailability(path: "r", compact: false) }, ["get", "content-availability", "--path=r"]),
             ({ @Sendable in $0.legacyObject(path: "r") }, ["get", "object", "--legacy", "--path=r"]),
             (
                 { @Sendable in $0.legacyObject(path: "r", id: "X", format: .json) },
@@ -138,7 +138,7 @@ struct XCResultToolTests {
                 "xcresulttool", "metadata", "get", "--path=r",
             ])
         #expect(Self.tool().version().custom([]).command().arguments == ["xcresulttool"])
-        let summary = Self.tool().testResultsSummary(path: "r")
+        let summary = Self.tool().testResultsSummary(path: "r", compact: false)
         #expect(
             summary.trailingArguments(["--x", "1"]).command().arguments == [
                 "xcresulttool", "get", "test-results", "summary", "--path=r", "--x", "1",
@@ -149,14 +149,14 @@ struct XCResultToolTests {
             ])
         #expect(
             summary.trailingArguments(["--a"]).trailingArguments([]).command().arguments
-                == Self.tool().testResultsSummary(path: "r").command().arguments)
+                == Self.tool().testResultsSummary(path: "r", compact: false).command().arguments)
     }
 
     @Test("Empty lists and awkward values stay as given")
     func awkwardValues() {
         #expect(Self.tool().merge([], outputPath: "m").command().arguments == ["xcresulttool", "merge", "--output-path=m"])
         #expect(
-            Self.tool().testDetails(testID: "-T/a b()", path: "My Results.xcresult").command().arguments == [
+            Self.tool().testDetails(testID: "-T/a b()", path: "My Results.xcresult", compact: false).command().arguments == [
                 "xcresulttool", "get", "test-results", "test-details", "--test-id=-T/a b()", "--path=My Results.xcresult",
             ])
     }
@@ -164,10 +164,13 @@ struct XCResultToolTests {
     @Test(
         "A value that starts with a dash is attached to its option, and merge paths render as they are",
         arguments: [
-            ({ @Sendable in $0.testResultsSummary(path: "-r") }, ["get", "test-results", "summary", "--path=-r"]),
-            ({ @Sendable in $0.testMetrics(path: "-r", testID: "-t") }, ["get", "test-results", "metrics", "--test-id=-t", "--path=-r"]),
+            ({ @Sendable in $0.testResultsSummary(path: "-r", compact: false) }, ["get", "test-results", "summary", "--path=-r"]),
             (
-                { @Sendable in $0.testActivities(testID: "-t", path: "-r") },
+                { @Sendable in $0.testMetrics(path: "-r", testID: "-t", compact: false) },
+                ["get", "test-results", "metrics", "--test-id=-t", "--path=-r"]
+            ),
+            (
+                { @Sendable in $0.testActivities(testID: "-t", path: "-r", compact: false) },
                 ["get", "test-results", "activities", "--test-id=-t", "--path=-r"]
             ),
             (
@@ -228,21 +231,21 @@ struct XCResultToolTests {
     @Test(
         "The schema version persists and reaches every operation that accepts it",
         arguments: [
-            ({ @Sendable in $0.testResultsSummary(path: "r") }, ["get", "test-results", "summary", "--path=r"]),
-            ({ @Sendable in $0.testResultsTests(path: "r") }, ["get", "test-results", "tests", "--path=r"]),
+            ({ @Sendable in $0.testResultsSummary(path: "r", compact: false) }, ["get", "test-results", "summary", "--path=r"]),
+            ({ @Sendable in $0.testResultsTests(path: "r", compact: false) }, ["get", "test-results", "tests", "--path=r"]),
             (
-                { @Sendable in $0.testDetails(testID: "T", path: "r") },
+                { @Sendable in $0.testDetails(testID: "T", path: "r", compact: false) },
                 ["get", "test-results", "test-details", "--test-id=T", "--path=r"]
             ),
             (
-                { @Sendable in $0.testActivities(testID: "T", path: "r") },
+                { @Sendable in $0.testActivities(testID: "T", path: "r", compact: false) },
                 ["get", "test-results", "activities", "--test-id=T", "--path=r"]
             ),
-            ({ @Sendable in $0.testInsights(path: "r") }, ["get", "test-results", "insights", "--path=r"]),
+            ({ @Sendable in $0.testInsights(path: "r", compact: false) }, ["get", "test-results", "insights", "--path=r"]),
             ({ @Sendable in $0.testMetrics(path: "r", compact: true) }, ["get", "test-results", "metrics", "--path=r", "--compact"]),
-            ({ @Sendable in $0.buildResults(path: "r") }, ["get", "build-results", "--path=r"]),
-            ({ @Sendable in $0.log(path: "r", type: .action) }, ["get", "log", "--type=action", "--path=r"]),
-            ({ @Sendable in $0.contentAvailability(path: "r") }, ["get", "content-availability", "--path=r"]),
+            ({ @Sendable in $0.buildResults(path: "r", compact: false) }, ["get", "build-results", "--path=r"]),
+            ({ @Sendable in $0.log(path: "r", type: .action, compact: false) }, ["get", "log", "--type=action", "--path=r"]),
+            ({ @Sendable in $0.contentAvailability(path: "r", compact: false) }, ["get", "content-availability", "--path=r"]),
             (
                 { @Sendable in $0.export(.attachments(), path: "r", outputPath: "o") },
                 ["export", "attachments", "--path=r", "--output-path=o"]
@@ -293,7 +296,7 @@ struct XCResultToolTests {
 
     @Test("Setting the schema version twice keeps one, nil removes it, and trailing arguments follow it")
     func schemaVersionSetter() {
-        let tool = Self.tool().schemaVersion("0.4.0").schemaVersion("0.5.0").buildResults(path: "r")
+        let tool = Self.tool().schemaVersion("0.4.0").schemaVersion("0.5.0").buildResults(path: "r", compact: false)
         #expect(tool.command().arguments == ["xcresulttool", "get", "build-results", "--path=r", "--schema-version=0.5.0"])
         #expect(tool.schemaVersion(nil).command().arguments == ["xcresulttool", "get", "build-results", "--path=r"])
         #expect(
@@ -301,7 +304,7 @@ struct XCResultToolTests {
                 "xcresulttool", "get", "build-results", "--path=r", "--schema-version=0.5.0", "--x",
             ])
         #expect(
-            tool.metadata(path: "r").buildResults(path: "q").command().arguments == [
+            tool.metadata(path: "r").buildResults(path: "q", compact: false).command().arguments == [
                 "xcresulttool", "get", "build-results", "--path=q", "--schema-version=0.5.0",
             ])
     }

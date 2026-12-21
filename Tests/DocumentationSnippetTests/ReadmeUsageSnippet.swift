@@ -10,7 +10,7 @@ enum ReadmeUsageSnippet {
         let boot = try await Simctl(context: shell).boot(device: "A1B2-…").run()
 
         let summary = try await XCResultTool(context: shell)
-            .testResultsSummary(path: "build/tests.xcresult")
+            .testResultsSummary(path: "build/tests.xcresult", compact: true)
             .run()
         print(summary.stdout)
 
