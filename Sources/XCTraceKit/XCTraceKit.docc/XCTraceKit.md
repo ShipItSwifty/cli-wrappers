@@ -27,7 +27,8 @@ let calls = XCTrace(context: shell)
 A recording is long-running: it ends when its time limit passes, the launched process exits, or
 `xctrace` receives SIGINT. Start it with `spawn()` or bound it with a timeout. The time limit and
 window are Swift `Duration` values, rendered in whole milliseconds (`10000ms`), the unit both
-`--time-limit` and `--window` accept.
+`--time-limit` and `--window` accept. A sub-millisecond remainder rounds up, so a positive duration
+never renders the `0ms` that `xctrace` rejects for both.
 
 ``XCTrace/quiet(_:)`` persists across operations, but `xctrace list` and `xctrace version` reject
 `--quiet`, so ``XCTrace/list(_:)`` and ``XCTrace/version()`` never render it.

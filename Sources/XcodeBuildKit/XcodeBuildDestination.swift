@@ -34,6 +34,11 @@ public struct XcodeBuildDestination: Codable, Sendable, Hashable {
     /// Otherwise uses ``XcodeBuildDestinationSpecifier/id(platform:id:arch:variant:)`` with the
     /// architecture and variant, since the Mac lists several destinations under one identifier and
     /// two simulators can share a name and OS version.
+    ///
+    /// A value created with ``init(platform:name:os:udid:arch:variant:)`` and no `udid` is generic,
+    /// so its specifier is `generic/platform=…` and leaves out the name. To select a device by name,
+    /// pass ``XcodeBuildDestinationSpecifier/named(platform:name:os:)`` to
+    /// ``XcodeBuildOption/destination(_:)`` instead.
     public var specifier: XcodeBuildDestinationSpecifier {
         guard !isGeneric, let udid else {
             return .generic(platform: platform, variant: variant)
@@ -51,7 +56,7 @@ public struct XcodeBuildDestination: Codable, Sendable, Hashable {
     ///   - name: The device or simulator name.
     ///   - os: The OS version, if xcodebuild reports one.
     ///   - udid: The identifier xcodebuild reports; `nil` or a `:placeholder` identifier makes the
-    ///     destination generic.
+    ///     destination generic, so ``specifier`` renders `generic/platform=…` rather than the name.
     ///   - arch: The architecture, if xcodebuild reports one.
     ///   - variant: The variant, if xcodebuild reports one.
     public init(

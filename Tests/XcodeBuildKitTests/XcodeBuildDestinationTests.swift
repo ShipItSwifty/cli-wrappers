@@ -155,6 +155,14 @@ struct XcodeBuildDestinationTests {
         #expect(identified.specifier == .id(platform: .iOSSimulator, id: "AAAA"))
     }
 
+    @Test func aHandBuiltDestinationWithoutAnIdentifierIsGenericAndLeavesOutItsName() {
+        let named = XcodeBuildDestination(platform: .iOSSimulator, name: "iPhone 16", os: "18.2")
+
+        #expect(named.isGeneric)
+        #expect(named.specifier == .generic(platform: .iOSSimulator))
+        #expect(named.specifier != .named(platform: .iOSSimulator, name: "iPhone 16", os: "18.2"))
+    }
+
     @Test func sameNamedSimulatorsHaveDistinctSpecifiers() {
         let first = XcodeBuildDestination(platform: .iOSSimulator, name: "iPhone 16", os: "18.2", udid: "AAAA")
         let second = XcodeBuildDestination(platform: .iOSSimulator, name: "iPhone 16", os: "18.2", udid: "BBBB")

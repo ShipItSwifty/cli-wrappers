@@ -83,9 +83,10 @@ public struct XCTrace: RunnableCommandFamily {
     ///   - device: The device name or UDID to record on (`--device`); `nil` records on the host.
     ///   - instruments: Instruments to add to the recording, one `--instrument` each.
     ///   - timeLimit: Stop recording after this long (`--time-limit`), rendered in whole
-    ///     milliseconds (`5000ms`); a sub-millisecond remainder is dropped.
+    ///     milliseconds (`5000ms`). A sub-millisecond remainder rounds up, so a positive duration
+    ///     under 1 ms renders `1ms`; `xctrace` rejects `0ms`, so `.zero` fails.
     ///   - window: Keep only the events of this trailing window (`--window`), as a ring buffer,
-    ///     rendered in whole milliseconds like `timeLimit`. `xctrace` rejects a zero window.
+    ///     rendered in whole milliseconds like `timeLimit`. `xctrace` rejects `0ms` here too.
     ///   - runName: The name of the run (`--run-name`).
     ///   - appendRun: Add a new run to the existing trace at `output` (`--append-run`); the trace's
     ///     own template is used then.

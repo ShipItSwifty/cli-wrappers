@@ -266,17 +266,23 @@ struct XCTraceTests {
     }
 
     @Test(
-        "Durations render in whole milliseconds, the unit --time-limit and --window both accept",
+        "Durations render in whole milliseconds, rounded up, the unit --time-limit and --window both accept",
         arguments: [
             (Duration.milliseconds(500), "500ms"),
             (.seconds(5), "5000ms"),
             (.seconds(90), "90000ms"),
             (.seconds(7200), "7200000ms"),
             (.milliseconds(1500), "1500ms"),
-            (.microseconds(2999), "2ms"),
-            (.nanoseconds(1), "0ms"),
+            (.microseconds(2001), "3ms"),
+            (.microseconds(2999), "3ms"),
+            (.microseconds(3000), "3ms"),
+            (.nanoseconds(1), "1ms"),
+            (.microseconds(999), "1ms"),
             (.zero, "0ms"),
+            (.microseconds(-1500), "-1ms"),
             (.seconds(Int64.max), "\(Int64.max)ms"),
+            (.seconds(Int64.max / 1000) + .milliseconds(Int64.max % 1000) + .nanoseconds(1), "\(Int64.max)ms"),
+            (.seconds(Int64.min), "\(Int64.min)ms"),
         ]
     )
     func durations(duration: Duration, expected: String) {

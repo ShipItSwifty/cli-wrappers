@@ -44,7 +44,7 @@ struct CodesignTests {
                 ["--display", "--entitlements", "-", "--xml", "--", "A.app"]
             ),
             (
-                { @Sendable in $0.display("A.app", verbose: 4, entitlements: .standardOutput(format: .xml)) },
+                { @Sendable in $0.display("A.app", entitlements: .standardOutput(format: .xml), verbose: 4) },
                 ["--display", "--verbose=4", "--entitlements", "-", "--xml", "--", "A.app"]
             ),
             (
@@ -68,7 +68,7 @@ struct CodesignTests {
                         "A.app", identity: "Apple Development", force: true, identifier: "com.example.app", prefix: "com.example.",
                         requirements: .source("designated => anchor apple generic"), entitlements: "e.plist", options: [.runtime],
                         runtimeVersion: "15.0", timestamp: .server("https://timestamp.example.test"), keychain: "ci.keychain", deep: true,
-                        preserveMetadata: [.entitlements], detached: "A.sig", pageSize: 4096, bundleVersion: "A", fileList: "-",
+                        preserveMetadata: [.entitlements], detached: "A.sig", pageSize: 4096, bundleVersion: "A", fileList: .standardOutput,
                         generateEntitlementDER: true, forceLibraryEntitlements: true, launchConstraintSelf: "self.plist",
                         launchConstraintParent: "parent.plist", launchConstraintResponsible: "responsible.plist",
                         libraryConstraint: "library.plist", enforceConstraintValidity: true, outputDetachedCertificates: "certs.bin",
@@ -96,6 +96,10 @@ struct CodesignTests {
                 ["--sign", "-", "--requirements", "-", "--", "A"]
             ),
             ({ @Sendable in $0.sign("A", identity: "-", pageSize: 0) }, ["--sign", "-", "--pagesize", "0", "--", "A"]),
+            (
+                { @Sendable in $0.sign("A", identity: "-", fileList: .file("-changed.txt")) },
+                ["--sign", "-", "--file-list", "-changed.txt", "--", "A"]
+            ),
         ] as [(CodesignBuilder, [String])]
     )
     func signingOptions(build: CodesignBuilder, expected: [String]) {
@@ -109,9 +113,9 @@ struct CodesignTests {
                 {
                     @Sendable in
                     $0.verify(
-                        "A.app", deep: true, strict: [.symlinks, .sideband], verbose: 1, architecture: .named("arm64"), bundleVersion: "A",
+                        "A.app", deep: true, strict: [.symlinks, .sideband], architecture: .named("arm64"), bundleVersion: "A",
                         testRequirement: .source("anchor apple"), detached: "A.sig", inputDetachedCertificates: ["c1.bin", "c2.bin"],
-                        ignoreResources: true, checkNotarization: true, useSoftwareSigningCert: true, signatureSlot: 2)
+                        ignoreResources: true, checkNotarization: true, useSoftwareSigningCert: true, signatureSlot: 2, verbose: 1)
                 },
                 [
                     "--verify", "--verbose=1", "--deep", "--strict=symlinks,sideband", "--architecture", "arm64", "--bundle-version", "A",
@@ -129,14 +133,19 @@ struct CodesignTests {
                 {
                     @Sendable in
                     $0.display(
-                        "A.app", verbose: 4, architecture: "x86_64", bundleVersion: "A", deep: true, requirements: "-",
-                        entitlements: .file("e.plist"), extractCertificates: "/tmp/cert", fileList: "files.txt", signatureSlot: 1)
+                        "A.app", architecture: "x86_64", bundleVersion: "A", deep: true, requirements: .standardOutput,
+                        entitlements: .file("e.plist"), extractCertificates: "/tmp/cert", fileList: .file("files.txt"), signatureSlot: 1,
+                        verbose: 4)
                 },
                 [
                     "--display", "--verbose=4", "--architecture", "x86_64", "--bundle-version", "A", "--deep", "--requirements", "-",
                     "--entitlements", "e.plist", "--extract-certificates=/tmp/cert", "--file-list", "files.txt", "--signature-slot", "1",
                     "--", "A.app",
                 ]
+            ),
+            (
+                { @Sendable in $0.display("A.app", requirements: .file("-reqs.txt"), fileList: .standardOutput) },
+                ["--display", "--requirements", "-reqs.txt", "--file-list", "-", "--", "A.app"]
             ),
             ({ @Sendable in $0.hosting([666, 1337]) }, ["--hosting", "--", "666", "1337"]),
             ({ @Sendable in $0.hosting([1], verbose: 1) }, ["--hosting", "--verbose=1", "--", "1"]),
