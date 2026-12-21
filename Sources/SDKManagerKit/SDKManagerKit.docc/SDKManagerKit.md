@@ -7,7 +7,7 @@ Typed argv builders for the Android SDK's `sdkmanager`, which installs and updat
 ``SDKManager`` takes the `sdkmanager` executable as `executablePath`. The bare name (the default)
 is looked up as `cmdline-tools/latest/bin/sdkmanager`, then `tools/bin/sdkmanager`, under `ANDROID_HOME`
 or `ANDROID_SDK_ROOT` from the shell context's environment and otherwise left to `PATH`; any other value
-is used unchanged.
+is used unchanged. Pass `searchesAndroidSDK: false` to skip that lookup, so a bare name is left to `PATH` even when the SDK holds the file.
 
 ``SDKManager/sdkRoot(_:)`` and ``SDKManager/channel(_:)`` persist when an operation is selected and
 render before it, so the package list stays last. ``SDKManager/version()`` takes neither.
