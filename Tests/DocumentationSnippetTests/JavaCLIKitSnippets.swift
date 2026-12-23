@@ -14,4 +14,20 @@ enum JavaCLIKitSnippets {
         let version = try await JavaCLI(context: shell, executablePath: "/opt/jdk/bin/java").version().run()
         _ = version
     }
+
+    /// A sample in `Sources/JavaCLIKit/KeytoolCLI.swift`.
+    static func keytoolSample1(shell: ShellContext) async throws {
+        let listing = try await KeytoolCLI(context: shell)
+            .list(keystorePath: "release.jks", storePassword: .environmentVariable("STORE_PASSWORD"), verbose: true)
+            .run()
+        _ = listing
+    }
+
+    /// A sample in `Sources/JavaCLIKit/JavaCLIKit.docc/JavaCLIKit.md`.
+    static func javaCLIKitCatalogSample2(shell: ShellContext) async throws {
+        let listing = try await KeytoolCLI(context: shell)
+            .list(keystorePath: "release.jks", storePassword: .file("store-password.txt"))
+            .run()
+        _ = listing
+    }
 }
