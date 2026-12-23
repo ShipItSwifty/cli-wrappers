@@ -47,7 +47,8 @@ Import only the tools you drive. Each one is its own library product:
 | | `BazelKit` | `bazel` / `bazelisk` (Bazel 8 and 9) |
 | | `FastlaneKit` | `fastlane` lanes, actions, and plugins (optionally `bundle exec fastlane`) |
 | | `GitCLIKit` | `git` (init, clone, status, add, commit, tag, push, log, rev-parse, rev-list) |
-| | `JavaCLIKit` / `NodeCLIKit` | `java`, `node`, `npx` (version checks; other operations through `custom(_:)`) |
+| | `JavaCLIKit` | `java` (version check), `keytool` (list a keystore, generate a key pair) |
+| | `NodeCLIKit` | `node`, `npx` (version checks; other operations through `custom(_:)`) |
 
 ## Install
 

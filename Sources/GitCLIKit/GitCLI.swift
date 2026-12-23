@@ -90,7 +90,8 @@ public struct GitCLI: RunnableCommandFamily {
 
     /// `git add [-A]`. **Mutating.**
     ///
-    /// - Parameter all: Stage every change in the work tree, including removals (`-A`).
+    /// - Parameter all: Stage every change in the work tree, including removals (`-A`). Without it,
+    ///   `git add` has no paths and stages nothing.
     public func add(all: Bool = false) -> Self {
         var args = ArgumentList(["add"])
         args.flag("-A", all)
@@ -134,7 +135,7 @@ public struct GitCLI: RunnableCommandFamily {
     ///   - remote: The remote to push to.
     ///   - branch: The branch or refspec to push; `nil` leaves the choice to `git`.
     ///   - setUpstream: Record the remote branch as the upstream (`-u`).
-    ///   - tags: Also push every tag (`--tags`).
+    ///   - tags: Push every tag (`--tags`). Without `branch`, only the tags are pushed.
     public func push(remote: String, branch: String? = nil, setUpstream: Bool = false, tags: Bool = false) -> Self {
         var args = ArgumentList(["push"])
         args.flag("-u", setUpstream)
