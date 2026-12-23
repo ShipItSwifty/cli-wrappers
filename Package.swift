@@ -50,6 +50,9 @@ let wrappers: [(name: String, dependencies: [Target.Dependency])] = [
     ("SwiftPMKit", []),
     ("BazelKit", []),
     ("FastlaneKit", []),
+    ("GitCLIKit", []),
+    ("JavaCLIKit", []),
+    ("NodeCLIKit", []),
 ]
 
 /// `swift-docc-plugin` (and its SymbolKit dependency) is only needed to build the documentation
