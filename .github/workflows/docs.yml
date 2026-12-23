@@ -42,7 +42,8 @@ jobs:
           targets=$(swift package dump-package \
             | jq -r '.products[] | select(.type | has("library")) | .targets[]' \
             | sed 's/^/--target /' | tr '\n' ' ')
-          swift package --allow-writing-to-directory ./docs-output \
+          # Swift 6.4's default build system segfaults here now and then on Linux (exit 139).
+          swift package --build-system native --allow-writing-to-directory ./docs-output \
             generate-documentation \
             --enable-experimental-combined-documentation \
             $targets \
