@@ -10,6 +10,13 @@
    swift format lint --recursive --strict --configuration .swift-format Sources Tests Package.swift
    ```
 
+   When you add or change an operation, also run the tests that drive the installed tools (see
+   [`agent-skills/tool-wrapper`](agent-skills/tool-wrapper/SKILL.md#real-tool-tests)):
+
+   ```bash
+   CLI_GRAMMAR_TESTS=1 swift test --filter RealToolGrammarTests
+   ```
+
 CI builds and tests on macOS and on Linux with the oldest supported Swift (6.2) and the latest,
 and builds the DocC site on every pull request.
 

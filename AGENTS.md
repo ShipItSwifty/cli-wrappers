@@ -33,6 +33,10 @@ swift format lint --recursive --strict --configuration .swift-format Sources Tes
 swift format --in-place --recursive --configuration .swift-format Sources Tests Package.swift
 ```
 
+Tests are hermetic by default. Three environment variables add the ones that drive installed tools:
+`CLI_GRAMMAR_TESTS=1`, `XCODE_CLI_SMOKE_TESTS=1`, and `DEVICECTL_GRAMMAR_TESTS=1`
+([what each runs](agent-skills/tool-wrapper/SKILL.md#real-tool-tests)).
+
 The DocC site builds like the `docs.yml` job, which fails on any DocC warning:
 
 ```bash
@@ -53,4 +57,5 @@ latest); no `#if os(macOS)` around argv construction.
 - Bare SemVer tags (`0.1.0`), no `v` prefix. Pre-1.0, minor releases may change APIs.
   Use a next-minor version requirement in consumer examples.
 - No `CHANGELOG.md`; release notes go in GitHub Releases.
+- Check a new or changed operation against the installed tool, not only against its documentation.
 - Adding or changing a wrapper: follow [`agent-skills/tool-wrapper`](agent-skills/tool-wrapper/SKILL.md).
