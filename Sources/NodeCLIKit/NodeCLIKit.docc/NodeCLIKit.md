@@ -1,6 +1,6 @@
 # ``NodeCLIKit``
 
-Typed argv builders for `node`, `npx`, the npm, Yarn, pnpm, and Bun package managers, and Jest's options.
+Typed argv builders for `node`, `npx`, and Jest's options.
 
 ## Overview
 
@@ -12,20 +12,15 @@ let node = try await NodeCLI(context: shell).version().run()
 let npx = try await NpxCLI(context: shell).version().run()
 ```
 
-``PackageManagerCLI`` installs a project's dependencies and runs its `package.json` scripts with the
-manager the project uses. It hides two differences: a frozen install is `npm ci` for npm and
-`install --frozen-lockfile` for the others, and only npm needs `--` before a script's own arguments.
-Installing is **Mutating**.
+``JestOption`` renders Jest's options for ``NpxCLI/custom(_:)`` or for a `package.json` script:
 
 ```swift
-let npm = PackageManagerCLI(context: shell, manager: .npm).workingDirectory("/work/app")
-let changed: [JestOption] = [.json, .runTestsByPath(["src/login.test.ts"])]
-let rerun = npm.runScript("test", arguments: changed.flatMap(\.arguments))
-// rerun.command().arguments == ["run", "test", "--", "--json", "--runTestsByPath", "src/login.test.ts"]
+let options: [JestOption] = [.json, .outputFile("build/jest.json"), .runTestsByPath(["src/login.test.ts"])]
+let tests = try await NpxCLI(context: shell).custom(["jest"] + options.flatMap(\.arguments)).run()
 ```
 
-The `npm`, `yarn`, `pnpm`, and Jest arguments were checked against npm 11.21, Yarn 1.22, pnpm 10.33, and
-Jest 30.5. Those of Yarn 2 and later follow its source, and those of Bun its documentation.
+To install dependencies or run a script with npm, Yarn, pnpm, or Bun, use SwiftyShell's `Npm`, `Yarn`,
+`Pnpm`, and `Bun` families. Each is behind a package trait of the same name.
 
 ## Topics
 
@@ -33,9 +28,7 @@ Jest 30.5. Those of Yarn 2 and later follow its source, and those of Bun its doc
 
 - ``NodeCLI``
 - ``NpxCLI``
-- ``PackageManagerCLI``
 
 ### Values
 
-- ``NodePackageManager``
 - ``JestOption``

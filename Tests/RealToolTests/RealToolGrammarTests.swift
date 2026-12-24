@@ -47,6 +47,7 @@ struct RealToolGrammarTests {
         let android = AndroidCLI(searchesAndroidSDK: false)
         // `--help` keeps the command from acting; the operand is still parsed.
         for (command, family) in [
+            ("create", android.emulatorCreate(profile: "-odd")),
             ("start", android.emulatorStart(device: "-odd", cold: true)),
             ("stop", android.emulatorStop(device: "-odd")),
             ("remove", android.emulatorRemove(device: "-odd", force: true)),
@@ -67,6 +68,18 @@ struct RealToolGrammarTests {
         }
     }
 
+    @Test("flutter test reads a dash-leading path as a test file", .enabled(if: isEnabled("flutter")))
+    func flutterTest() async throws {
+        try await withScratchDirectory { directory in
+            // Without the `flutter_test` dependency Flutter stops after it has parsed the arguments.
+            try "name: example\nenvironment:\n  sdk: ^3.0.0\n"
+                .write(to: directory.appending(path: "pubspec.yaml"), atomically: true, encoding: .utf8)
+            let result = try await output(of: Flutter().test(paths: ["-odd_test.dart"], pub: false).workingDirectory(directory.path))
+            #expect(result.text.contains("flutter_test"), "\(result.text)")
+            #expect(!result.text.contains("Could not find an option"), "\(result.text)")
+        }
+    }
+
     @Test("xcodegen reads dash-leading paths as values", .enabled(if: isEnabled("xcodegen")))
     func xcodegen() async throws {
         try await withScratchDirectory { directory in
@@ -84,25 +97,26 @@ struct RealToolGrammarTests {
         }
     }
 
-    @Test(
-        "A package manager forwards script arguments unchanged and accepts a frozen install",
-        arguments: NodePackageManager.allCases.filter { isEnabled($0.rawValue) })
-    func packageManager(manager: NodePackageManager) async throws {
+    @Test("jest takes every option, dash-leading values included", .enabled(if: isEnabled("jest")))
+    func jest() async throws {
         try await withScratchDirectory { directory in
-            try #"{"name": "example", "version": "1.0.0", "private": true, "scripts": {"show": "node show.js"}}"#
-                .write(to: directory.appending(path: "package.json"), atomically: true, encoding: .utf8)
-            try #"console.log("ARGV " + process.argv.slice(2).join("|"))"#
-                .write(to: directory.appending(path: "show.js"), atomically: true, encoding: .utf8)
-            let project = PackageManagerCLI(manager: manager).workingDirectory(directory.path).env("npm_config_update_notifier", "false")
-
-            let shown = try await output(of: project.runScript("show", arguments: ["--json", "--outputFile=a b.json", "-t", "name"]))
-            #expect(shown.text.contains("ARGV --json|--outputFile=a b.json|-t|name\n"), "\(shown.text)")
-
-            // The project has no dependencies, so neither install downloads anything.
-            let installed = try await output(of: project.install())
-            #expect(installed.exitCode == 0, "\(installed.text)")
-            let frozen = try await output(of: project.install(frozenLockfile: true))
-            #expect(frozen.exitCode == 0, "\(frozen.text)")
+            try #"{"name": "example"}"#.write(to: directory.appending(path: "package.json"), atomically: true, encoding: .utf8)
+            for file in ["-dash.test.js", "other.test.js"] {
+                try #"test("-dash name", () => {}); test("second", () => {})"#
+                    .write(to: directory.appending(path: file), atomically: true, encoding: .utf8)
+            }
+            let options: [JestOption] = [
+                .json, .outputFile("-report.json"), .testNamePattern("-dash name"), .runTestsByPath(["-dash.test.js"]),
+            ]
+            let result = try await output(
+                of: NpxCLI(executablePath: "jest").custom(options.flatMap(\.arguments)).workingDirectory(directory.path))
+            #expect(result.exitCode == 0, "\(result.text)")
+            let report = try #require(
+                try JSONSerialization.jsonObject(with: Data(contentsOf: directory.appending(path: "-report.json"))) as? [String: Any])
+            // One of the two files ran, and one of its two tests matched the pattern.
+            #expect(report["numTotalTestSuites"] as? Int == 1)
+            #expect(report["numPassedTests"] as? Int == 1)
+            #expect(report["numPendingTests"] as? Int == 1)
         }
     }
 

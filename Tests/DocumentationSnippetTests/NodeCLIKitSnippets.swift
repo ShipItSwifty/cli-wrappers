@@ -17,22 +17,10 @@ enum NodeCLIKitSnippets {
         _ = npx
     }
 
-    /// A sample in `Sources/NodeCLIKit/PackageManagerCLI.swift`.
-    static func packageManagerSample1(shell: ShellContext) async throws {
-        let project = PackageManagerCLI(context: shell, manager: .pnpm).workingDirectory("/work/app")
-        let install = try await project.install(frozenLockfile: true).run()
-        let options: [JestOption] = [.json, .outputFile("build/jest.json")]
-        let tests = try await project.runScript("test", arguments: options.flatMap(\.arguments)).run()
-        _ = install
-        _ = tests
-    }
-
     /// A sample in `Sources/NodeCLIKit/NodeCLIKit.docc/NodeCLIKit.md`.
-    static func nodeCLIKitCatalogSample2(shell: ShellContext) {
-        let npm = PackageManagerCLI(context: shell, manager: .npm).workingDirectory("/work/app")
-        let changed: [JestOption] = [.json, .runTestsByPath(["src/login.test.ts"])]
-        let rerun = npm.runScript("test", arguments: changed.flatMap(\.arguments))
-        // rerun.command().arguments == ["run", "test", "--", "--json", "--runTestsByPath", "src/login.test.ts"]
-        _ = rerun
+    static func nodeCLIKitCatalogSample2(shell: ShellContext) async throws {
+        let options: [JestOption] = [.json, .outputFile("build/jest.json"), .runTestsByPath(["src/login.test.ts"])]
+        let tests = try await NpxCLI(context: shell).custom(["jest"] + options.flatMap(\.arguments)).run()
+        _ = tests
     }
 }
