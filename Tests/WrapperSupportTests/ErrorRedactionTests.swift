@@ -1,5 +1,6 @@
 import AdbKit
 import AltoolKit
+import AndroidCLIKit
 import ApkSignerKit
 import BazelKit
 import BundletoolKit
@@ -7,6 +8,7 @@ import DeviceCtlKit
 import EmulatorKit
 import FastlaneKit
 import FlutterKit
+import Foundation
 import GitCLIKit
 import GradleKit
 import JavaCLIKit
@@ -15,6 +17,8 @@ import ReactNativeKit
 import SecurityKit
 import SwiftyShell
 import Testing
+import XCTraceKit
+import XcodeBuildKit
 
 /// A made-up value that must never appear in an error.
 private let secret = "hunter2-EXAMPLE"
@@ -72,6 +76,23 @@ struct ErrorRedactionTests {
             { Expo(context: $0).custom(["login", "--password=\(secret)"]) },
             { DeviceCtl(context: $0).custom(["device", "process", "launch", "--environment-variables", #"{"K":"\#(secret)"}"#]) },
             { DeviceCtl(context: $0).custom(["device", "process", "launch", #"--environment-variables={"K":"\#(secret)"}"#]) },
+            // An argument that carries its own value is not the name of the next one.
+            { Altool(context: $0).custom(["--name=token", "--password", secret]) },
+            { Altool(context: $0).custom(["--show-token", "--password", secret]) },
+            { Altool(context: $0).custom(["--show-token", "--password=\(secret)"]) },
+            { Flutter(context: $0).build(.apk(androidProjectArgs: ["storePassword": secret])) },
+            { Flutter(context: $0).custom(["build", "apk", "--android-project-arg", "storePassword=\(secret)"]) },
+            { Fastlane(context: $0).runAction("app_store_connect_api_key", parameters: ["key_content": secret]) },
+            { Fastlane(context: $0).runAction("supply", parameters: ["json_key_data": secret]) },
+            { Fastlane(context: $0).lane("sync", options: ["git_basic_authorization": secret]) },
+            { AndroidCLI(context: $0).inputText(secret, selector: AndroidCLISelector("text=Password")) },
+            { Adb(context: $0).inputText(secret) },
+            { Adb(context: $0).inputText("\(secret) $x") },
+            { Expo(context: $0).custom(["login", "--otp=\(secret)"]) },
+            { ReactNative(context: $0).buildAndroid(extraParams: ["--stacktrace", "-PstorePassword=\(secret)"]) },
+            { ReactNative(context: $0).buildAndroid(extraParams: ["--project-prop", "key=\(secret)"]) },
+            { XCTrace(context: $0).custom(["record", "--env", "API=\(secret)", "--launch", "--", "App"]) },
+            { Gradle(context: $0).custom(["--project-prop", "name=\(secret)", "--system-prop=name=\(secret)"]) },
         ] as [@Sendable (ShellContext) -> any RunnableCommandFamily]
     )
     func masked(build: @Sendable (ShellContext) -> any RunnableCommandFamily) async throws {
@@ -114,6 +135,11 @@ struct ErrorRedactionTests {
                 { @Sendable in Adb(context: $0).custom(["shell", "am", "instrument", "-e", "class", "com.example.FooTest"]) },
                 "-e class com.example.FooTest"
             ),
+            (
+                { @Sendable in NotaryTool(context: $0).custom(["submit", "--keychain-profile=ci-password", "--wait"]) },
+                "--keychain-profile=ci-password --wait"
+            ),
+            ({ @Sendable in Fastlane(context: $0).environments(["staging"]).lane("beta") }, "--env staging"),
         ] as [(@Sendable (ShellContext) -> any RunnableCommandFamily, String)]
     )
     func readable(build: @Sendable (ShellContext) -> any RunnableCommandFamily, expected: String) async throws {
@@ -161,5 +187,99 @@ struct ErrorRedactionTests {
         let error = try await #require(throws: ShellError.self) { try await family.spawn() }
         #expect(!"\(error)".contains(secret))
         #expect("\(error)".contains("<redacted>"))
+    }
+
+    @Test("A property's value does not hide the task after it")
+    func propertyBeforeTask() async throws {
+        let text = try await failureText(Gradle(context: failingShell()).custom(["-Pflavor=secret", "assembleRelease"]))
+        #expect(text.contains("'-Pflavor=<redacted>' assembleRelease"))
+    }
+
+    @Test("Captured output and the reason lose the credentials the argv holds, byte for byte otherwise")
+    func capturedOutput() async throws {
+        let stdout = Data("API_TOKEN = \(secret)\n".utf8) + Data([0xFF, 0x0A])
+        let masked = Data("API_TOKEN = <redacted>\n".utf8) + Data([0xFF, 0x0A])
+        let output = ShellOutput(stdoutData: stdout, stderrData: stdout, exitCode: 65)
+        let expected = ShellOutput(stdoutData: masked, stderrData: masked, exitCode: 65)
+        let cases: [(@Sendable (CommandSnapshot) -> ShellError, @Sendable (CommandSnapshot) -> ShellError)] = [
+            ({ .exitFailure(command: $0, output: output) }, { .exitFailure(command: $0, output: expected) }),
+            (
+                { .timeout(command: $0, duration: .seconds(1), partialOutput: output) },
+                { .timeout(command: $0, duration: .seconds(1), partialOutput: expected) }
+            ),
+            ({ .canceled(command: $0, partialOutput: output) }, { .canceled(command: $0, partialOutput: expected) }),
+            (
+                { .outputLimitExceeded(command: $0, limit: 9, partialOutput: output) },
+                { .outputLimitExceeded(command: $0, limit: 9, partialOutput: expected) }
+            ),
+            ({ .spawnError(command: $0, reason: "bad \(secret)") }, { .spawnError(command: $0, reason: "bad <redacted>") }),
+            ({ .parsingError(command: $0, reason: "bad \(secret)") }, { .parsingError(command: $0, reason: "bad <redacted>") }),
+        ]
+        let safe = CommandSnapshot(Command("xcodebuild", arguments: ["build", "API_TOKEN=<redacted>"]))
+        for (thrown, expected) in cases {
+            let executor = MockExecutor { command, _ in throw thrown(CommandSnapshot(command)) }
+            let family = XcodeBuild(context: ShellContext(executor: executor, environment: [:]))
+                .custom(["build", "API_TOKEN=\(secret)"])
+            let error = try await #require(throws: ShellError.self) { try await family.run() }
+            #expect(error == expected(safe))
+        }
+    }
+
+    @Test(
+        "A credential inside another argument is removed from the output",
+        arguments: [
+            { GitCLI(context: $0).clone(url: "https://ci:\(secret)@example.test/app.git", path: "app") },
+            { GitCLI(context: $0).clone(url: "https://\(secret)-0123456789@example.test/app.git", path: "app") },
+            { Adb(context: $0).amStartActivity(AdbIntent(component: "a/.B", extras: [.string("token", "\(secret) $x")])) },
+            { DeviceCtl(context: $0).custom(["--environment-variables", #"{"API_TOKEN":"\#(secret)"}"#]) },
+            { ReactNative(context: $0).buildAndroid(extraParams: ["-PstorePassword=\(secret)"]) },
+            { Altool(context: $0).custom(["--show-token", "--password=\(secret)"]) },
+        ] as [@Sendable (ShellContext) -> any RunnableCommandFamily]
+    )
+    func nestedCredential(build: @Sendable (ShellContext) -> any RunnableCommandFamily) async throws {
+        let echoed = "\(secret) $x \(secret)-0123456789 \(secret)"
+        let executor = MockExecutor { _, _ in ShellOutput(stdout: "", stderr: echoed, exitCode: 1) }
+        let error = try await #require(throws: ShellError.self) {
+            try await build(ShellContext(executor: executor, environment: [:])).run()
+        }
+        guard case .exitFailure(_, let output) = error else {
+            Issue.record("Expected an exit failure, got \(error)")
+            return
+        }
+        #expect(output.stderr.contains("<redacted>"))
+    }
+
+    @Test("Text typed on a device is hidden in the output too, and dropped with its operation")
+    func typedText() async throws {
+        let executor = MockExecutor { _, _ in ShellOutput(stdout: "", stderr: "echo \(secret)", exitCode: 1) }
+        let adb = Adb(context: ShellContext(executor: executor, environment: [:])).inputText(secret)
+        #expect(!(try await failureText(adb)).contains(secret))
+        #expect(try await failureText(adb.custom(["devices"])).contains(secret))
+    }
+
+    @Test("Ordinary values, short credentials, and the public default passwords stay in the output")
+    func ordinaryOutput() async throws {
+        let log = "android/app/build variant=freeRelease 123"
+        let executor = MockExecutor { _, _ in ShellOutput(stdout: "", stderr: log, exitCode: 1) }
+        let family = Gradle(context: ShellContext(executor: executor, environment: [:]))
+            .custom(["-Pvariant=freeRelease", "-PstorePassword=android", "-PkeyPassword=123"])
+        let text = try await failureText(family)
+        #expect(text.contains(log))
+        #expect(text.contains("'-Pvariant=<redacted>' '-PstorePassword=<redacted>' '-PkeyPassword=<redacted>'"))
+    }
+
+    @Test("Replacing the configuration keeps credentials hidden")
+    func replacedConfiguration() async throws {
+        let shell = failingShell()
+        let family = AndroidCLI(context: shell).inputText(secret, selector: AndroidCLISelector("id"))
+            .updatingConfiguration { _ in ToolConfiguration(context: shell) }
+        #expect(!(try await failureText(family)).contains(secret))
+    }
+
+    @Test("A masked error keeps an overridden executable")
+    func overriddenExecutable() async throws {
+        let text = try await failureText(
+            KeytoolCLI(context: failingShell()).list(keystorePath: "a.jks", storePassword: .plain(secret)).executable("/opt/keytool"))
+        #expect(text.contains("/opt/keytool -list"))
     }
 }

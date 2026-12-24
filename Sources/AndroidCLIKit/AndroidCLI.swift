@@ -175,10 +175,10 @@ public struct AndroidCLI: RunnableCommandFamily {
     // MARK: - Internal
 
     /// Selects `values` as the operation, with `passthrough` rendered after a `--` separator when
-    /// it is not empty.
-    func operation(_ values: [String], passthrough: [String] = []) -> Self {
+    /// it is not empty and the `sensitive` values among them hidden in errors.
+    func operation(_ values: [String], passthrough: [String] = [], sensitive: [String] = []) -> Self {
         modified(self) {
-            $0.spec.select(values)
+            $0.spec.select(values, sensitive: sensitive)
             $0.spec.passthroughArguments = passthrough
         }
     }

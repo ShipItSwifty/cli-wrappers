@@ -60,7 +60,7 @@ extension AndroidCLI {
         args.flag("--submit", submit)
         args.equalsOption("--match", match?.rawValue)
         args.equalsOption("--wait", wait)
-        return operation(args.arguments, passthrough: [text, selector.rawValue])
+        return operation(args.arguments, passthrough: [text, selector.rawValue], sensitive: [text])
     }
 
     /// **Mutating**: `android input [--device=<serial>] scroll [options] <selector>` — Scroll a

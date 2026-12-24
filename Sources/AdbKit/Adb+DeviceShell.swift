@@ -113,7 +113,7 @@ extension Adb {
     ///   - source: The input source; `nil` leaves `input`'s default, `keyboard`.
     ///   - display: Pass `-d` to target a display.
     public func inputText(_ text: String, source: AdbInputSource? = nil, display: Int? = nil) -> Self {
-        inputOperation(["text", text], source: source, display: display)
+        inputOperation(["text", text], source: source, display: display, sensitive: [text])
     }
 
     /// **Mutating**: `adb shell input [<source>] [-d <display>] keyevent [--longpress | --duration <ms>] [--doubletap] [--async] [--delay <ms>] <keycode>...`
@@ -552,7 +552,7 @@ extension Adb {
 
     // MARK: - Private
 
-    private func inputOperation(_ command: [String], source: AdbInputSource?, display: Int?) -> Self {
-        shellOperation(["input"] + (source.map { [$0.rawValue] } ?? []) + option("-d", display) + command)
+    private func inputOperation(_ command: [String], source: AdbInputSource?, display: Int?, sensitive: [String] = []) -> Self {
+        shellOperation(["input"] + (source.map { [$0.rawValue] } ?? []) + option("-d", display) + command, sensitive: sensitive)
     }
 }

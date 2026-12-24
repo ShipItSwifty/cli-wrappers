@@ -739,13 +739,14 @@ public struct Adb: RunnableCommandFamily {
 
     // MARK: - Internal
 
-    func operation(_ values: [String]) -> Self {
-        modified(self) { $0.spec.select(values) }
+    func operation(_ values: [String], sensitive: [String] = []) -> Self {
+        modified(self) { $0.spec.select(values, sensitive: sensitive) }
     }
 
     /// Selects `adb shell <arguments>`, quoting each argument so the device shell reads it as one word.
-    func shellOperation(_ arguments: [String]) -> Self {
-        operation(["shell"] + arguments.map(quoteShellArgument))
+    /// The `sensitive` values among them are hidden in errors.
+    func shellOperation(_ arguments: [String], sensitive: [String] = []) -> Self {
+        operation(["shell"] + arguments.map(quoteShellArgument), sensitive: sensitive)
     }
 
     private static func installOptions(

@@ -48,7 +48,7 @@ Import only the tools you drive. Each one is its own library product:
 | | `FastlaneKit` | `fastlane` lanes, actions, and plugins (optionally `bundle exec fastlane`) |
 | | `GitCLIKit` | `git` (init, clone, status, add, commit, tag, push, log, rev-parse, rev-list) |
 | | `JavaCLIKit` | `java` (version check), `keytool` (list a keystore, generate a key pair) |
-| | `NodeCLIKit` | `npm`, `yarn`, `pnpm`, `bun` (install, run a script), Jest options, `node`, `npx` (version checks; other operations through `custom(_:)`) |
+| | `NodeCLIKit` | `node`, `npx` (version checks; other operations through `custom(_:)`), Jest options |
 
 ## Install
 
@@ -155,13 +155,22 @@ An argument is visible to other local users in the process list. Prefer the form
 an environment variable, or a keychain item where the tool has one (`.file(_:)`,
 `.environmentVariable(_:)`, `.keychainItem(_:)`).
 
-When a wrapper's `run()` or `spawn()` throws a `ShellError`, values that can hold a credential read
-`<redacted>` in the command the error carries, both in its text and in its `arguments`: password and
-token options, `-P` and `-D` properties, `--dart-define` values, HTTP headers, `NAME=value` pairs whose
-name says it is a secret, intent extras, launch environments, and the user info, query values, and
-fragment of a URL. The tool still gets the real values. Three things are not masked, so do not log
-them: `command()` itself (its `description` is the real argv), output the tool prints, and errors from
-a command you run through your own `ShellContext` instead of the wrapper.
+When a wrapper's `run()` or `spawn()` throws a `ShellError`, the wrapper replaces the values it
+recognizes as credentials with `<redacted>` in the error's command, captured output, and reason. The
+tool still gets the real values. This is a best effort, by the way tools spell their options: password
+and token options, `-P` and `-D` properties, `--dart-define` values, HTTP headers, `NAME=value` pairs
+whose name says it is a secret, intent extras, launch environments, text typed on a device, and the
+user info, query values, and fragment of a URL. These still show the real value:
+
+- `command()` and its `description`, which are the real argv.
+- The output of a run that succeeds, and the streams of a spawned process.
+- A credential under a name that does not say so (`custom(["--pin", "1234"])`, a fastlane option
+  called `value`), or inside one longer argument, such as a script passed to `adb shell`.
+- In captured output: a credential under 4 bytes or a published default (`android`, `changeit`), one
+  the tool prints in another form (escaped or encoded), one the argv does not hold (read from a file or
+  the environment), and a property, intent extra, or launch variable whose name does not say it is a
+  secret.
+- Errors from a command you run through your own `ShellContext` instead of the wrapper.
 
 ### Asserting argv in your tests
 

@@ -34,6 +34,10 @@ status is 0 and the caller cannot tell.
 
 ## New tool
 
+Check first that SwiftyShell does not already ship a family for the tool (`Npm`, `Yarn`, `Pnpm`, `Bun`,
+`Git`, `Docker`, … in its `Sources/SwiftyShell/`, each behind a package trait). Do not wrap it again
+here unless the family cannot express what is needed.
+
 1. Add `("<Tool>Kit", [])` to the `wrappers` list in `Package.swift`; the product and target follow
    from it. Tests go in `Tests/<Tool>KitTests/` and need no manifest change.
 2. Add a DocC catalog, `Sources/<Tool>Kit/<Tool>Kit.docc/<Tool>Kit.md`, and a row in the README's
@@ -197,11 +201,13 @@ public struct Tool: RunnableCommandFamily {
 - Mark device- or machine-mutating operations **Mutating** in their DocC.
 - Secrets in argv are visible in `ps`. Say so in the DocC of any method that takes one, and prefer
   a file or prompting form when the tool offers it (`BundletoolPassword.file`).
-- **A credential never reaches an error's text.** `CommandSpec` masks the argv in every `ShellError`
-  a wrapper throws, by the rules in `Sources/WrapperSupport/SensitiveArguments.swift`. When a new
-  option can carry a credential, add its command to `ErrorRedactionTests`; extend the rules when the
-  name does not already match (a one-letter flag, a positional). `Command.description` still prints
-  the real argv, so never put it in a message.
+- **Hide credentials in errors, as a best effort.** `CommandSpec` masks the argv, captured output, and
+  reason of every `ShellError` a wrapper throws. The rules in
+  `Sources/WrapperSupport/SensitiveArguments.swift` recognize a credential by its option or name, and
+  miss one that is spelled any other way. When a new option can carry a credential, add its command to
+  `ErrorRedactionTests`. If the test fails, extend the rules when the spelling is distinctive (an option
+  name), and otherwise (a positional) record the value with `spec.select(_:sensitive:)`. The README's
+  Credentials section lists what still shows, `Command.description` first; never put that in a message.
 
 ### Executables and launchers
 
@@ -229,8 +235,6 @@ public struct Tool: RunnableCommandFamily {
   - JavaScript CLIs (`Expo`, `ReactNative`): `init(context:runner: JSPackageRunner = .npx)`, with
     `.direct(path:)` and `.custom(executable:arguments:)` cases, plus
     `.npxPackage`, `.yarnDlx`, `.pnpmDlx`, `.bunxPackage` to run a named package outside a project.
-  - JavaScript package managers: `PackageManagerCLI(context:manager:)`, one family for npm, Yarn, pnpm
-    and Bun. The manager names the executable, and differences between managers stay inside it.
 - `WrapperSupport` is not a product. A type that appears in a public signature must be declared in
   a wrapper module.
 - `command()` is pure. Resolve the executable at `init`, or take an injected `fileExists:` /
@@ -349,7 +353,7 @@ directory or in a form that changes nothing.
 
 | Variable | Runs | In CI |
 | --- | --- | --- |
-| `CLI_GRAMMAR_TESTS=1` | `Tests/RealToolTests/`: `android`, `flutter`, `xcodegen`, `keytool`, and the JavaScript package managers, each skipped when it is not on `PATH` | macOS job |
+| `CLI_GRAMMAR_TESTS=1` | `Tests/RealToolTests/`: `android`, `flutter`, `xcodegen`, `jest`, and `keytool`, each skipped when it is not on `PATH` | macOS job, whose runner has only `keytool`: run the others locally |
 | `XCODE_CLI_SMOKE_TESTS=1` | The Xcode tools, read-only | Xcode 27 job |
 | `DEVICECTL_GRAMMAR_TESTS=1` | Every catalogued `devicectl` command against a device that does not exist | Xcode 27 job |
 
