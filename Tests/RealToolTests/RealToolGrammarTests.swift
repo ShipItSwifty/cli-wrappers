@@ -13,6 +13,13 @@ private func isEnabled(_ tool: String) -> Bool {
     return ShellContext.defaultSearchPaths.contains { FileManager.default.isExecutableFile(atPath: "\($0)/\(tool)") }
 }
 
+/// Whether the `android` on `PATH` is the Android CLI. The SDK's retired `tools/android` has the same
+/// name, and does not print a version.
+private func isAndroidCLIEnabled() async -> Bool {
+    guard isEnabled("android"), let result = try? await output(of: AndroidCLI(searchesAndroidSDK: false).version()) else { return false }
+    return result.exitCode == 0 && result.text.first?.isNumber == true
+}
+
 /// Runs `body` with an empty directory that is removed afterwards.
 private func withScratchDirectory(_ body: (URL) async throws -> Void) async throws {
     let directory = FileManager.default.temporaryDirectory.appending(path: "cli-grammar-\(UUID().uuidString)")
@@ -35,7 +42,7 @@ private func output(of family: some RunnableCommandFamily) async throws -> (exit
 /// directory. Set `CLI_GRAMMAR_TESTS=1` to enable; a tool that is not on `PATH` is skipped.
 @Suite("Real tool grammar", .serialized)
 struct RealToolGrammarTests {
-    @Test("android reads a dash-leading name as the device", .enabled(if: isEnabled("android")))
+    @Test("android reads a dash-leading name as the device", .enabled { await isAndroidCLIEnabled() })
     func android() async throws {
         let android = AndroidCLI(searchesAndroidSDK: false)
         // `--help` keeps the command from acting; the operand is still parsed.
