@@ -171,7 +171,10 @@ struct AndroidCLITests {
             ({ @Sendable in $0.emulatorList() }, ["emulator", "list"]),
             ({ @Sendable in $0.emulatorList(long: true) }, ["emulator", "list", "--long"]),
             ({ @Sendable in $0.emulatorRemove(device: "Pixel_8") }, ["emulator", "remove", "Pixel_8"]),
-            ({ @Sendable in $0.emulatorRemove(device: "-odd", force: true) }, ["emulator", "remove", "--force", "-odd"]),
+            ({ @Sendable in $0.emulatorRemove(device: "-odd", force: true) }, ["emulator", "remove", "--force", "--", "-odd"]),
+            ({ @Sendable in $0.emulatorStart(device: "-odd", cold: true) }, ["emulator", "start", "--cold", "--", "-odd"]),
+            ({ @Sendable in $0.emulatorStop(device: "-odd") }, ["emulator", "stop", "--", "-odd"]),
+            ({ @Sendable in $0.emulatorCreate(profile: "-odd") }, ["emulator", "create", "--", "-odd"]),
             ({ @Sendable in $0.sdkInstall(packages: ["platforms/android-35"]) }, ["sdk", "install", "platforms/android-35"]),
             (
                 { @Sendable in

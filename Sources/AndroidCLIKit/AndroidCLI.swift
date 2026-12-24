@@ -182,6 +182,13 @@ public struct AndroidCLI: RunnableCommandFamily {
             $0.spec.passthroughArguments = passthrough
         }
     }
+
+    /// Selects `values` as the operation, with `operand` last: after `--` when it starts with a dash,
+    /// which the tool would otherwise read as an option.
+    func operation(_ values: [String], operand: String?) -> Self {
+        guard let operand else { return operation(values) }
+        return operand.hasPrefix("-") ? operation(values, passthrough: [operand]) : operation(values + [operand])
+    }
 }
 
 extension ArgumentList {

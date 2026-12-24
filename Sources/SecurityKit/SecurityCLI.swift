@@ -260,7 +260,8 @@ public struct SecurityCLI: RunnableCommandFamily {
     /// > `nil` to let `security` ask for it in a GUI prompt.
     ///
     /// - Parameters:
-    ///   - path: The file to import.
+    ///   - path: The file to import. It comes before the options, so `security` reads one that starts
+    ///     with a dash as an option; write it as `./-name`.
     ///   - keychain: The keychain to import into (`-k`); `security` uses the default keychain when `nil`.
     ///   - type: The item type (`-t`); `security` infers it from the file name and format when `nil`.
     ///   - format: The data format (`-f`); `security` infers it from the file name and type when `nil`.
