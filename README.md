@@ -48,7 +48,7 @@ Import only the tools you drive. Each one is its own library product:
 | | `FastlaneKit` | `fastlane` lanes, actions, and plugins (optionally `bundle exec fastlane`) |
 | | `GitCLIKit` | `git` (init, clone, status, add, commit, tag, push, log, rev-parse, rev-list) |
 | | `JavaCLIKit` | `java` (version check), `keytool` (list a keystore, generate a key pair) |
-| | `NodeCLIKit` | `node`, `npx` (version checks; other operations through `custom(_:)`) |
+| | `NodeCLIKit` | `npm`, `yarn`, `pnpm`, `bun` (install, run a script), Jest options, `node`, `npx` (version checks; other operations through `custom(_:)`) |
 
 ## Install
 
