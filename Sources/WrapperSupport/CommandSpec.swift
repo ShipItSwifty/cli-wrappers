@@ -24,7 +24,8 @@ package struct CommandSpec: Sendable {
     package var stdout: OutputDestination
     /// Where standard error goes.
     package var stderr: OutputDestination
-    /// Executable, environment, working directory, timeout, and output limit overrides.
+    /// Executable, environment, working directory, timeout, and output limit overrides. Its context
+    /// hides credentials in the errors a run throws.
     package var config: ToolConfiguration
 
     package init(executable: String, prefix: [String] = [], context: ShellContext) {
@@ -36,7 +37,7 @@ package struct CommandSpec: Sendable {
         self.passthroughArguments = []
         self.stdout = .capture
         self.stderr = .capture
-        self.config = ToolConfiguration(context: context)
+        self.config = ToolConfiguration(context: context.redactingErrors)
     }
 
     /// The full argv after the executable.

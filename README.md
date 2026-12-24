@@ -149,6 +149,20 @@ command and throws when exceeded. Tools that never exit on their own (`emulator 
 without `-d`, `adb shell screenrecord`) must be started with `spawn()` or bounded with a timeout;
 awaiting `run()` on them hangs.
 
+### Credentials
+
+An argument is visible to other local users in the process list. Prefer the form that names a file,
+an environment variable, or a keychain item where the tool has one (`.file(_:)`,
+`.environmentVariable(_:)`, `.keychainItem(_:)`).
+
+When a wrapper's `run()` or `spawn()` throws a `ShellError`, values that can hold a credential read
+`<redacted>` in the command the error carries, both in its text and in its `arguments`: password and
+token options, `-P` and `-D` properties, `--dart-define` values, HTTP headers, `NAME=value` pairs whose
+name says it is a secret, intent extras, launch environments, and the user info, query values, and
+fragment of a URL. The tool still gets the real values. Three things are not masked, so do not log
+them: `command()` itself (its `description` is the real argv), output the tool prints, and errors from
+a command you run through your own `ShellContext` instead of the wrapper.
+
 ### Asserting argv in your tests
 
 `command()` is a pure value, so a consumer can check exactly what would run without a device or the

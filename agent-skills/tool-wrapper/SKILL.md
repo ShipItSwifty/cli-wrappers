@@ -176,6 +176,11 @@ public struct Tool: RunnableCommandFamily {
 - Mark device- or machine-mutating operations **Mutating** in their DocC.
 - Secrets in argv are visible in `ps`. Say so in the DocC of any method that takes one, and prefer
   a file or prompting form when the tool offers it (`BundletoolPassword.file`).
+- **A credential never reaches an error's text.** `CommandSpec` masks the argv in every `ShellError`
+  a wrapper throws, by the rules in `Sources/WrapperSupport/SensitiveArguments.swift`. When a new
+  option can carry a credential, add its command to `ErrorRedactionTests`; extend the rules when the
+  name does not already match (a one-letter flag, a positional). `Command.description` still prints
+  the real argv, so never put it in a message.
 
 ### Executables and launchers
 
@@ -283,6 +288,8 @@ One operation has one method. Variants of the same subcommand are parameters, no
   expression in reasonable time" on Swift 6.2 for Linux.
 - The same helpers exist as free functions returning `[String]` for one-liners. Inside a type that
   declares a method of the same name (`option`, `flag`), use `ArgumentList`.
+- `CommandSpec` also gives the wrapper a context whose errors hide credentials, so build every wrapper
+  on it.
 - `fixedNotation(_:)` for doubles, `quoteShellArgument(_:)` for tools that re-join argv into a
   shell line (`adb shell`), `sortedByKey(_:)` to render a dictionary in a stable order.
 

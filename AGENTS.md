@@ -15,7 +15,7 @@ test execution) and [`ShipItSwifty/shipitswifty`](https://github.com/ShipItSwift
   `Package.swift` change; test type names must be unique across the whole target. Filter by suite
   or test name: `swift test --filter AdbTests`.
 - `Sources/WrapperSupport/` (internal, not a product): `CommandSpec`, argv helpers, Android SDK
-  binary lookup.
+  binary lookup, and the masking of credentials in the errors a wrapper throws.
 - Every wrapper has a DocC catalog, `Sources/<Tool>Kit/<Tool>Kit.docc/<Tool>Kit.md`, and a README row.
   Every Swift sample in the README, a catalog, or a doc comment is copied into
   `Tests/DocumentationSnippetTests/`, which the test build compiles; `DocumentationSnippetTests`
