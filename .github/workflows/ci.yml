@@ -30,6 +30,9 @@ jobs:
   macos:
     name: macOS
     runs-on: macos-26
+    env:
+      # Checks wrapper argv against the tools the runner has; a missing tool is skipped.
+      CLI_GRAMMAR_TESTS: "1"
     steps:
       - uses: actions/checkout@v7.0.1
         with:

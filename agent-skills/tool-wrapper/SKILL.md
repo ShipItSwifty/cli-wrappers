@@ -12,7 +12,31 @@ tool's own structured output; they run no processes beyond building the command 
 (retries, defaults chosen for a workflow, error mapping, logging). That belongs to `mobile-kits` or
 the consuming app.
 
+## Check the real tool first
+
+The tests assert the argv the code produces, so they pass just as well when the tool rejects it. For
+every new or changed operation, before writing the code:
+
+1. Read the installed tool's own help for that subcommand (`<tool> <subcommand> --help`, `man <tool>`)
+   and note the tool's version. Check the flag's spelling, its value set, and where it goes.
+2. Run the argv in a form that changes nothing: `--help` after it, a missing file, a scratch
+   directory. Try a value that starts with a dash and one with a space. Never run a form that boots,
+   deletes, installs, signs, uploads, or changes a keychain to check a flag.
+3. Where the tool can be driven safely, add the check to `Tests/RealToolTests/`
+   ([real-tool tests](#real-tool-tests)).
+4. Say in the pull request which tool version each flag was checked against. When the tool is not
+   installed, say that, and what the flag was checked against instead (its source, its documentation).
+
+**Flags a tool drops.** A wrapper serves several releases of its tool, so keep an operation that still
+works in a release people use, and say in its DocC which release ignores or rejects it and what to
+use instead (`SDKManager.licenses()`). Name a flag the tool accepts and ignores explicitly: the exit
+status is 0 and the caller cannot tell.
+
 ## New tool
+
+Check first that SwiftyShell does not already ship a family for the tool (`Npm`, `Yarn`, `Pnpm`, `Bun`,
+`Git`, `Docker`, … in its `Sources/SwiftyShell/`, each behind a package trait). Do not wrap it again
+here unless the family cannot express what is needed.
 
 1. Add `("<Tool>Kit", [])` to the `wrappers` list in `Package.swift`; the product and target follow
    from it. Tests go in `Tests/<Tool>KitTests/` and need no manifest change.
@@ -138,13 +162,14 @@ public struct Tool: RunnableCommandFamily {
   so a flag reaches simctl, not the app.
 - **Positionals that may start with `-` go after `--`** (set `passthroughArguments`) when the tool
   accepts `--`, so a leading-dash path or name stays an operand (`llvm-cov`, `llvm-profdata`,
-  `xcstringstool`, `swiftlint`). Say in the DocC whether `--` is always rendered or only when an
+  `xcstringstool`, `swiftlint`, `flutter`, the `android` CLI). Say in the DocC whether `--` is always rendered or only when an
   operand starts with `-`. Bazel, apksigner, apkanalyzer and zipalign render it only when needed,
   and zipalign in build-tools 30.0.3 rejects `--` outright (it accepts it from 33.0.0). A tool with no
   escape (`altool`, `aapt2`) documents writing such a path as `./-name`.
 - **A dash-leading value reaches the tool as `--name=value`** when the tool's parser rejects it as a
   separate argument: ArgumentParser tools (`notarytool`, `xcstringstool`, `xcsigningtool`,
-  `devicectl`, and the `swift`, `swiftlint` and `xcodeproj` command lines), Expo's `arg`, and
+  `devicectl`, and the `swift`, `swiftlint` and `xcodeproj` command lines), `xcodegen`, `jest`, Expo's
+  `arg`, and
   commander options with an optional value. Use `ArgumentList.equalsOption`. Verify against the real
   tool first, because the rule is not universal: `simctl`'s global options and `xccov` accept only a
   separate value (`--files-for-target -t` works, `--files-for-target=-t` is "invalid option"), and
@@ -176,6 +201,13 @@ public struct Tool: RunnableCommandFamily {
 - Mark device- or machine-mutating operations **Mutating** in their DocC.
 - Secrets in argv are visible in `ps`. Say so in the DocC of any method that takes one, and prefer
   a file or prompting form when the tool offers it (`BundletoolPassword.file`).
+- **Hide credentials in errors, as a best effort.** `CommandSpec` masks the argv, captured output, and
+  reason of every `ShellError` a wrapper throws. The rules in
+  `Sources/WrapperSupport/SensitiveArguments.swift` recognize a credential by its option or name, and
+  miss one that is spelled any other way. When a new option can carry a credential, add its command to
+  `ErrorRedactionTests`. If the test fails, extend the rules when the spelling is distinctive (an option
+  name), and otherwise (a positional) record the value with `spec.select(_:sensitive:)`. The README's
+  Credentials section lists what still shows, `Command.description` first; never put that in a message.
 
 ### Executables and launchers
 
@@ -283,6 +315,8 @@ One operation has one method. Variants of the same subcommand are parameters, no
   expression in reasonable time" on Swift 6.2 for Linux.
 - The same helpers exist as free functions returning `[String]` for one-liners. Inside a type that
   declares a method of the same name (`option`, `flag`), use `ArgumentList`.
+- `CommandSpec` also gives the wrapper a context whose errors hide credentials, so build every wrapper
+  on it.
 - `fixedNotation(_:)` for doubles, `quoteShellArgument(_:)` for tools that re-join argv into a
   shell line (`adb shell`), `sortedByKey(_:)` to render a dictionary in a stable order.
 
@@ -311,6 +345,17 @@ test type names must be unique across tools; filter with `swift test --filter <S
   or `./-name`), not merely that the value is one argument: a lone `-app.apk` is one argument and
   still an option to the tool.
 - Use Swift Testing `arguments:` with plain values or operation builders.
+
+### Real-tool tests
+
+These run the installed tools and are off unless their variable is set. They act only inside a scratch
+directory or in a form that changes nothing.
+
+| Variable | Runs | In CI |
+| --- | --- | --- |
+| `CLI_GRAMMAR_TESTS=1` | `Tests/RealToolTests/`: `android`, `flutter`, `xcodegen`, `jest`, and `keytool`, each skipped when it is not on `PATH` | macOS job, whose runner has only `keytool`: run the others locally |
+| `XCODE_CLI_SMOKE_TESTS=1` | The Xcode tools, read-only | Xcode 27 job |
+| `DEVICECTL_GRAMMAR_TESTS=1` | Every catalogued `devicectl` command against a device that does not exist | Xcode 27 job |
 
 ## Documentation
 

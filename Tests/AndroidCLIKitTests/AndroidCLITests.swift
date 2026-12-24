@@ -171,7 +171,10 @@ struct AndroidCLITests {
             ({ @Sendable in $0.emulatorList() }, ["emulator", "list"]),
             ({ @Sendable in $0.emulatorList(long: true) }, ["emulator", "list", "--long"]),
             ({ @Sendable in $0.emulatorRemove(device: "Pixel_8") }, ["emulator", "remove", "Pixel_8"]),
-            ({ @Sendable in $0.emulatorRemove(device: "-odd", force: true) }, ["emulator", "remove", "--force", "-odd"]),
+            ({ @Sendable in $0.emulatorRemove(device: "-odd", force: true) }, ["emulator", "remove", "--force", "--", "-odd"]),
+            ({ @Sendable in $0.emulatorStart(device: "-odd", cold: true) }, ["emulator", "start", "--cold", "--", "-odd"]),
+            ({ @Sendable in $0.emulatorStop(device: "-odd") }, ["emulator", "stop", "--", "-odd"]),
+            ({ @Sendable in $0.emulatorCreate(profile: "-odd") }, ["emulator", "create", "--", "-odd"]),
             ({ @Sendable in $0.sdkInstall(packages: ["platforms/android-35"]) }, ["sdk", "install", "platforms/android-35"]),
             (
                 { @Sendable in
@@ -352,14 +355,34 @@ struct AndroidCLITests {
     func layoutParserFlat() throws {
         let windows = try AndroidCLIOutputParser.layoutWindows(
             from: """
-                [{"content": [{"text": "A"}, {"text": "B"}]}, {}]
+                [{"content": [{"text": "A"}, {"text": "B"}]}, {"layer": 1}]
                 """)
         #expect(
             windows == [
                 AndroidLayoutWindow(content: [AndroidLayoutElement(text: "A"), AndroidLayoutElement(text: "B")]),
-                AndroidLayoutWindow(),
+                AndroidLayoutWindow(layer: 1),
             ])
         #expect(windows.flatMap(\.flattenedElements).map(\.text) == ["A", "B"])
+    }
+
+    @Test("Fields that newer releases add are ignored")
+    func layoutParserUnknownFields() throws {
+        let windows = try AndroidCLIOutputParser.layoutWindows(
+            from: #"[{"layer": 1, "new": 1, "content": [{"text": "A", "new": {}}, {}]}]"#)
+        #expect(windows == [AndroidLayoutWindow(layer: 1, content: [AndroidLayoutElement(text: "A"), AndroidLayoutElement()])])
+    }
+
+    @Test(
+        "JSON that is not a layout throws instead of decoding to an empty screen",
+        arguments: [
+            #"[{}]"#,
+            #"[{"id": 1, "name": "x"}]"#,
+            #"[{"text": "Sign in", "bounds": "[0,0][1,1]"}]"#,
+            #"[{"layer": 1, "content": [{"label": "Sign in"}]}]"#,
+            #"[{"layer": 1, "content": [{"text": "A", "children": [{"label": "B"}]}]}]"#,
+        ])
+    func layoutParserRejectsOtherShapes(json: String) {
+        #expect(throws: DecodingError.self) { try AndroidCLIOutputParser.layoutWindows(from: json) }
     }
 
     @Test("The key-value parser splits on the first colon only")

@@ -27,12 +27,13 @@ struct XcodeGenTests {
             ({ @Sendable in $0.generate() }, ["generate"]),
             (
                 { @Sendable in $0.generate(project: "./ExampleApp", useCache: true, cachePath: "/tmp/cache", onlyPlists: true) },
-                ["generate", "--project", "./ExampleApp", "--use-cache", "--cache-path", "/tmp/cache", "--only-plists"]
+                ["generate", "--project=./ExampleApp", "--use-cache", "--cache-path=/tmp/cache", "--only-plists"]
             ),
             ({ @Sendable in $0.dump() }, ["dump"]),
-            ({ @Sendable in $0.dump(type: .parsedJSON, file: "out.json") }, ["dump", "--type", "parsed-json", "--file", "out.json"]),
+            ({ @Sendable in $0.dump(type: .parsedJSON, file: "out.json") }, ["dump", "--type", "parsed-json", "--file=out.json"]),
+            ({ @Sendable in $0.dump(file: "-odd.yml") }, ["dump", "--file=-odd.yml"]),
             ({ @Sendable in $0.cache() }, ["cache"]),
-            ({ @Sendable in $0.cache(cachePath: "/tmp/cache") }, ["cache", "--cache-path", "/tmp/cache"]),
+            ({ @Sendable in $0.cache(cachePath: "/tmp/cache") }, ["cache", "--cache-path=/tmp/cache"]),
             ({ @Sendable in $0.version() }, ["version"]),
             ({ @Sendable in $0.help() }, ["help"]),
             ({ @Sendable in $0.help("generate") }, ["help", "generate"]),
@@ -44,7 +45,7 @@ struct XcodeGenTests {
         #expect(build(Self.xcodegen()).command().arguments == expected)
     }
 
-    @Test("Spec options render after the subcommand and before its own options")
+    @Test("Spec options render after the subcommand and before its own options, each value as --name=value")
     func specOptions() {
         let arguments = Self.xcodegen()
             .spec("a.yml,b.yml")
@@ -56,20 +57,20 @@ struct XcodeGenTests {
             .arguments
         #expect(
             arguments == [
-                "generate", "--spec", "a.yml,b.yml", "--project-root", "/work/Example App", "--quiet", "--no-env",
-                "--project", "-odd", "--use-cache",
+                "generate", "--spec=a.yml,b.yml", "--project-root=/work/Example App", "--quiet", "--no-env",
+                "--project=-odd", "--use-cache",
             ])
     }
 
     @Test("Spec options persist across subcommands, in either call order")
     func optionsPersist() {
         let configured = Self.xcodegen().spec("project.yml").quiet()
-        #expect(configured.generate().command().arguments == ["generate", "--spec", "project.yml", "--quiet"])
+        #expect(configured.generate().command().arguments == ["generate", "--spec=project.yml", "--quiet"])
         #expect(
-            configured.generate().dump(type: .json).command().arguments == ["dump", "--spec", "project.yml", "--quiet", "--type", "json"])
-        #expect(Self.xcodegen().cache().spec("project.yml").quiet().command().arguments == ["cache", "--spec", "project.yml", "--quiet"])
-        #expect(configured.custom(["generate"]).command().arguments == ["generate", "--spec", "project.yml", "--quiet"])
-        #expect(configured.command().arguments == ["--spec", "project.yml", "--quiet"])
+            configured.generate().dump(type: .json).command().arguments == ["dump", "--spec=project.yml", "--quiet", "--type", "json"])
+        #expect(Self.xcodegen().cache().spec("project.yml").quiet().command().arguments == ["cache", "--spec=project.yml", "--quiet"])
+        #expect(configured.custom(["generate"]).command().arguments == ["generate", "--spec=project.yml", "--quiet"])
+        #expect(configured.command().arguments == ["--spec=project.yml", "--quiet"])
     }
 
     @Test("Spec options never reach version or help")
@@ -80,7 +81,7 @@ struct XcodeGenTests {
         #expect(configured.help().trailingArguments(["--help"]).command().arguments == ["help", "--help"])
         #expect(
             configured.version().generate().command().arguments == [
-                "generate", "--spec", "project.yml", "--project-root", "/work", "--quiet", "--no-env",
+                "generate", "--spec=project.yml", "--project-root=/work", "--quiet", "--no-env",
             ])
     }
 
@@ -98,7 +99,7 @@ struct XcodeGenTests {
             .generate()
             .command()
             .arguments
-        #expect(arguments == ["generate", "--spec", "second.yml", "--project-root", "/two", "--quiet", "--no-env"])
+        #expect(arguments == ["generate", "--spec=second.yml", "--project-root=/two", "--quiet", "--no-env"])
         let cleared = Self.xcodegen().spec("a.yml").spec(nil).projectRoot("/a").projectRoot(nil).quiet().quiet(false).noEnv().noEnv(false)
         #expect(cleared.generate().command().arguments == ["generate"])
     }
@@ -147,6 +148,6 @@ struct XcodeGenTests {
 
         #expect(output.exitCode == 0)
         #expect(output.stdout == "Generated project\n")
-        #expect(captured.withLock { $0 } == [["xcodegen", "generate", "--spec", "project.yml"]])
+        #expect(captured.withLock { $0 } == [["xcodegen", "generate", "--spec=project.yml"]])
     }
 }

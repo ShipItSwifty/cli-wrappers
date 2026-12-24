@@ -175,12 +175,19 @@ public struct AndroidCLI: RunnableCommandFamily {
     // MARK: - Internal
 
     /// Selects `values` as the operation, with `passthrough` rendered after a `--` separator when
-    /// it is not empty.
-    func operation(_ values: [String], passthrough: [String] = []) -> Self {
+    /// it is not empty and the `sensitive` values among them hidden in errors.
+    func operation(_ values: [String], passthrough: [String] = [], sensitive: [String] = []) -> Self {
         modified(self) {
-            $0.spec.select(values)
+            $0.spec.select(values, sensitive: sensitive)
             $0.spec.passthroughArguments = passthrough
         }
+    }
+
+    /// Selects `values` as the operation, with `operand` last: after `--` when it starts with a dash,
+    /// which the tool would otherwise read as an option.
+    func operation(_ values: [String], operand: String?) -> Self {
+        guard let operand else { return operation(values) }
+        return operand.hasPrefix("-") ? operation(values, passthrough: [operand]) : operation(values + [operand])
     }
 }
 

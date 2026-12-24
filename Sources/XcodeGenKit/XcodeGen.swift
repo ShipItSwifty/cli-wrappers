@@ -36,6 +36,9 @@ public enum XcodeGenDumpType: String, Sendable, Equatable, Hashable, CaseIterabl
 ///
 /// let resolved = try await XcodeGen(context: shell).dump(type: .json).run()
 /// ```
+///
+/// Paths render as `--name=<path>`: `xcodegen` reads a separate value that starts with a dash as
+/// another option.
 public struct XcodeGen: RunnableCommandFamily {
     private var commandSpec: CommandSpec
     private var operation: Operation?
@@ -73,14 +76,14 @@ public struct XcodeGen: RunnableCommandFamily {
 
     // MARK: - Options
 
-    /// `--spec <path>`: the project spec file (the tool defaults to `project.yml`). Several specs
+    /// `--spec=<path>`: the project spec file (the tool defaults to `project.yml`). Several specs
     /// may be given comma-separated. `nil` removes it. Not rendered for ``version()`` or
     /// ``help(_:)``.
     public func spec(_ path: String?) -> Self {
         modified(self) { $0.specPath = path }
     }
 
-    /// `--project-root <path>`: the project root directory (the tool defaults to the directory
+    /// `--project-root=<path>`: the project root directory (the tool defaults to the directory
     /// containing the spec). `nil` removes it. Not rendered for ``version()`` or ``help(_:)``.
     public func projectRoot(_ path: String?) -> Self {
         modified(self) { $0.projectRootPath = path }
@@ -100,7 +103,7 @@ public struct XcodeGen: RunnableCommandFamily {
 
     // MARK: - Operations
 
-    /// **Mutating**: `xcodegen generate [--project <path>] [--use-cache] [--cache-path <path>]
+    /// **Mutating**: `xcodegen generate [--project=<path>] [--use-cache] [--cache-path=<path>]
     /// [--only-plists]`: generates an Xcode project from the spec.
     ///
     /// - Parameters:
@@ -119,7 +122,7 @@ public struct XcodeGen: RunnableCommandFamily {
         select(.generate(project: project, useCache: useCache, cachePath: cachePath, onlyPlists: onlyPlists))
     }
 
-    /// `xcodegen dump [--type <type>] [--file <path>]`: prints the resolved project spec.
+    /// `xcodegen dump [--type <type>] [--file=<path>]`: prints the resolved project spec.
     ///
     /// - Parameters:
     ///   - type: The kind of dump (`--type`); the tool defaults to ``XcodeGenDumpType/yaml``.
@@ -128,7 +131,7 @@ public struct XcodeGen: RunnableCommandFamily {
         select(.dump(type: type, file: file))
     }
 
-    /// **Mutating**: `xcodegen cache [--cache-path <path>]`: writes the project cache without
+    /// **Mutating**: `xcodegen cache [--cache-path=<path>]`: writes the project cache without
     /// generating the project.
     ///
     /// - Parameter cachePath: Where the cache file is saved (`--cache-path`).
@@ -172,8 +175,8 @@ public struct XcodeGen: RunnableCommandFamily {
         modified(commandSpec) { built in
             var args = ArgumentList(operation?.leadingArguments ?? [])
             if operation?.takesSpecOptions ?? true {
-                args.option("--spec", specPath)
-                args.option("--project-root", projectRootPath)
+                args.equalsOption("--spec", specPath)
+                args.equalsOption("--project-root", projectRootPath)
                 args.flag("--quiet", isQuiet)
                 args.flag("--no-env", disablesEnvironmentExpansion)
             }
@@ -232,15 +235,15 @@ extension XcodeGen {
             var args = ArgumentList()
             switch self {
             case .generate(let project, let useCache, let cachePath, let onlyPlists):
-                args.option("--project", project)
+                args.equalsOption("--project", project)
                 args.flag("--use-cache", useCache)
-                args.option("--cache-path", cachePath)
+                args.equalsOption("--cache-path", cachePath)
                 args.flag("--only-plists", onlyPlists)
             case .dump(let type, let file):
                 args.option("--type", type?.rawValue)
-                args.option("--file", file)
+                args.equalsOption("--file", file)
             case .cache(let cachePath):
-                args.option("--cache-path", cachePath)
+                args.equalsOption("--cache-path", cachePath)
             case .version, .help, .custom:
                 break
             }

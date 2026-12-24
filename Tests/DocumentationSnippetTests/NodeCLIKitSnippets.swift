@@ -16,4 +16,11 @@ enum NodeCLIKitSnippets {
         _ = node
         _ = npx
     }
+
+    /// A sample in `Sources/NodeCLIKit/NodeCLIKit.docc/NodeCLIKit.md`.
+    static func nodeCLIKitCatalogSample2(shell: ShellContext) async throws {
+        let options: [JestOption] = [.json, .outputFile("build/jest.json"), .runTestsByPath(["src/login.test.ts"])]
+        let tests = try await NpxCLI(context: shell).custom(["jest"] + options.flatMap(\.arguments)).run()
+        _ = tests
+    }
 }

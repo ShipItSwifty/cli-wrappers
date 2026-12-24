@@ -10,7 +10,7 @@ extension AndroidCLI {
     ///
     /// - Parameter profile: A profile from ``emulatorListProfiles()``. `nil` uses the tool's default.
     public func emulatorCreate(profile: String? = nil) -> Self {
-        operation(["emulator", "create"] + (profile.map { [$0] } ?? []))
+        operation(["emulator", "create"], operand: profile)
     }
 
     /// `android emulator create --list-profiles` — List the device profiles usable with
@@ -23,22 +23,22 @@ extension AndroidCLI {
     /// device. Returns once the emulator is ready.
     ///
     /// - Parameters:
-    ///   - device: The virtual device name.
+    ///   - device: The virtual device name; one that starts with a dash is rendered after `--`.
     ///   - cold: Pass `--cold` to boot without loading a snapshot.
     ///   - headless: Pass `--headless` to run without a window.
     public func emulatorStart(device: String, cold: Bool = false, headless: Bool = false) -> Self {
         var args = ArgumentList(["emulator", "start"])
         args.flag("--cold", cold)
         args.flag("--headless", headless)
-        args.append(device)
-        return operation(args.arguments)
+        return operation(args.arguments, operand: device)
     }
 
     /// **Mutating**: `android emulator stop [device]` — Shut down a running virtual device.
     ///
-    /// - Parameter device: The virtual device name. `nil` leaves the choice to the tool.
+    /// - Parameter device: The virtual device name; one that starts with a dash is rendered after
+    ///   `--`. `nil` leaves the choice to the tool.
     public func emulatorStop(device: String? = nil) -> Self {
-        operation(["emulator", "stop"] + (device.map { [$0] } ?? []))
+        operation(["emulator", "stop"], operand: device)
     }
 
     /// `android emulator list [--long]` — List virtual devices.
@@ -51,9 +51,9 @@ extension AndroidCLI {
     /// **Mutating**: `android emulator remove [--force] <device>` — Delete a virtual device.
     ///
     /// - Parameters:
-    ///   - device: The virtual device name.
+    ///   - device: The virtual device name; one that starts with a dash is rendered after `--`.
     ///   - force: Pass `--force` to remove its `.ini` file even when the `.avd` directory is gone.
     public func emulatorRemove(device: String, force: Bool = false) -> Self {
-        operation(["emulator", "remove"] + flag("--force", force) + [device])
+        operation(["emulator", "remove"] + flag("--force", force), operand: device)
     }
 }

@@ -160,6 +160,10 @@ struct FlutterTests {
                 "test", "test/a_test.dart", "test/b_test.dart",
             ])
         #expect(Self.flutter().test(paths: []).command().arguments == ["test"])
+        #expect(
+            Self.flutter().test(paths: ["a_test.dart", "-odd_test.dart"], pub: false).command().arguments == [
+                "test", "--no-pub", "--", "a_test.dart", "-odd_test.dart",
+            ])
     }
 
     @Test("Values with spaces or a leading dash stay one argument")

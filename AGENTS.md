@@ -15,7 +15,7 @@ test execution) and [`ShipItSwifty/shipitswifty`](https://github.com/ShipItSwift
   `Package.swift` change; test type names must be unique across the whole target. Filter by suite
   or test name: `swift test --filter AdbTests`.
 - `Sources/WrapperSupport/` (internal, not a product): `CommandSpec`, argv helpers, Android SDK
-  binary lookup.
+  binary lookup, and the masking of credentials in the errors a wrapper throws.
 - Every wrapper has a DocC catalog, `Sources/<Tool>Kit/<Tool>Kit.docc/<Tool>Kit.md`, and a README row.
   Every Swift sample in the README, a catalog, or a doc comment is copied into
   `Tests/DocumentationSnippetTests/`, which the test build compiles; `DocumentationSnippetTests`
@@ -32,6 +32,10 @@ swift test
 swift format lint --recursive --strict --configuration .swift-format Sources Tests Package.swift
 swift format --in-place --recursive --configuration .swift-format Sources Tests Package.swift
 ```
+
+Tests are hermetic by default. Three environment variables add the ones that drive installed tools:
+`CLI_GRAMMAR_TESTS=1`, `XCODE_CLI_SMOKE_TESTS=1`, and `DEVICECTL_GRAMMAR_TESTS=1`
+([what each runs](agent-skills/tool-wrapper/SKILL.md#real-tool-tests)).
 
 The DocC site builds like the `docs.yml` job, which fails on any DocC warning:
 
@@ -53,4 +57,5 @@ latest); no `#if os(macOS)` around argv construction.
 - Bare SemVer tags (`0.1.0`), no `v` prefix. Pre-1.0, minor releases may change APIs.
   Use a next-minor version requirement in consumer examples.
 - No `CHANGELOG.md`; release notes go in GitHub Releases.
+- Check a new or changed operation against the installed tool, not only against its documentation.
 - Adding or changing a wrapper: follow [`agent-skills/tool-wrapper`](agent-skills/tool-wrapper/SKILL.md).

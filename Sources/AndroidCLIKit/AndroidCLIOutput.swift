@@ -20,7 +20,8 @@ public enum AndroidComponentType: String, Codable, Sendable, Equatable, Hashable
 /// A window in `android layout` output, with the UI elements it shows.
 ///
 /// `android layout` prints a JSON array of windows. Unknown fields are ignored, so newer releases
-/// that add fields keep decoding.
+/// that add fields keep decoding. An object with none of `window-title`, `type`, `layer`, and
+/// `content` is not a window, and decoding it throws.
 public struct AndroidLayoutWindow: Codable, Sendable, Equatable, Hashable {
     /// The window's title (`window-title`).
     public let title: String?
@@ -68,8 +69,18 @@ public struct AndroidLayoutWindow: Codable, Sendable, Equatable, Hashable {
     }
 
     /// Decodes a window from `android layout` JSON.
+    ///
+    /// - Throws: `DecodingError` when the object has none of the fields that identify a window.
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
+        // Every field is optional, so without this check any array of objects would decode to
+        // windows with nothing on screen.
+        guard [.title, .type, .layer, .content].contains(where: container.contains) else {
+            throw DecodingError.dataCorrupted(
+                .init(
+                    codingPath: decoder.codingPath, debugDescription: "Not a window of `android layout`: no title, type, layer, or content")
+            )
+        }
         self.title = try container.decodeIfPresent(String.self, forKey: .title)
         self.type = try container.decodeIfPresent(String.self, forKey: .type)
         self.isActive = try container.decodeIfPresent(Bool.self, forKey: .isActive) ?? false
@@ -95,7 +106,8 @@ public struct AndroidLayoutWindow: Codable, Sendable, Equatable, Hashable {
 /// A UI element in `android layout` output.
 ///
 /// The tool leaves out a key whose value is empty, blank, or `false`. Unknown fields are ignored, so
-/// newer releases that add fields keep decoding.
+/// newer releases that add fields keep decoding. Decoding an object whose fields are all unknown
+/// throws.
 public struct AndroidLayoutElement: Codable, Sendable, Equatable, Hashable {
     /// The element's class name, e.g. `android.widget.Button` (`class`).
     public let className: String?
@@ -162,8 +174,14 @@ public struct AndroidLayoutElement: Codable, Sendable, Equatable, Hashable {
     }
 
     /// Decodes an element from `android layout` JSON.
+    ///
+    /// - Throws: `DecodingError` when the object has fields and none of them is an element's.
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
+        guard try !container.allKeys.isEmpty || decoder.container(keyedBy: AnyKey.self).allKeys.isEmpty else {
+            throw DecodingError.dataCorrupted(
+                .init(codingPath: decoder.codingPath, debugDescription: "Not an element of `android layout`: every field is unknown"))
+        }
         self.className = try container.decodeIfPresent(String.self, forKey: .className)
         self.resourceID = try container.decodeIfPresent(String.self, forKey: .resourceID)
         self.text = try container.decodeIfPresent(String.self, forKey: .text)
@@ -191,6 +209,15 @@ public struct AndroidLayoutElement: Codable, Sendable, Equatable, Hashable {
         case isOffScreen = "off-screen"
         case isHidden = "hidden"
     }
+
+    /// Any field name, to tell an empty object from one with only unknown fields.
+    private struct AnyKey: CodingKey {
+        let stringValue: String
+        let intValue: Int? = nil
+
+        init(stringValue: String) { self.stringValue = stringValue }
+        init?(intValue: Int) { nil }
+    }
 }
 
 /// Parsers for AndroidCLI output.
@@ -201,6 +228,9 @@ public enum AndroidCLIOutputParser {
     /// let windows = try AndroidCLIOutputParser.layoutWindows(from: json)
     /// let signIn = windows.flatMap(\.flattenedElements).first { $0.text == "Sign in" }
     /// ```
+    ///
+    /// - Throws: `DecodingError` when `json` is not a list of windows, so output in another shape is
+    ///   never mistaken for an empty screen.
     public static func layoutWindows(from json: String) throws -> [AndroidLayoutWindow] {
         try JSONDecoder().decode([AndroidLayoutWindow].self, from: Data(json.utf8))
     }

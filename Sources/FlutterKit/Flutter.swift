@@ -315,6 +315,8 @@ public struct Flutter: RunnableCommandFamily {
 
     /// **Mutating**: `flutter create [options] <path>`: creates a project in `path`.
     ///
+    /// A path that starts with a dash is rendered after `--`.
+    ///
     /// - Parameters:
     ///   - path: The directory the project is created in.
     ///   - template: The project type (`--template`); `nil` leaves Flutter's default, an app.
@@ -352,8 +354,7 @@ public struct Flutter: RunnableCommandFamily {
         args.toggle("pub", pub)
         args.toggle("offline", offline)
         args.toggle("overwrite", overwrite)
-        args.append(path)
-        return operation(args.arguments)
+        return operation(args.arguments, operands: [path])
     }
 
     /// **Mutating**: `flutter gen-l10n`: generates the localizations for the project. With no
@@ -727,6 +728,8 @@ public struct Flutter: RunnableCommandFamily {
 
     /// `flutter test [options] [paths]`: unit, widget, and integration tests.
     ///
+    /// The paths are rendered after `--` when one starts with a dash.
+    ///
     /// With `device`, Flutter builds the app and installs it on that device to run integration
     /// tests there, which **mutates** the device.
     ///
@@ -846,8 +849,7 @@ public struct Flutter: RunnableCommandFamily {
         args.toggle("uninstall", uninstall)
         args.flag("--wasm", wasm)
         args.equalsOption("--device-user", deviceUser)
-        args.append(contentsOf: paths)
-        return operation(args.arguments)
+        return operation(args.arguments, operands: paths)
     }
 
     /// **Mutating**: `flutter drive [--driver <path>] [--target <path>] [-d <device>] [options]`:
@@ -1082,8 +1084,17 @@ public struct Flutter: RunnableCommandFamily {
         return modified(spec) { $0.globalArguments = globals.arguments }.command()
     }
 
-    private func operation(_ values: [String]) -> Self {
-        modified(self) { $0.spec.select(values) }
+    /// Selects `values` as the operation, with `operands` last: after `--` when one starts with a
+    /// dash, which Flutter would otherwise read as an option.
+    private func operation(_ values: [String], operands: [String] = []) -> Self {
+        modified(self) {
+            if operands.contains(where: { $0.hasPrefix("-") }) {
+                $0.spec.select(values)
+                $0.spec.passthroughArguments = operands
+            } else {
+                $0.spec.select(values + operands)
+            }
+        }
     }
 }
 

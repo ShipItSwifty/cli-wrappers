@@ -136,7 +136,11 @@ struct FlutterOperationTests {
                 "create", "--template=plugin", "--org=com.example", "--project-name=example_app", "--description=An example",
                 "--platforms=ios,android", "--android-language=kotlin", "--empty", "--no-pub", "--offline", "--overwrite", "example_app",
             ])
-        #expect(Self.flutter().create("-odd dir", platforms: []).command().arguments == ["create", "-odd dir"])
+        #expect(Self.flutter().create("-odd dir", platforms: []).command().arguments == ["create", "--", "-odd dir"])
+        #expect(
+            Self.flutter().create("-odd", pub: false).trailingArguments(["--quiet"]).command().arguments == [
+                "create", "--no-pub", "--quiet", "--", "-odd",
+            ])
     }
 
     @Test("gen-l10n renders every option, with repeated locales in order")
