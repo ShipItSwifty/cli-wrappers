@@ -21,8 +21,13 @@ let install = try await SDKManager(context: shell)
 ```
 
 Installing, uninstalling, updating, and accepting licenses change the machine; the caller decides
-when that is allowed. ``SDKManager/licenses()`` prompts for every unaccepted license, so feed it
-`y` lines on stdin.
+when that is allowed.
+
+Command-line Tools 24 replaced `sdkmanager` with a deprecated front end to the Android CLI. It takes
+only the SDK root and the channel, and ignores the other options with a warning on stderr.
+``SDKManager/licenses()`` prompts for every unaccepted license in earlier releases, so feed it `y`
+lines on stdin there; from Command-line Tools 24 it exits 0 without prompting or accepting anything.
+Use `AndroidCLI.sdkInstall` in `AndroidCLIKit` in new code.
 
 ## Topics
 

@@ -11,10 +11,12 @@ internal import WrapperSupport
 /// ``version()`` takes no options, so they are left out of it. Installing and accepting licenses
 /// mutate the machine; callers decide when that is allowed.
 ///
-/// Command-line Tools 24 ships `sdkmanager` as a deprecated front end to the Android CLI's
-/// `android sdk` (see `AndroidCLIKit`), and its `--help` lists only `--sdk_root` and `--channel`
-/// among the common options. The other options follow the `sdkmanager` documentation on
-/// developer.android.com.
+/// > Important: Command-line Tools 24 ships `sdkmanager` as a deprecated front end to the Android
+/// > CLI's `android sdk`. It takes only ``sdkRoot(_:)`` and ``channel(_:)``. It ignores
+/// > ``verbose(_:)``, ``noHTTPS(_:)``, ``proxy(_:)``, `includeObsolete`, and `newer` with a warning on
+/// > stderr, and ``licenses()`` exits 0 without prompting or accepting anything. They work in earlier
+/// > releases; ``version()`` prints `(Android CLI)` after the version in the new front end. New code
+/// > can use `AndroidCLI.sdkInstall` in `AndroidCLIKit`.
 ///
 /// ```swift
 /// let output = try await SDKManager(context: shell)
@@ -103,18 +105,20 @@ public struct SDKManager: RunnableCommandFamily {
         modified(self) { $0.channelID = channel }
     }
 
-    /// `--verbose`: print errors, warnings, and informational messages.
+    /// `--verbose`: print errors, warnings, and informational messages. Command-line Tools 24 ignores
+    /// it.
     public func verbose(_ enabled: Bool = true) -> Self {
         modified(self) { $0.isVerbose = enabled }
     }
 
-    /// `--no_https`: force every connection to use HTTP instead of HTTPS.
+    /// `--no_https`: force every connection to use HTTP instead of HTTPS. Command-line Tools 24
+    /// ignores it.
     public func noHTTPS(_ enabled: Bool = true) -> Self {
         modified(self) { $0.forcesHTTP = enabled }
     }
 
     /// `--proxy=<type> --proxy_host=<host> --proxy_port=<port>`: connect through a proxy; `nil`
-    /// removes it.
+    /// removes it. Command-line Tools 24 ignores it and uses the system's proxy configuration.
     public func proxy(_ proxy: SDKManagerProxy?) -> Self {
         modified(self) { $0.proxySettings = proxy }
     }
@@ -124,8 +128,10 @@ public struct SDKManager: RunnableCommandFamily {
     /// `sdkmanager --list [--include_obsolete] [--newer]` — List installed and available packages.
     ///
     /// - Parameters:
-    ///   - includeObsolete: Pass `--include_obsolete` to list obsolete packages too.
-    ///   - newer: Pass `--newer` to list only new or updatable packages.
+    ///   - includeObsolete: Pass `--include_obsolete` to list obsolete packages too. Command-line
+    ///     Tools 24 ignores it.
+    ///   - newer: Pass `--newer` to list only new or updatable packages. Command-line Tools 24
+    ///     ignores it.
     public func list(includeObsolete: Bool = false, newer: Bool = false) -> Self {
         var args = ArgumentList(["--list"])
         args.flag("--include_obsolete", includeObsolete)
@@ -143,7 +149,8 @@ public struct SDKManager: RunnableCommandFamily {
     ///
     /// - Parameters:
     ///   - packages: SDK-style package paths, e.g. `platform-tools` or
-    ///     `system-images;android-35;google_apis;arm64-v8a`.
+    ///     `system-images;android-35;google_apis;arm64-v8a`. The help of Command-line Tools 24 shows
+    ///     them with slashes (`platforms/android-35`).
     ///   - packageFiles: Files listing one package path per line, one `--package_file=<file>` each.
     public func install(_ packages: [String], packageFiles: [String] = []) -> Self {
         operation(packageFiles.map { "--package_file=\($0)" } + packages)
@@ -162,12 +169,16 @@ public struct SDKManager: RunnableCommandFamily {
     /// **Mutating**: `sdkmanager --update [--include_obsolete]` — Update every installed package.
     ///
     /// - Parameter includeObsolete: Pass `--include_obsolete` to update obsolete packages too.
+    ///   Command-line Tools 24 ignores it.
     public func updateAll(includeObsolete: Bool = false) -> Self {
         operation(["--update"] + flag("--include_obsolete", includeObsolete))
     }
 
-    /// **Mutating**: `sdkmanager --licenses` — Prompt for every unaccepted license. Feed `y` lines
-    /// on stdin to accept them.
+    /// **Mutating**: `sdkmanager --licenses` — Prompt for every unaccepted license, before
+    /// Command-line Tools 24. Feed `y` lines on stdin to accept them.
+    ///
+    /// > Warning: Command-line Tools 24 prints that the option is no longer needed and exits 0
+    /// > without prompting, so a zero exit status does not show that a license was accepted.
     public func licenses() -> Self {
         operation(["--licenses"])
     }
